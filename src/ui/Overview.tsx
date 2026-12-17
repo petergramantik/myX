@@ -1,10 +1,10 @@
 import { backupDue, changedSinceBackup, doBackup, lastBackup } from "../app/backup";
 import { DEC, LOC } from "../app/i18n";
-import { askText } from "../app/dialog";
+import { manualFills, scrubMetas } from "../app/scrub";
 import { isCC } from "../core/rig";
 import { useEffect, useRef, useState } from "react";
 import { alerts, scrubberInfo } from "../core/analysis";
-import { compName, computerCfg, rigInfo, setComputerRig, createDraft, importDb, localNow, locate, nearestSite, toast, upsertSite } from "../app/store";
+import { compName, computerCfg, rigInfo, createDraft, importDb, localNow, locate, nearestSite, toast, upsertSite } from "../app/store";
 import { AlertBox, Card, RATING, Tiles, fmtDate, fmtDateTime, go, hm, num, useStore } from "./common";
 import { CellTiles, useCells } from "./Cells";
 import { gasUseOf, hasExt, suitUseOf } from "./Dives";
@@ -37,7 +37,7 @@ export function ImportButton({ label = "Importovat export ze Shearwater Cloud" }
 function scrubLevel(sc: NonNullable<ReturnType<typeof scrubberInfo>>, scrubDays: number) {
   const old = sc.days != null && sc.days >= scrubDays;
   const timeLvl = sc.pct <= 25 ? "bad" : sc.pct <= 50 || old ? "warn" : "ok";
-  return { old, timeLvl, ageLvl: old ? "warn" : "ok", lvl: timeLvl === "bad" ? "bad" : timeLvl === "warn" || old ? "warn" : "ok" };
+  return { old, timeLvl, ageLvl: old ? "warn" : "ok", lvl: timeLvl === "bad" ? "bad" : timeLvl === "warn" || old || sc.resetMissed ? "warn" : "ok" };
 }
 
 /** Hláška nad scrubberem podle oranžových/červených stavů O₂ čidel, baterií a scrubberu (CO₂ se nepočítá). */
@@ -67,7 +67,8 @@ function Motto() {
   if (mottoHidden || st.lb.settings.motto === false || !st.metas.length) return null;
   const hide = () => { mottoHidden = true; force((x) => x + 1); };
   const ccH = st.metas.filter((m) => isCC(m.h)).map((m) => m.h); // scrubber a čidla jen u CC ponorů
-  const sc = ccH.length ? scrubberInfo(ccH, localNow(), st.lb.settings.th, st.guest ? null : st.lb.settings.manualFill) : null;
+  const sch = scrubMetas(st.metas).metas.map((m) => m.h);
+  const sc = sch.length ? scrubberInfo(sch, localNow(), st.lb.settings.th, st.guest ? null : manualFills(st.lb.settings)) : null;
   const lv: string[] = [];
   if (sc) lv.push(scrubLevel(sc, st.lb.settings.th.scrubDays).lvl);
   if (c.ccr.length && ccH.length) c.status.forEach((s) => lv.push(s.level));
@@ -79,7 +80,7 @@ function Motto() {
     : <div className={"motto " + worst} onClick={hide}>{st.lb.settings.mottoNeutral ? "Jsou aktivní upozornění" : "Mám warningy, nevysereme se dnes na to?!"}</div>;
 }
 
-/** Scrubber u rebreatheru bez časovače v logu (např. pSCR s Peregrine v Gauge módu): ruční datum naplnění a výdrž u počítače. */
+/** Scrubber u rebreatheru bez časovače v logu (např. pSCR s Peregrine v Gauge módu): ruční datum naplnění a výdrž u počítače. Úpravy na obrazovce Scrubber. */
 function ManualScrubTile() {
   const st = useStore(), th = st.lb.settings.th;
   const last = st.metas[st.metas.length - 1];
@@ -93,27 +94,15 @@ function ManualScrubTile() {
   const old = days != null && days >= th.scrubDays;
   const timeLvl = left == null ? "none" : left < 30 ? "bad" : left < (th.scrubLeftMin ?? 90) ? "warn" : "ok";
   const lvl = timeLvl === "bad" ? "bad" : timeLvl === "warn" || old ? "warn" : !fill ? "warn" : "ok";
-  const setFill = async () => {
-    const v = await askText("Datum naplnění sorbentu (d. m. rrrr, prázdné = dnes)", fill ? fmtDate(fill) : "");
-    if (v == null) return;
-    const m = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(v.trim());
-    const t = m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 1000 : v.trim() ? NaN : localNow() - (localNow() % 86400);
-    if (Number.isNaN(t)) { toast("Neplatné datum"); return; }
-    await setComputerRig(last.h.serial, { scrubFill: t });
-  };
-  const setLim = async () => {
-    const v = await askText("Výdrž náplně scrubberu (min) – podle výrobce přístroje", lim ? String(lim) : "");
-    if (v != null) await setComputerRig(last.h.serial, { scrubMin: Math.round(+v.replace(",", ".")) || undefined });
-  };
   return (
-    <section className={"card scrub " + lvl}>
-      <h2>Scrubber <small className="muted">{compName(last.h.serial)} · {ri.rig} · ručně</small></h2>
+    <section className={"card scrub link " + lvl} onClick={() => go({ t: "scrub" })}>
+      <h2>Scrubber <small className="muted">{compName(last.h.serial)} · {ri.rig} · ručně</small> <span className="muted">›</span></h2>
       <div className="sc-two">
-        <div onClick={setLim}><b className={"c-" + timeLvl}>{left != null ? hm(left) : used != null ? hm(used) : "–"}</b><small>{left != null && lim ? `zbývá ${Math.round((left / lim) * 100)} %` : left != null ? "zbývá" : used != null ? "použito (zadej výdrž ›)" : "zbývá"}</small></div>
-        <div className="r" onClick={setFill}><b className={"c-" + (old ? "warn" : "ok")}>{days != null ? `${days} dní` : "–"}</b><small>stáří</small></div>
+        <div><b className={"c-" + timeLvl}>{left != null ? hm(left) : used != null ? hm(used) : "–"}</b><small>{left != null && lim ? `zbývá ${Math.round((left / lim) * 100)} %` : left != null ? "zbývá" : used != null ? "použito (zadej výdrž)" : "zadej výdrž"}</small></div>
+        <div className="r"><b className={"c-" + (old ? "warn" : "ok")}>{days != null ? `${days} dní` : "–"}</b><small>stáří</small></div>
       </div>
       {left != null && lim ? <div className={"sc-bar " + timeLvl}><i style={{ width: `${Math.round((left / lim) * 100)}%` }} /></div> : null}
-      <div className="sc-s"><a onClick={setFill}>{fill ? `naplněno ${fmtDate(fill)}` : "Zadej datum naplnění ›"}</a> · <a onClick={setLim}>{lim ? `výdrž ${hm(lim)}` : "výdrž nezadaná ›"}</a></div>
+      <div className="sc-s">{fill ? `naplněno ${fmtDate(fill)}` : "datum naplnění nezadané"} · {lim ? `výdrž ${hm(lim)}` : "výdrž nezadaná"}</div>
     </section>
   );
 }
@@ -121,18 +110,18 @@ function ManualScrubTile() {
 function ScrubberTile() {
   const st = useStore();
   const lb = st.lb;
-  const sc = scrubberInfo(st.metas.map((m) => m.h), localNow(), lb.settings.th, st.guest ? null : lb.settings.manualFill);
+  const sc = scrubberInfo(scrubMetas(st.metas).metas.map((m) => m.h), localNow(), lb.settings.th, st.guest ? null : manualFills(lb.settings));
   if (!sc) return null;
   const { timeLvl, ageLvl, lvl } = scrubLevel(sc, lb.settings.th.scrubDays);
   return (
-    <section className={"card scrub " + lvl}>
-      <h2>Scrubber</h2>
+    <section className={"card scrub link " + (sc.resetMissed && lvl === "ok" ? "warn" : lvl)} onClick={() => go({ t: "scrub" })}>
+      <h2>Scrubber <span className="muted">›</span></h2>
       <div className="sc-two">
         <div><b className={"c-" + timeLvl}>{hm(sc.left)}</b><small>zbývá {Math.round(sc.pct)} %</small></div>
         <div className="r"><b className={"c-" + ageLvl}>{sc.days != null ? `${sc.days} dní` : "–"}</b><small>stáří</small></div>
       </div>
-      <div className={"sc-bar " + timeLvl}><i style={{ width: `${sc.pct}%` }} /></div>
-      <div className="sc-s">{sc.fill ? `výměna ${fmtDate(sc.fill)}` : "datum výměny neznámé"} · celkem {hm(sc.total)}</div>
+      <div className={"sc-bar " + timeLvl}><i style={{ width: `${Math.max(0, Math.min(100, sc.pct))}%` }} /></div>
+      <div className="sc-s">{sc.fill ? <><span>{`výměna ${fmtDate(sc.fill)}`}</span>{sc.src === "manual" ? <> <span>(ručně)</span></> : null}</> : "datum výměny neznámé"} · celkem {hm(sc.total)}</div>
     </section>
   );
 }

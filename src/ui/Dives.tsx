@@ -1,10 +1,12 @@
+import { manualFills, scrubDiveOfMeta } from "../app/scrub";
+import { scrubBatches } from "../core/scrubber";
 import { DEC, LOC } from "../app/i18n";
 import { gasDisp } from "../app/gas";
 import { onboardPress } from "../app/gearSync";
 import { prepSuitOnly } from "../app/model";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dive } from "../core/shearwater";
-import { BTN_NAMES, pressGaps, GAS_COLOR, dur, tpt, scrubberFill, po2HighZones, po2DilZones, po2HiLevel, cellCalibration, pressureAnalysis, cellSpread, diveWarnings, batSwapInfo, gasLabel, gasSegments, o2Doses, realStops, scrName, setpointChanges, summarize, type Alert } from "../core/analysis";
+import { BTN_NAMES, pressGaps, GAS_COLOR, dur, tpt, po2HighZones, po2DilZones, po2HiLevel, cellCalibration, pressureAnalysis, cellSpread, diveWarnings, batSwapInfo, gasLabel, gasSegments, o2Doses, realStops, scrName, setpointChanges, summarize, type Alert } from "../core/analysis";
 import { ME, adoptForeign, aliasGuess, compModel, deleteGuestDives, toast, nearestPair, applySuggestion, diveHeads, loadDive, myNum, ownMetas, segInfo, setNote, setSegOverride, suggestionsFor, viewMetas, type Suggest } from "../app/store";
 import { cellDiveWarnings, mergeCellAlerts } from "../core/cells";
 import { computerWarnings } from "../core/compwarn";
@@ -804,10 +806,9 @@ function LogTab({ id, d }: { id: string; d: Dive | null }) {
   const scr = (() => {
     const th = lb.settings.th, lim = th.scrubLeftMin ?? 90;
     const c = (m: number) => (m < 30 ? "bad" : m < lim ? "hot" : "");
-    const hs = st.metas.filter((m) => m.h.serial === meta.h.serial && m.h.start <= meta.h.start).map((m) => m.h);
-    let fill = scrubberFill(hs)?.start ?? null;
-    const mf = lb.settings.manualFill;
-    if (!st.guest && mf != null && mf <= meta.h.start && (fill == null || mf > fill)) fill = mf;
+    // náplň, ve které ponor proběhl (reset časovače na počítači nebo ruční výměna)
+    const sd = st.metas.filter((m) => m.h.serial === meta.h.serial && isCC(m.h) && m.h.start <= meta.h.start).map(scrubDiveOfMeta);
+    const fill = scrubBatches(sd, st.guest ? [] : manualFills(lb.settings)).find((b) => b.dives.some((x) => x.id === meta.id))?.from ?? null;
     const days = fill != null ? Math.floor((meta.h.start - fill) / 86400) : null;
     const cd = days != null && days >= (th.scrubDays ?? 14) ? "hot" : "";
     const co2 = warns.some((w) => /^Alarm CO₂/.test(w.title)) ? "bad" : warns.some((w) => w.title.startsWith("Souvislost CO₂") && w.level !== "info") ? "hot" : "";

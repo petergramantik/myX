@@ -5,6 +5,7 @@ import { computerWarnings, deviatingCell, type CompWarn } from "./compwarn";
 import { co2BadRanges, co2Plausibility, co2Valid, dilVents, effortOf, gasDensity, o2RateWindows, workloadBase, type EffortBase } from "./effort";
 import { boProfile, type BoProfile } from "./bailout";
 import type { Dive, Header } from "./shearwater";
+import { scrubState, type FillSrc, type ScrubDive } from "./scrubber";
 
 export interface Summary {
   avgDepth: number; tempMin: number; tempMax: number; ppo2Min: number; ppo2Max: number; co2Max: number | null; co2Avg: number | null; co2AlarmN: number; co2AlarmS: number; gases: { mix: string; s: number }[]; dilUse: GasUse; o2Use: GasUse; pn2Max: number;
@@ -15,7 +16,10 @@ export interface Summary {
   batVMin: number; decoMin: number; decoModeMin: number; dilStart: number | null; dilEnd: number | null; o2Start: number | null; o2End: number | null; dilUsed: string;
   /** SurfGF při vynoření = GF99 Petrelu v prvním vzorku u hladiny (%), délka mělké části (< 7 m) před vynořením (min) */ surfGF?: number | null; shallowMin?: number | null;
   /** profil pro výpočet bailoutu (po 30 s: čas, hloubka, TTS, první zastávka) */ boP?: BoProfile;
+  /** minuty ve vodě studenější než COLD_C a hlouběji než DEEP_M (zátěž vápna) */ coldMin?: number; deepMin?: number;
 }
+/** Hranice zátěže vápna: studená voda (°C) a velká hloubka (m). */
+export const COLD_C = 8, DEEP_M = 40;
 
 /** SurfGF při vynoření: GF99 v prvním vzorku u hladiny po nejhlubším bodě (na hladině GF99 = SurfGF) a minuty mělčeji než 7 m před tím. */
 export function surfacing(d: Dive): { gf: number | null; shallowMin: number | null } {
@@ -424,6 +428,8 @@ export function summarize(d: Dive): Summary {
     decoModeMin: Math.round(idx.filter((i) => s.stop[i] > 0).length * (d.h.rateS || 5) / 60), dilStart: firstNum(s.dil), dilEnd: lastNum(s.dil), o2Start: firstNum(s.o2p), o2End: lastNum(s.o2p),
     dilUsed: [...new Set(s.o2.map((o, i) => `${o}/${s.he[i]}`))].join(", "),
     surfGF: sf.gf, shallowMin: sf.shallowMin, boP: boProfile(d, 30),
+    coldMin: Math.round(idx.filter((i) => s.depth[i] > 1 && s.temp[i] < COLD_C).length * (d.h.rateS || 5) / 60),
+    deepMin: Math.round(idx.filter((i) => s.depth[i] > DEEP_M).length * (d.h.rateS || 5) / 60),
   };
 }
 
@@ -483,17 +489,19 @@ export function scrubberFill(hs: Header[]): Header | null {
   return null;
 }
 
-export interface ScrubberInfo { left: number; total: number; pct: number; fill: number | null; days: number | null; alerts: Alert[] }
+export interface ScrubberInfo { left: number; total: number; pct: number; fill: number | null; days: number | null; src: FillSrc; resetMissed: boolean; alerts: Alert[] }
 
-/** Stav scrubberu podle posledního ponoru a data náplně. */
-export function scrubberInfo(hs: Header[], nowLocal: number, th: Thresholds, manualFill?: number | null): ScrubberInfo | null {
+/** Hlavička ponoru → údaje pro výpočet náplní scrubberu. */
+export const scrubDiveOf = (h: Header, id = String(h.start)): ScrubDive => ({ id, start: h.start, diveS: h.diveTimeS, total: h.scrubTotalMin, leftStart: h.scrubLeftStartMin, leftEnd: h.scrubLeftEndMin });
+/** Ruční výměny: jedno datum (starší nastavení) nebo seznam. */
+export const manualList = (m?: number | number[] | null): number[] => (m == null ? [] : Array.isArray(m) ? m : [m]);
+
+/** Stav scrubberu podle náplní (časovač počítače + ruční výměny). */
+export function scrubberInfo(hs: Header[], nowLocal: number, th: Thresholds, manual?: number | number[] | null): ScrubberInfo | null {
   if (!hs.length) return null;
-  const sorted = [...hs].sort((a, b) => a.start - b.start);
-  const last = sorted[sorted.length - 1];
-  const total = last.scrubTotalMin || 1, left = last.scrubLeftEndMin, pct = Math.round((left / total) * 100);
-  const fill = manualFill ?? scrubberFill(sorted)?.start ?? null;
-  const days = fill ? Math.floor((nowLocal - fill) / DAY) : null;
-  return { left, total, pct, fill, days, alerts: alerts(sorted, nowLocal, th, manualFill).filter((a) => a.kind === "scrubber") };
+  const s = scrubState(hs.map((h) => scrubDiveOf(h)), manualList(manual), nowLocal);
+  if (!s) return null;
+  return { left: s.left, total: s.total, pct: s.pct, fill: s.fill, days: s.days, src: s.src, resetMissed: s.resetMissed, alerts: alerts(hs, nowLocal, th, manual).filter((a) => a.kind === "scrubber") };
 }
 
 /** Upozornění na úvodní obrazovce. hs = hlavičky ponorů, nowLocal = aktuální místní čas jako „UTC“ sekundy. */
@@ -677,20 +685,21 @@ export function batSwapInfo(prev: Header | undefined, cur: Header): Alert | null
   return { level: "info", title: "Baterie vyměněna", kind: "battery", text: `${prev.batTypeCode !== cur.batTypeCode ? `${prev.batType} → ${cur.batType}, ` : ""}${pct(prev, prev.batVEnd, prev.batPctEnd)} → ${pct(cur, cur.batVStart, cur.batPctStart)} proti předchozímu ponoru.` };
 }
 
-export function alerts(hs: Header[], nowLocal: number, th: Thresholds, manualFill?: number | null, batSwap?: number | null): Alert[] {
+export function alerts(hs: Header[], nowLocal: number, th: Thresholds, manualFill?: number | number[] | null, batSwap?: number | null): Alert[] {
   if (!hs.length) return [];
   const sorted = [...hs].sort((a, b) => a.start - b.start);
   const last = sorted[sorted.length - 1];
   const out: Alert[] = [];
-  // scrubber
-  const total = last.scrubTotalMin || 1;
-  const left = last.scrubLeftEndMin;
-  const pct = Math.round((left / total) * 100);
-  if (pct <= th.scrubPct) out.push({ kind: "scrubber", level: pct <= 20 ? "bad" : "warn", title: "Scrubber za polovinou", text: `Zbývá ${hm(left)} ze ${hm(total)} (${pct} %).` });
-  const fill = manualFill ?? scrubberFill(sorted)?.start ?? null;
-  if (fill && left < total) {
-    const days = Math.floor((nowLocal - fill) / DAY);
-    if (days >= th.scrubDays) out.push({ kind: "scrubber", level: "warn", title: "Sorbent příliš starý", text: `Náplň od ${fmtDate(fill)} – už ${days} dní. Zvaž výměnu i přes zbývajících ${hm(left)}.` });
+  // scrubber: aktuální náplň (reset časovače na počítači nebo ruční výměna)
+  const sc = scrubState(sorted.map((h) => scrubDiveOf(h)), manualList(manualFill), nowLocal);
+  if (sc) {
+    const { total, left, pct, fill } = sc;
+    if (pct <= th.scrubPct) out.push({ kind: "scrubber", level: pct <= 20 ? "bad" : "warn", title: "Scrubber za polovinou", text: `Zbývá ${hm(left)} ze ${hm(total)} (${pct} %).` });
+    if (fill && left < total) {
+      const days = Math.floor((nowLocal - fill) / DAY);
+      if (days >= th.scrubDays) out.push({ kind: "scrubber", level: "warn", title: "Sorbent příliš starý", text: `Náplň od ${fmtDate(fill)} – už ${days} dní. Zvaž výměnu i přes zbývajících ${hm(left)}.` });
+    }
+    if (sc.resetMissed) out.push({ kind: "scrubber", level: "warn", title: "Časovač scrubberu nebyl resetován", text: `Po ruční výměně ${fill ? fmtDate(fill) : ""} začal další ponor s neplným časovačem na počítači – reset na počítači se nejspíš nepovedl. Zbývající čas počítám podle ponorů od výměny (${hm(left)}).` });
   }
   // baterie: jen ponory od poslední výměny (skok napětí / procent nahoru nebo jiný typ)
   if (batSwap != null && batSwap > last.start) return out; // ručně „Baterii jsem vyměnil“ po posledním ponoru

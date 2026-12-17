@@ -1,0 +1,122 @@
+// Scrubber: náplně (dávky vápna) z časovače Petrelu a ručních výměn, stav aktuální náplně, historie a souvislosti.
+// Čisté funkce bez závislosti na aplikaci – vstupem jsou údaje ponorů jednoho počítače (CC), časy jako místní „UTC“ sekundy.
+
+/** Údaje jednoho ponoru pro výpočet náplní. */
+export interface ScrubDive {
+  id: string; start: number; diveS: number;
+  /** časovač scrubberu z počítače (min): výdrž náplně, zbývá na začátku a na konci ponoru */
+  total: number; leftStart: number; leftEnd: number;
+  co2Max?: number | null; /** ponor má alarm nebo upozornění na CO₂ */ co2Flag?: boolean;
+  coldMin?: number; deepMin?: number;
+}
+
+export type FillSrc = "log" | "manual" | "unknown";
+
+/** Jedna náplň vápna. */
+export interface Batch {
+  from: number | null; /** začátek další náplně (null = aktuální) */ to: number | null; src: FillSrc;
+  /** ruční výměna, po které počítač při dalším ponoru nezačal s plným časovačem */ resetMissed: boolean;
+  dives: ScrubDive[]; usedMin: number; ratedMin: number;
+  /** zbývá (min): u náplně z počítače podle časovače, u ruční podle součtu ponorů */ leftMin: number;
+  co2Max: number | null; co2Dives: number; coldMin: number; deepMin: number;
+}
+
+/** Ponor začal s plným časovačem = na počítači byla resetována náplň. */
+export const fullTimer = (d: ScrubDive) => d.total > 0 && d.leftStart >= d.total - 1;
+
+/** Rozdělí ponory do náplní podle resetů časovače a ručních výměn (od nejstarší). */
+export function scrubBatches(divesIn: ScrubDive[], manual: number[] = []): Batch[] {
+  const dives = [...divesIn].sort((a, b) => a.start - b.start);
+  const man = [...new Set(manual)].sort((a, b) => a - b);
+  // hranice náplní: ruční výměny a ponory s plným časovačem; reset na počítači hned po ruční výměně = táž výměna
+  type Edge = { t: number; src: FillSrc; diveId?: string };
+  const edges: Edge[] = man.map((t) => ({ t, src: "manual" as FillSrc }));
+  for (const d of dives) {
+    if (!fullTimer(d)) continue;
+    const prevMan = man.filter((t) => t <= d.start).pop();
+    const between = prevMan != null && dives.some((x) => x.start >= prevMan && x.start < d.start);
+    if (prevMan != null && !between) continue; // první ponor po ruční výměně s resetovaným počítačem
+    edges.push({ t: d.start, src: "log", diveId: d.id });
+  }
+  edges.sort((a, b) => a.t - b.t);
+  const out: Batch[] = [];
+  const first = edges[0]?.t ?? Infinity;
+  const pre = dives.filter((d) => d.start < first);
+  if (pre.length) out.push(make(null, edges[0]?.t ?? null, "unknown", pre));
+  edges.forEach((e, i) => {
+    const to = edges[i + 1]?.t ?? null;
+    const ds = dives.filter((d) => d.start >= e.t && (to == null || d.start < to));
+    out.push(make(e.t, to, e.src, ds));
+  });
+  return out;
+}
+
+function make(from: number | null, to: number | null, src: FillSrc, dives: ScrubDive[]): Batch {
+  const usedMin = Math.round(dives.reduce((a, d) => a + d.diveS, 0) / 60);
+  const rated = dives.find((d) => d.total > 0)?.total ?? 0;
+  const last = dives[dives.length - 1];
+  const resetMissed = src === "manual" && !!dives[0] && !fullTimer(dives[0]);
+  // ruční výměna bez resetu na počítači: počítá se z ponorů; jinak platí časovač počítače
+  const leftMin = !last ? rated : src === "manual" && !fullTimer(dives[0]) ? Math.max(0, rated - usedMin) : last.leftEnd;
+  const co2s = dives.map((d) => d.co2Max).filter((x): x is number => x != null);
+  return {
+    from, to, src, resetMissed, dives, usedMin, ratedMin: rated, leftMin,
+    co2Max: co2s.length ? Math.max(...co2s) : null, co2Dives: dives.filter((d) => d.co2Flag).length,
+    coldMin: dives.reduce((a, d) => a + (d.coldMin || 0), 0), deepMin: dives.reduce((a, d) => a + (d.deepMin || 0), 0),
+  };
+}
+
+/** Stav aktuální náplně: výdrž, zbývá, datum výměny a stáří (dny). */
+export interface ScrubState { total: number; left: number; pct: number; fill: number | null; days: number | null; src: FillSrc; resetMissed: boolean; batch: Batch | null }
+
+export function scrubState(dives: ScrubDive[], manual: number[], nowLocal: number): ScrubState | null {
+  const bs = scrubBatches(dives, manual);
+  const cur = bs[bs.length - 1];
+  if (!cur) return null;
+  const lastTotal = [...dives].sort((a, b) => a.start - b.start).reverse().find((d) => d.total > 0)?.total ?? 0;
+  const total = cur.ratedMin || lastTotal || 1;
+  const left = cur.dives.length ? cur.leftMin : total; // ruční výměna bez ponoru = plná náplň
+  const days = cur.from != null ? Math.max(0, Math.floor((nowLocal - cur.from) / 86400)) : null;
+  return { total, left, pct: Math.round((left / total) * 100), fill: cur.from, days, src: cur.src, resetMissed: cur.resetMissed, batch: cur };
+}
+
+/** Souhrn ukončených náplní se známým začátkem. */
+export function scrubStats(bs: Batch[]) {
+  const done = bs.filter((b) => b.from != null && b.to != null && b.dives.length);
+  if (!done.length) return null;
+  const avg = (f: (b: Batch) => number) => Math.round(done.reduce((a, b) => a + f(b), 0) / done.length);
+  return {
+    n: done.length,
+    usedMin: avg((b) => b.usedMin),
+    days: avg((b) => Math.floor((b.to! - b.from!) / 86400)),
+    unusedMin: avg((b) => Math.max(0, b.ratedMin - b.usedMin)),
+    usedPct: avg((b) => (b.ratedMin ? (b.usedMin / b.ratedMin) * 100 : 0)),
+  };
+}
+
+/** Pearsonův korelační koeficient (null při malém počtu nebo nulovém rozptylu). */
+export function pearson(x: number[], y: number[]): number | null {
+  const n = x.length;
+  if (n < 3) return null;
+  const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+  return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
+}
+
+/** Souvislost max. CO₂ ponoru s využitím náplně (minuty před ponorem) a se stářím náplně (dny). Jen náplně se známým začátkem. */
+export function co2VsBatch(bs: Batch[]) {
+  const used: number[] = [], age: number[] = [], co2: number[] = [];
+  let batches = 0;
+  for (const b of bs) {
+    if (b.from == null) continue;
+    let acc = 0, any = false;
+    for (const d of b.dives) {
+      if (d.co2Max != null && d.co2Max > 0) { used.push(acc); age.push((d.start - b.from) / 86400); co2.push(d.co2Max); any = true; }
+      acc += d.diveS / 60;
+    }
+    if (any) batches++;
+  }
+  const n = co2.length;
+  return { n, batches, rUsed: n >= 8 && batches >= 2 ? pearson(used, co2) : null, rAge: n >= 8 && batches >= 2 ? pearson(age, co2) : null };
+}

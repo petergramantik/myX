@@ -18,6 +18,7 @@ import { BatteriesScreen } from "./ui/Batteries";
 import { closeGuest, closeTempOwn, openTempOwn, createDraft, localNow, moveDraft, guestIndexLoad, logName, myDisplayName, openGuest, ownerName, type GuestLog } from "./app/store";
 import { WarningsScreen, useWarnings } from "./ui/Warnings";
 import { Co2Screen } from "./ui/Cells";
+import { ScrubScreen } from "./ui/Scrub";
 import { GearScreen } from "./ui/Gear";
 import { CompareHub, CompareScreen } from "./ui/Compare";
 import { OwnerPicker } from "./ui/Owner";
@@ -91,6 +92,7 @@ function screenName(s: Screen, st: ReturnType<typeof useStore>): string {
     case "warn": return "Varování";
     case "help": return "Nápověda";
     case "co2": return "Čidlo CO₂";
+    case "scrub": return "Scrubber";
     case "cmp": return "Porovnání";
     case "hub": return "B&L";
     case "gear": return "Výstroj";
@@ -114,6 +116,7 @@ function Body({ s }: { s: Screen }) {
     case "warn": return <WarningsScreen />;
     case "help": return <HelpScreen />;
     case "co2": return <Co2Screen />;
+    case "scrub": return <ScrubScreen />;
     case "cmp": return <CompareScreen id={s.id} other={s.other} />;
     case "hub": return <CompareHub sub={s.sub} who={s.who} />;
     case "gear": return <GearScreen sub={s.sub} id={s.id} />;

@@ -636,3 +636,14 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .bak-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r); font-size: 13px; }
 .bak-bar .btn { flex: none; }
 .stats-t { width: 100%; font-size: 13px; } .stats-t td { padding: 2px 4px; } .stats-t td:last-child { text-align: right; }
+
+/* obrazovka Scrubber */
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.batch { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.batch:last-of-type { border-bottom: 0; }
+.batch-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.batch-h small { font-size: 12px; }
+.batch-s { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.batch.cur .batch-h b { color: var(--accent, #4fc3f7); }
+.batch-d { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.card.scrub.link { cursor: pointer; }
