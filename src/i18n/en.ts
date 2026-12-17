@@ -1,6 +1,14 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"z logu: nezjištěno": "from log: not detected",
+"Neplatné datum (nejpozději dnes)": "Invalid date (today at the latest)",
+"Kalibrace čidel O₂ zapsána": "O₂ cell calibration recorded",
+"Poslední kalibrace O₂ čidel": "Last O₂ cell calibration",
+"např. 50 % O₂": "e.g. 50 % O₂",
+"Zadat kalibraci O₂": "Enter O₂ calibration",
+"Kalibrace čidel O₂": "O₂ cell calibration",
+"Petrel kalibraci do logu neukládá – odvozuje se ze změny citlivosti (posun aspoň u dvou čidel). Ruční záznam je volitelný; výměna čidla se zjišťuje dál z logu (po výměně se vždy kalibruje).": "The Petrel doesn't store the calibration in the log – it is derived from a change in sensitivity (a shift in at least two cells). A manual record is optional; cell replacement is still detected from the log (a replacement is always followed by a calibration).",
 "použito (zadej výdrž)": "used (enter duration)",
 "zadej výdrž": "enter duration",
 "datum naplnění nezadané": "fill date not set",
@@ -1501,6 +1509,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Ruční kalibrace čidel O₂": "Manual O₂ cell calibration",
 "Obrazovka Scrubber a ruční výměna vápna": "Scrubber screen and manual sorb change",
 "Ikona pro Android bez rámečku": "Android icon without frame",
 "reLog: nový název, angličtina, úplná záloha": "reLog: new name, English, full backup",
@@ -1630,6 +1639,8 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"z logu: před ponorem č. {0} ({1})": "from log: before dive no. {0} ({1})",
+"Smazat ruční kalibraci {0}?": "Delete the manual calibration of {0}?",
 "Zaznamenat výměnu vápna {0}? Nezapomeň resetovat časovač scrubberu i na počítači – po dalším ponoru se pak použije jeho časovač.": "Record a sorb change on {0}? Don't forget to reset the scrubber timer on the computer too – after the next dive its timer will be used.",
 "Zaznamenat výměnu vápna {0}?": "Record a sorb change on {0}?",
 "Opravdu zrušit ruční výměnu vápna {0}?": "Really cancel the manual sorb change of {0}?",

@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.2";
+export const APP_VERSION = "1.48.3";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.3", date: "2026-12-17", title: "Ruční kalibrace čidel O₂", items: [
+    "Kalibraci čidel O₂ jde zadat ručně s datem a plynem (panel čidel na Přehledu a Historie čidel); poslední kalibrace je novější z ruční a odvozené z logu, ruční záznamy jdou smazat.",
+    "Potvrzení kalibrace v „Před a po ponoru“ se zapisuje do stejného seznamu.",
+  ] },
   { version: "1.48.2", date: "2026-12-17", title: "Obrazovka Scrubber a ruční výměna vápna", items: [
     "Klepnutím na dlaždici Scrubber se otevře obrazovka Scrubber: aktuální náplň (zbývá, stáří, ponory, max. CO₂, studená voda a hloubka), ruční výměna s potvrzením a možností zrušení.",
     "Po ruční výměně počítá reLog s plnou náplní; když další ponor nezačne s plným časovačem, upozorní na chybějící reset na počítači a zbývající čas počítá z ponorů.",
