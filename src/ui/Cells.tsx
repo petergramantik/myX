@@ -1,6 +1,7 @@
 import { DEC, LOC } from "../app/i18n";
 import { gasDisp } from "../app/gas";
 import { ask, askText } from "../app/dialog";
+import { addO2Cal, o2Cals, removeO2Cal } from "../app/cal";
 import { useEffect, useRef, useState } from "react";
 import { cellStatus, cellTrend, trendReasons, detectCellEvents, type CellStatus } from "../core/cells";
 import { answerCellPrompt, deleteCell, localNow, saveCell, saveSettings, toast } from "../app/store";
@@ -52,6 +53,12 @@ export function useCells() {
   });
   const lastCalEv = [...events].reverse().find((e) => e.kind === "cal" || e.kind === "change");
   const lastCal = lastCalEv ? ccr[lastCalEv.index].m : null;
+  // poslední kalibrace: odvozená z logu (první ponor po ní) nebo ruční záznam – novější z obou
+  const man = st.guest ? [] : o2Cals(st.lb.settings);
+  const lastMan = man[man.length - 1];
+  const calInfo: { ts: number; src: "log" | "manual"; gas?: string; no?: number } | null =
+    lastMan && (!lastCal || tsOf(lastMan.date) >= lastCal.start - 86400) ? { ts: tsOf(lastMan.date), src: "manual", gas: lastMan.gas }
+    : lastCal ? { ts: lastCal.start, src: "log", no: lastCalEv ? ccr[lastCalEv.index].i + 1 : undefined } : null;
   const changes: Prompt[] = [];
   for (const ev of events) {
     if (ev.kind !== "change") continue;
@@ -63,7 +70,7 @@ export function useCells() {
     const lo = isoOf(p.prev.start), hi = isoOf(p.meta.start);
     return !cells.some((c) => c.pos === p.pos && c.installed >= lo && c.installed <= hi);
   });
-  return { th, ccr, series, events, current, empty, status, isNew, lastCal, lastCalNo: lastCalEv ? ccr[lastCalEv.index].i + 1 : null, prompts, changes, now, cells, answered: st.lb.answered, guest: !!st.guest };
+  return { th, ccr, series, events, current, empty, status, isNew, lastCal, calInfo, manualCals: man, lastCalNo: lastCalEv ? ccr[lastCalEv.index].i + 1 : null, prompts, changes, now, cells, answered: st.lb.answered, guest: !!st.guest };
 }
 
 /** Kontrola data výměny proti logu: najde nejbližší zjištěnou výměnu na pozici a ověří, že datum leží mezi posledním ponorem se starým a prvním s novým čidlem. */
@@ -255,7 +262,7 @@ function CellPanel({ c }: { c: ReturnType<typeof useCells> }) {
     : problems.length === 1 ? `⚠ Čidlo ${problems[0].k + 1}: ${problems[0].s.reasons[0]?.startsWith("Pozice prázdná") ? "prázdná pozice" : LV[problems[0].s.level].toLowerCase()}`
     : `⚠ ${problems.length} čidla s upozorněním`;
   const lastMv = (pos: number) => (c.isNew[pos - 1] ? null : c.series[c.series.length - 1]?.mvBar[pos - 1] ?? null);
-  const cal = c.lastCal ? `kalibrace ${fmtDate(c.lastCal.start)} (před ${Math.floor((c.now - c.lastCal.start) / DAY)} dny)` : "kalibrace nezjištěna";
+  const cal = c.calInfo ? `kalibrace ${fmtDate(c.calInfo.ts)} (před ${Math.max(0, Math.floor((c.now - c.calInfo.ts) / DAY))} dny)` : "kalibrace nezjištěna";
   return (
     <section className={"panel " + worst}>
       <button className="panel-h" onClick={toggle}>
@@ -293,10 +300,48 @@ function CellPanel({ c }: { c: ReturnType<typeof useCells> }) {
             );
           })}
           <Co2Panel />
-          <p className="note">Poslední kalibrace O₂ čidel: {c.lastCal ? <>před ponorem č. {c.lastCalNo} ({fmtDate(c.lastCal.start)})</> : "nezjištěno"}. Odvozeno ze změny kalibračních faktorů v logu. <a onClick={() => go({ t: "cells" })}>Historie a grafy čidel ›</a></p>
+          <O2CalBox c={c} />
         </div>
       )}
     </section>
+  );
+}
+
+/** Kalibrace čidel O₂: poslední (z logu nebo ruční), ruční zadání s datem a plynem, seznam ručních záznamů. */
+function O2CalBox({ c }: { c: ReturnType<typeof useCells> }) {
+  const [edit, setEdit] = useState(false);
+  const [date, setDate] = useState(isoOf(localNow()));
+  const [gas, setGas] = useState("O₂");
+  const GASES = ["O₂", "AIR"];
+  const ci = c.calInfo;
+  const logTxt = c.lastCal ? `z logu: před ponorem č. ${c.lastCalNo} (${fmtDate(c.lastCal.start)})` : "z logu: nezjištěno";
+  const save = async () => {
+    if (!date || date > isoOf(localNow())) { toast("Neplatné datum (nejpozději dnes)"); return; }
+    await addO2Cal(date, gas || "jiný"); setEdit(false); toast("Kalibrace čidel O₂ zapsána");
+  };
+  return (
+    <div className="o2cal">
+      <div className="kvline"><span>Poslední kalibrace O₂ čidel</span><b>{ci ? `${fmtDate(ci.ts)}${ci.src === "manual" ? ` · ${ci.gas || ""}` : ""}` : "nezjištěno"}</b><span className="muted">{ci ? (ci.src === "manual" ? "ručně" : "z logu") : ""}</span></div>
+      <p className="note"><span>{logTxt}</span> · <span>Petrel kalibraci do logu neukládá – odvozuje se ze změny citlivosti (posun aspoň u dvou čidel). Ruční záznam je volitelný; výměna čidla se zjišťuje dál z logu (po výměně se vždy kalibruje).</span> <a onClick={() => go({ t: "cells" })}>Historie a grafy čidel ›</a></p>
+      {!c.guest && (edit ? (
+        <div className="form">
+          <label>Datum kalibrace<input type="date" value={date} max={isoOf(localNow())} onChange={(e) => setDate(e.target.value)} /></label>
+          <label>Plyn<select value={GASES.includes(gas) ? gas : "jiný"} onChange={(e) => setGas(e.target.value === "jiný" ? "" : e.target.value)}>
+            {GASES.map((g) => <option key={g}>{g}</option>)}<option>jiný</option></select></label>
+          {!GASES.includes(gas) && <label>Vlastní plyn<input value={gas} placeholder="např. 50 % O₂" onChange={(e) => setGas(e.target.value)} /></label>}
+          <div className="row">
+            <button className="btn primary" onClick={save}>Uložit</button>
+            <button className="btn" onClick={() => setEdit(false)}>Zrušit</button>
+          </div>
+        </div>
+      ) : <div className="row"><button className="btn" onClick={() => { setDate(isoOf(localNow())); setEdit(true); }}>Zadat kalibraci O₂</button></div>)}
+      {c.manualCals.length > 0 && <div className="o2cal-list">
+        {[...c.manualCals].reverse().map((x) => (
+          <div key={x.date} className="kvline"><span>{fmtIso(x.date)}</span><b>{x.gas}</b><span className="muted">ručně</span>
+            {!c.guest && <button className="btn small" onClick={async () => { if (await ask(`Smazat ruční kalibraci ${fmtIso(x.date)}?`)) await removeO2Cal(x.date); }}>✕</button>}</div>
+        ))}
+      </div>}
+    </div>
   );
 }
 
@@ -319,7 +364,7 @@ export function CellsScreen({ pos, install }: { pos?: number; install?: string }
   return (
     <div className="screen">
       {c.prompts.filter((p) => !pos || p.pos === pos).map((p) => <CellPrompt key={p.key} p={p} />)}
-      {st.lb.settings.o2Cal && <p className="muted small center">Poslední potvrzená kalibrace čidel O₂: {fmtIso(st.lb.settings.o2Cal.date)}</p>}
+      {!pos && <Card title="Kalibrace čidel O₂"><O2CalBox c={c} /></Card>}
       {[1, 2, 3].filter((x) => !pos || x === pos).map((p) => <CellPosition key={p} pos={p as 1 | 2 | 3} c={c} metas={st.metas} install={p === pos ? install : undefined} />)}
       {pos && <button className="btn" onClick={() => go({ t: "cells" })}>Zobrazit všechny pozice</button>}
       <Card title="Jak se stav čidla počítá">

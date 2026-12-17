@@ -647,3 +647,6 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .batch.cur .batch-h b { color: var(--accent, #4fc3f7); }
 .batch-d { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .card.scrub.link { cursor: pointer; }
+.o2cal { margin-top: 8px; }
+.o2cal-list { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.o2cal-list .btn.small { margin-left: auto; }

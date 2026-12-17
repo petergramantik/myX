@@ -1,11 +1,15 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.2";
+export const APP_VERSION = "1.49-dev.3";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.3", date: "2026-12-17", title: "Ruční kalibrace čidel O₂", items: [
+    "Kalibraci čidel O₂ jde zadat ručně s datem a plynem (panel čidel na Přehledu a Historie čidel); poslední kalibrace je novější z ruční a odvozené z logu, ruční záznamy jdou smazat.",
+    "Potvrzení kalibrace v „Před a po ponoru“ se zapisuje do stejného seznamu.",
   ] },
   { version: "1.48.2", date: "2026-12-17", title: "Obrazovka Scrubber a ruční výměna vápna", items: [
     "Klepnutím na dlaždici Scrubber se otevře obrazovka Scrubber: aktuální náplň (zbývá, stáří, ponory, max. CO₂, studená voda a hloubka), ruční výměna s potvrzením a možností zrušení.",

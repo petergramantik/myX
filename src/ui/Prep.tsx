@@ -1,6 +1,7 @@
 // Před a po ponoru: „Před ponorem“ – lahve (on-board z Výstroje, externí) s tlakem potvrzeným z Výstroje nebo naměřeným,
 // hydratace a kalibrace; „Po ponoru“ – tlaky lahví, které počítač neměří (zavřená on-board, externí), a „jenom oblek“.
 // Tlaky se převezmou do Výstroje přes historii lahve (gearSync).
+import { addO2Cal } from "../app/cal";
 import { LOC } from "../app/i18n";
 import { useState } from "react";
 import { gasDisp } from "../app/gas";
@@ -260,7 +261,7 @@ export function PrepCard({ prep, onChange, real, cc = true, diveId }: { prep?: P
             <div className="prep-row">
               <span className="prep-l">Čidla O₂</span>
               {p.o2Cal ? <span>✓ potvrzeno {fmtAt(p.o2Cal)} <button className="btn small" onClick={() => upd({ o2Cal: undefined })}>✕</button></span>
-                : <button className="btn small" onClick={async () => { upd({ o2Cal: Date.now() }); await saveSettings({ o2Cal: { date: todayIso() } }); }}>Potvrdit kalibraci</button>}
+                : <button className="btn small" onClick={async () => { upd({ o2Cal: Date.now() }); await addO2Cal(todayIso(), "O₂"); }}>Potvrdit kalibraci</button>}
             </div>
             <div className="prep-row">
               <span className="prep-l">Čidlo CO₂</span>
