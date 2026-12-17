@@ -5,10 +5,11 @@
 //   • tajná proměnná (Secret)                                   MYX_KEY  – stejný klíč zadáš v aplikaci v Nastavení
 //
 // API (vše kromě /sp/ vyžaduje hlavičku X-Myx-Key):
-//   GET  /sync            → { lb, ver, dives: [{ id, num, start }] }
+//   GET  /sync            → { v: 2, lb, ver, dives: [{ id, num, start, cnum?, fn?, vendor? }] }
 //   PUT  /sync            ← { lb, ver }  → { ver }  (409 + aktuální stav, když mezitím zapsal někdo jiný)
 //   GET  /dive/<id>       → surová data ponoru (binárně)
-//   PUT  /dive/<id>       ← surová data, hlavičky X-Num, X-Start
+//   PUT  /dive/<id>       ← surová data, hlavičky X-Num, X-Start, volitelně X-Meta (URI-kódovaný JSON { cnum, fn, vendor })
+//   POST /dive/<id>/meta  ← hlavička X-Meta – doplní údaje k už uloženému ponoru (bez nového nahrání dat)
 //   GET  /sp/lok/<id>     → stránka lokality ze stranypotapecske.cz (původní bajty)
 //   GET  /sp/list         → přehled lokalit ze stranypotapecske.cz (původní bajty)
 //   POST /hit             → anonymní počítadlo spuštění (bez klíče): +1 pro dnešní den a zemi z Cloudflare; nic dalšího se neukládá
@@ -18,9 +19,20 @@ const SP = "https://stranypotapecske.cz/lokality/";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Myx-Key, X-Num, X-Start",
+  "Access-Control-Allow-Headers": "Content-Type, X-Myx-Key, X-Num, X-Start, X-Meta",
 };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+/** Údaje k ponoru z hlavičky X-Meta: číslo ponoru z Shearwater Cloud, název souboru (model a sériové číslo), výrobce. */
+function diveMeta(request) {
+  let o = {};
+  try { o = JSON.parse(decodeURIComponent(request.headers.get("X-Meta") || "")) || {}; } catch { return {}; }
+  const out = {};
+  if (Number.isFinite(+o.cnum) && o.cnum !== null && o.cnum !== "") out.cnum = +o.cnum;
+  if (typeof o.fn === "string" && o.fn) out.fn = o.fn.slice(0, 200);
+  if (typeof o.vendor === "string" && /^[a-z0-9-]{1,20}$/.test(o.vendor)) out.vendor = o.vendor;
+  return out;
+}
 
 async function proxySp(url, ctx) {
   const cache = caches.default;
@@ -79,10 +91,10 @@ export default {
       let cursor;
       do {
         const l = await env.MYX_KV.list({ prefix: "d:", cursor });
-        for (const k of l.keys) dives.push({ id: k.name.slice(2), num: k.metadata?.num || 0, start: k.metadata?.start || 0 });
+        for (const k of l.keys) { const md = k.metadata || {}; dives.push({ id: k.name.slice(2), num: md.num || 0, start: md.start || 0, cnum: md.cnum, fn: md.fn, vendor: md.vendor }); }
         cursor = l.list_complete ? undefined : l.cursor;
       } while (cursor);
-      return json({ lb: doc.lb, ver: doc.ver, dives });
+      return json({ v: 2, lb: doc.lb, ver: doc.ver, dives });
     }
     if (p === "/sync" && request.method === "PUT") {
       const body = await request.json();
@@ -100,7 +112,14 @@ export default {
     if (m && request.method === "PUT") {
       const buf = await request.arrayBuffer();
       if (buf.byteLength > 2_000_000) return json({ error: "Příliš velké" }, 413);
-      await env.MYX_KV.put("d:" + m[1], buf, { metadata: { num: +(request.headers.get("X-Num") || 0), start: +(request.headers.get("X-Start") || 0) } });
+      await env.MYX_KV.put("d:" + m[1], buf, { metadata: { num: +(request.headers.get("X-Num") || 0), start: +(request.headers.get("X-Start") || 0), ...diveMeta(request) } });
+      return json({ ok: true });
+    }
+    m = /^\/dive\/([\w.-]{1,64})\/meta$/.exec(p);
+    if (m && request.method === "POST") {
+      const { value, metadata } = await env.MYX_KV.getWithMetadata("d:" + m[1], "arrayBuffer");
+      if (!value) return json({ error: "Nenalezeno" }, 404);
+      await env.MYX_KV.put("d:" + m[1], value, { metadata: { ...(metadata || {}), ...diveMeta(request) } });
       return json({ ok: true });
     }
     return json({ error: "Neznámá adresa" }, 404);

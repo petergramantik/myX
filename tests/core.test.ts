@@ -1,7 +1,7 @@
 // Testy jádra bez soukromých dat: syntetický záznam ponoru a sloučení logbooků.
 import { decodeDive } from "../src/core/shearwater";
 import { summarize, injections, alerts, realStops, gasLabel, pressureUse, setpointChanges, o2Doses, spWarnings, SP_RULES, DEFAULT_THRESHOLDS } from "../src/core/analysis";
-import { applyCloud, hash53 } from "../src/app/store";
+import { applyCloud, hash53, metaMissing, rawMeta, withRemoteMeta } from "../src/app/store";
 import { diveStats, diffRows, conclusion, conclusionSections, groupConclusion, multiRows } from "../src/core/compare";
 import { gasDensity } from "../src/core/effort";
 import { mergeLogbooks, emptyLogbook, aliasKey } from "../src/app/model";
@@ -645,6 +645,14 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
 {
   const a = JSON.stringify({ lb: { sites: { x: { name: "Lom" } } }, dives: ["1", "2"] });
   ok(hash53(a) === hash53(a) && hash53(a) !== hash53(a.replace("Lom", "Lomy")) && hash53(a) !== hash53(a.replace('"2"', '"3"')), "Otisk zálohy pozná změnu");
+}
+
+// synchronizace: údaje ponoru z Workeru doplní jen chybějící, existující nepřepíšou
+{
+  const raw = { id: "1", num: 5, start: 100, blob: new Uint8Array(1), fn: "Petrel 2[AB]#5" } as any;
+  const u = withRemoteMeta(raw, { cnum: 7, fn: "jiné", vendor: "shearwater" });
+  ok(u.cnum === 7 && u.fn === "Petrel 2[AB]#5" && u.vendor === "shearwater" && u.blob === raw.blob, "Sync: doplnění údajů ponoru z Workeru");
+  ok(metaMissing({}, { cnum: 0 }) && !metaMissing({ cnum: 3, fn: "a", vendor: "x" }, { cnum: 4 }) && JSON.stringify(rawMeta({ cnum: 0 })) === '{"cnum":0}', "Sync: zjištění chybějících údajů");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

@@ -1453,6 +1453,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",
 "Ikona pro Android bez rámečku": "Android icon without frame",
 "reLog: nový název, angličtina, úplná záloha": "reLog: new name, English, full backup",
 "Úplná záloha, příspěvek, BETA": "Full backup, support, BETA",

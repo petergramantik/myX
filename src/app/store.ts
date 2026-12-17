@@ -1425,6 +1425,22 @@ export function nearestSite(pos = st.pos): { site: Site; km: number } | null {
 }
 
 // ---------- synchronizace
+interface RemoteDive { id: string; num: number; start: number; cnum?: number; fn?: string; vendor?: string }
+type DiveInfo = Pick<RawDive, "cnum" | "fn" | "vendor">;
+/** Údaje ponoru mimo surová data (číslo z Shearwater Cloud, název souboru = model a sériové číslo, výrobce). */
+export function rawMeta(r: DiveInfo): DiveInfo {
+  const o: DiveInfo = {};
+  if (r.cnum != null) o.cnum = r.cnum;
+  if (r.fn) o.fn = r.fn;
+  if (r.vendor) o.vendor = r.vendor;
+  return o;
+}
+/** Má b nějaký údaj, který a chybí? */
+export const metaMissing = (a: DiveInfo, b: DiveInfo) => (a.cnum == null && b.cnum != null) || (!a.fn && !!b.fn) || (!a.vendor && !!b.vendor);
+/** Doplní do ponoru chybějící údaje z Workeru (existující se nepřepisují). */
+export function withRemoteMeta<T extends RawDive>(raw: T, d: DiveInfo): T {
+  return { ...raw, ...rawMeta(d), ...rawMeta(raw) };
+}
 const pendingUpload = new Set<string>();
 /** Synchronizace jen v produkční verzi a s nastaveným Workerem. */
 const syncOn = () => !db.IS_DEV && !!workerUrl() && !!syncKey();
@@ -1453,7 +1469,8 @@ export async function syncNow(): Promise<void> {
     for (let attempt = 0; attempt < 3; attempt++) {
       const r = await api("/sync");
       if (!r.ok) throw new Error(`Worker: ${r.status}`);
-      const remote = (await r.json()) as { lb: Logbook | null; ver: number; dives: { id: string; num: number; start: number }[] };
+      const remote = (await r.json()) as { v?: number; lb: Logbook | null; ver: number; dives: RemoteDive[] };
+      const v2 = (remote.v || 0) >= 2; // Worker umí údaje ponoru (číslo z Cloudu, název souboru, výrobce)
       // ponory: stáhnout chybějící, nahrát nové – vždy jen moje (i kdyby se mezitím otevřel cizí log)
       const local = new Set([...ownMetas(), ...ownHidden()].map((m) => m.id)); // i skryté (nepodporovaný typ) – zůstávají v záloze
       const remoteIds = new Set(remote.dives.map((d) => d.id));
@@ -1462,18 +1479,36 @@ export async function syncNow(): Promise<void> {
         if (local.has(d.id) || d.id.includes(":") || ownLb().deleted?.[d.id]) continue;
         const b = await api(`/dive/${encodeURIComponent(d.id)}`);
         if (!b.ok) continue;
-        const raw: RawDive = { id: d.id, num: d.num, start: d.start, blob: new Uint8Array(await b.arrayBuffer()) };
+        const raw: RawDive = withRemoteMeta({ id: d.id, num: d.num, start: d.start, blob: new Uint8Array(await b.arrayBuffer()) }, d);
         await db.put("raw", raw);
         let m: Meta; try { m = await metaOf(raw); } catch { continue; } // nečitelný ponor přeskočit
         await db.put("meta", m);
         got.push(m);
       }
-      if (got.length) { setOwn({ metas: sortMetas([...ownMetas(), ...got]) }); if (!st.guest) await autoLinkDrafts(); }
+      // údaje ponoru: doplnit z Workeru, co v telefonu chybí, a do Workeru, co chybí tam (jednorázově pro starší ponory)
+      const fixed: Meta[] = [];
+      if (v2) for (const d of remote.dives) {
+        if (!local.has(d.id)) continue;
+        const raw = await db.get<RawDive>("raw", d.id);
+        if (!raw) continue;
+        const mine = rawMeta(raw), theirs = rawMeta(d);
+        if (metaMissing(raw, d)) {
+          const upd = withRemoteMeta(raw, d);
+          await db.put("raw", upd);
+          try { const m = await metaOf(upd); await db.put("meta", m); fixed.push(m); } catch { /* ponechat */ }
+        }
+        if (metaMissing(d, raw)) await api(`/dive/${encodeURIComponent(d.id)}/meta`, { method: "POST", headers: { "X-Meta": encodeURIComponent(JSON.stringify({ ...theirs, ...mine })) } });
+      }
+      if (got.length || fixed.length) {
+        const fx = new Map(fixed.map((m) => [m.id, m]));
+        setOwn({ metas: sortMetas([...ownMetas().map((m) => fx.get(m.id) || m), ...got]) });
+        if (got.length && !st.guest) await autoLinkDrafts();
+      }
       for (const m of [...ownMetas(), ...ownHidden()]) {
         if (remoteIds.has(m.id) && !pendingUpload.has(m.id)) continue;
         const raw = await db.get<RawDive>("raw", m.id);
         if (!raw) continue;
-        const u = await api(`/dive/${encodeURIComponent(m.id)}`, { method: "PUT", body: raw.blob as BodyInit, headers: { "X-Num": String(raw.num), "X-Start": String(raw.start) } });
+        const u = await api(`/dive/${encodeURIComponent(m.id)}`, { method: "PUT", body: raw.blob as BodyInit, headers: { "X-Num": String(raw.num), "X-Start": String(raw.start), ...(v2 ? { "X-Meta": encodeURIComponent(JSON.stringify(rawMeta(raw))) } : {}) } });
         if (u.ok) pendingUpload.delete(m.id);
       }
       // logbook – vždy můj, nikdy cizí
