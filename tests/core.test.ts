@@ -654,6 +654,8 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   const u = withRemoteMeta(raw, { cnum: 7, fn: "jiné", vendor: "shearwater" });
   ok(u.cnum === 7 && u.fn === "Petrel 2[AB]#5" && u.vendor === "shearwater" && u.blob === raw.blob, "Sync: doplnění údajů ponoru z Workeru");
   ok(metaMissing({}, { cnum: 0 }) && !metaMissing({ cnum: 3, fn: "a", vendor: "x" }, { cnum: 4 }) && JSON.stringify(rawMeta({ cnum: 0 })) === '{"cnum":0}', "Sync: zjištění chybějících údajů");
+}
+
 // scrubber: náplně z časovače počítače a ruční výměny
 {
   const D = 86400, mk = (id: string, day: number, ls: number, le: number, min = 60) => ({ id, start: day * D, diveS: min * 60, total: 480, leftStart: ls, leftEnd: le });
