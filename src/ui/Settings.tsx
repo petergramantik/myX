@@ -5,7 +5,6 @@ import { LANG, LANGS, LOC, setLang, tr, type Lang } from "../app/i18n";
 import { ask, askText, choose } from "../app/dialog";
 import { AliasCard } from "./Sites";
 import { useEffect, useRef, useState } from "react";
-import { scrubberFill } from "../core/analysis";
 import { CCR_MODELS, DEFAULT_ALL_TH, ccrModel, type CcrModel } from "../app/model";
 import { OwnerPicker } from "./Owner";
 import { ME, closeGuest, compLabel, deleteGuest, guestRawIndex, logName, ownerName, setComputerOwner, setPrimaryComputer, askSameOwner, adoptGuestAsOwn, ownComputers, removeOwnComputer, exportBackup, guestLogs, guestIndexLoad, importAny, importBackup, nearestPair, openGuest, ownMetas, saveSettings, syncNow, toast, wipeLocal, resetAll, type GuestLog } from "../app/store";
@@ -27,8 +26,6 @@ export function SettingsScreen() {
   const [key, setKey] = useState(syncKey());
   const th = st.lb.settings.th;
   const fileRef = useRef<HTMLInputElement>(null);
-  const fill = scrubberFill(st.metas.map((m) => m.h));
-  const manual = st.lb.settings.manualFill;
   const setTh = (k: keyof typeof th, v: string) => { const n = parseFloat(v.replace(",", ".")); if (!Number.isNaN(n)) saveSettings({ th: { ...th, [k]: n } }); };
   return (
     <div className="screen">
@@ -56,9 +53,8 @@ export function SettingsScreen() {
         <p className="note">Moje počítače (přístroj, rebreather, vysílače) nastavíš v B&L → DB → Databáze → Můj log.</p>
         <button className="btn" onClick={() => tab({ t: "hub", sub: "db" })}>Moje počítače ›</button>
         <AliasCard kind="buddy" id={ME} title="Moje aliasy" />
-        <label>Datum náplně scrubberu (jinak podle počítadla{fill ? `: ${fmtDate(fill.start)}` : ""})
-          <input type="date" value={manual ? new Date(manual * 1000).toISOString().slice(0, 10) : ""} onChange={(e) => saveSettings({ manualFill: e.target.value ? Date.parse(e.target.value + "T12:00:00Z") / 1000 : null })} />
-        </label>
+        <p className="note">Výměnu vápna, historii náplní a upozornění scrubberu najdeš na obrazovce Scrubber (Přehled → dlaždice Scrubber).</p>
+        <button className="btn" onClick={() => go({ t: "scrub" })}>Scrubber ›</button>
       </Sec>
 
       <Sec title="Logy ostatních">
@@ -98,15 +94,11 @@ export function SettingsScreen() {
         <h3 className="subh">Srovnání</h3>
           <label>Pod setpointem o víc než (bar)<input inputMode="decimal" defaultValue={th.spBelow ?? 0.15} onBlur={(e) => setTh("spBelow", e.target.value)} /></label>
           <label>Nad setpointem o víc než (bar, mimo deko)<input inputMode="decimal" defaultValue={th.spAbove ?? 0.2} onBlur={(e) => setTh("spAbove", e.target.value)} /></label>
-        <h3 className="subh">Scrubber</h3>
-          <label>Upozornit při zbytku (%)<input inputMode="decimal" defaultValue={th.scrubPct ?? 50} onBlur={(e) => setTh("scrubPct", e.target.value)} /></label>
-          <label>Upozornit po dnech od náplně<input inputMode="decimal" defaultValue={th.scrubDays ?? 14} onBlur={(e) => setTh("scrubDays", e.target.value)} /></label>
-          <label>Zvýraznit v ponoru, když zbývá méně než (minuty; pod 30 minut červeně)<input inputMode="decimal" defaultValue={th.scrubLeftMin ?? 90} onBlur={(e) => setTh("scrubLeftMin", e.target.value)} /></label>
         <h3 className="subh">Baterie</h3>
           <label>Rezerva nad prahem varování (V)<input inputMode="decimal" defaultValue={th.batMarginV ?? 0.05} onBlur={(e) => setTh("batMarginV", e.target.value)} /></label>
           <label>Baterie v hlavě – varovat po hodinách pod vodou (0 = vypnuto)<input inputMode="decimal" defaultValue={th.headBatHours ?? 0} onBlur={(e) => setTh("headBatHours", e.target.value)} /></label>
           <label>Baterie v hlavě – varovat po měsících od výměny (0 = vypnuto)<input inputMode="decimal" defaultValue={th.headBatMonths ?? 0} onBlur={(e) => setTh("headBatMonths", e.target.value)} /></label>
-        <button className="btn" onClick={() => saveSettings({ th: { ...DEFAULT_ALL_TH }, manualFill: null })}>Výchozí hodnoty</button>
+        <button className="btn" onClick={() => saveSettings({ th: { ...DEFAULT_ALL_TH } })}>Výchozí hodnoty</button>
       </Sec>
 
       <Sec title="Data">

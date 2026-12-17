@@ -2,6 +2,7 @@
 import { decodeDive } from "../src/core/shearwater";
 import { summarize, injections, alerts, realStops, gasLabel, pressureUse, setpointChanges, o2Doses, spWarnings, SP_RULES, DEFAULT_THRESHOLDS } from "../src/core/analysis";
 import { applyCloud, hash53 } from "../src/app/store";
+import { co2VsBatch, scrubBatches, scrubState } from "../src/core/scrubber";
 import { diveStats, diffRows, conclusion, conclusionSections, groupConclusion, multiRows } from "../src/core/compare";
 import { gasDensity } from "../src/core/effort";
 import { mergeLogbooks, emptyLogbook, aliasKey } from "../src/app/model";
@@ -645,6 +646,25 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
 {
   const a = JSON.stringify({ lb: { sites: { x: { name: "Lom" } } }, dives: ["1", "2"] });
   ok(hash53(a) === hash53(a) && hash53(a) !== hash53(a.replace("Lom", "Lomy")) && hash53(a) !== hash53(a.replace('"2"', '"3"')), "Otisk zálohy pozná změnu");
+}
+
+// scrubber: náplně z časovače počítače a ruční výměny
+{
+  const D = 86400, mk = (id: string, day: number, ls: number, le: number, min = 60) => ({ id, start: day * D, diveS: min * 60, total: 480, leftStart: ls, leftEnd: le });
+  const ds = [mk("a", 1, 480, 420), mk("b", 2, 420, 360), mk("c", 10, 480, 420), mk("d", 11, 420, 360)];
+  const bs = scrubBatches(ds);
+  ok(bs.length === 2 && bs[0].dives.length === 2 && bs[0].to === 10 * D && bs[1].usedMin === 120 && bs[1].leftMin === 360, "Scrubber: náplně podle resetu časovače");
+  // ruční výměna 12. den, počítač neresetován (další ponor začíná na 360)
+  const miss = scrubBatches([...ds, mk("e", 13, 360, 300)], [12 * D]);
+  const cur = miss[miss.length - 1];
+  ok(miss.length === 3 && cur.src === "manual" && cur.resetMissed && cur.leftMin === 420, "Scrubber: ruční výměna bez resetu na počítači");
+  // ruční výměna 12. den a reset na počítači (další ponor začíná na 480) = jedna výměna
+  const both = scrubBatches([...ds, mk("e", 13, 480, 420)], [12 * D]);
+  ok(both.length === 3 && !both[2].resetMissed && both[2].from === 12 * D && both[2].leftMin === 420, "Scrubber: ruční výměna + reset počítače = jedna náplň");
+  const fresh = scrubState(ds, [12 * D], 12 * D + 3600);
+  ok(!!fresh && fresh.left === 480 && fresh.pct === 100 && fresh.days === 0 && fresh.src === "manual", "Scrubber: po ruční výměně plná náplň");
+  const cv = co2VsBatch(scrubBatches(Array.from({ length: 10 }, (_, i) => ({ ...mk("x" + i, i < 5 ? i : 20 + i, i % 5 === 0 ? 480 : 400, 380), co2Max: 1 + (i % 5) }))));
+  ok(cv.n === 10 && cv.batches === 2 && (cv.rUsed ?? 0) > 0.9, "Scrubber: CO₂ roste s využitím náplně");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

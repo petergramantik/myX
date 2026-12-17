@@ -1,0 +1,185 @@
+// Obrazovka Scrubber: aktuální náplň, ruční výměna, historie náplní se seznamem ponorů, souhrn, souvislost CO₂ s náplní a prahy upozornění.
+import { useState } from "react";
+import { ask, askText, choose } from "../app/dialog";
+import { addManualFill, manualFills, removeManualFill, scrubDiveOfMeta, scrubMetas } from "../app/scrub";
+import { compName, computerCfg, localNow, rigInfo, saveSettings, setComputerRig } from "../app/store";
+import { COLD_C, DEEP_M } from "../core/analysis";
+import { co2VsBatch, scrubBatches, scrubState, scrubStats, type Batch } from "../core/scrubber";
+import { Card, KV, fmtDate, go, hm, num, useStore } from "./common";
+
+const DAY = 86400;
+/** Části textu oddělené tečkou – každá jako samostatný text (kvůli překladu). */
+const Dots = ({ parts }: { parts: (string | false | null | undefined)[] }) => <>{parts.filter(Boolean).map((p, i) => <span key={i}>{i ? " · " : ""}<span>{p}</span></span>)}</>;
+/** Datum „d. m. rrrr“ → místní čas jako UTC s (poledne není potřeba – výměna se počítá ode dne). */
+function parseDate(v: string): number | null {
+  const m = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(v.trim());
+  return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 1000 : null;
+}
+const today = () => { const n = localNow(); return n - (n % DAY); };
+
+/** Dialog výměny: dnes nebo jiné datum, pak potvrzení. Vrací datum výměny nebo null. */
+async function pickFillDate(petrel: boolean): Promise<number | null> {
+  const c = await choose("Výměna vápna – kdy jsi náplň vyměnil?", [{ key: "today", label: "Dnes", primary: true }, { key: "other", label: "Jiné datum…" }]);
+  if (!c) return null;
+  let t = today();
+  if (c === "other") {
+    const v = await askText("Datum výměny (d. m. rrrr)", fmtDate(t));
+    if (v == null) return null;
+    const p = parseDate(v);
+    if (p == null || p > localNow()) { await ask("Neplatné datum – zadej ho jako d. m. rrrr (nejpozději dnes).", { ok: "OK", cancel: "Zavřít" }); return null; }
+    t = p;
+  }
+  const msg = petrel ? `Zaznamenat výměnu vápna ${fmtDate(t)}? Nezapomeň resetovat časovač scrubberu i na počítači – po dalším ponoru se pak použije jeho časovač.` : `Zaznamenat výměnu vápna ${fmtDate(t)}?`;
+  return (await ask(msg, { ok: "Zaznamenat" })) ? t : null;
+}
+
+export function ScrubScreen() {
+  const st = useStore();
+  const { metas: ms, serial } = scrubMetas(st.metas);
+  if (!ms.length) return <ManualScrub />;
+  const th = st.lb.settings.th;
+  const manual = st.guest ? [] : manualFills(st.lb.settings);
+  const dives = ms.map(scrubDiveOfMeta);
+  const now = localNow();
+  const s = scrubState(dives, manual, now);
+  const bs = scrubBatches(dives, manual);
+  const stats = scrubStats(bs);
+  const cv = co2VsBatch(bs);
+  const noOf = new Map(st.metas.map((m, i) => [m.id, i + 1]));
+  if (!s) return null;
+  const cur = s.batch;
+  const timeLvl = s.left < 30 ? "bad" : s.pct <= th.scrubPct ? "warn" : "ok";
+  const ageLvl = s.days != null && s.days >= th.scrubDays ? "warn" : "ok";
+  const co2Top = cur?.dives.reduce<{ id: string; v: number } | null>((b, d) => (d.co2Max != null && (!b || d.co2Max > b.v) ? { id: d.id, v: d.co2Max } : b), null);
+  const SRC: Record<string, string> = { log: "z počítače", manual: "ručně", unknown: "neznámé" };
+  const isManualCur = cur?.src === "manual" && cur.from != null && manual.includes(cur.from);
+  const change = async () => {
+    const t = await pickFillDate(true);
+    if (t != null) await addManualFill(t);
+  };
+  const undo = async () => {
+    if (cur?.from == null) return;
+    if (await ask(`Opravdu zrušit ruční výměnu vápna ${fmtDate(cur.from)}?`, { ok: "Zrušit výměnu", cancel: "Ponechat" })) await removeManualFill(cur.from);
+  };
+  const setTh = (k: "scrubPct" | "scrubDays" | "scrubLeftMin", v: string) => { const n = parseFloat(v.replace(",", ".")); if (!Number.isNaN(n) && n >= 0) saveSettings({ th: { ...th, [k]: n } }); };
+  return (
+    <div className="screen scrub-scr">
+      <section className={"card scrub " + (timeLvl === "bad" ? "bad" : timeLvl === "warn" || ageLvl === "warn" || s.resetMissed ? "warn" : "ok")}>
+        <h2>Aktuální náplň <small className="muted">{compName(serial ?? 0)}</small></h2>
+        <div className="sc-two">
+          <div><b className={"c-" + timeLvl}>{hm(s.left)}</b><small>{`zbývá ${s.pct} %`}</small></div>
+          <div className="r"><b className={"c-" + ageLvl}>{s.days != null ? `${s.days} dní` : "–"}</b><small>stáří</small></div>
+        </div>
+        <div className={"sc-bar " + timeLvl}><i style={{ width: `${Math.max(0, Math.min(100, s.pct))}%` }} /></div>
+        <div className="sc-s"><Dots parts={[s.fill != null ? `vyměněno ${fmtDate(s.fill)}` : "datum výměny neznámé", s.fill != null && SRC[s.src], `výdrž ${hm(s.total)}`]} /></div>
+        {cur && cur.dives.length > 0 && <div className="sc-s"><Dots parts={[`Ponory: ${cur.dives.length}`, `pod vodou ${hm(cur.usedMin)}`]} />{co2Top ? <> · <a onClick={() => go({ t: "dive", id: co2Top.id })}>{`max. CO₂ ${num(co2Top.v, 1)} mbar`}</a></> : null}</div>}
+        {cur && (cur.coldMin || cur.deepMin) ? <div className="sc-s muted"><Dots parts={[cur.coldMin ? `ve studené vodě ${hm(cur.coldMin)}` : "", cur.deepMin ? `hlouběji než ${DEEP_M} m ${hm(cur.deepMin)}` : ""]} /></div> : null}
+        {s.src === "manual" && !s.resetMissed && cur && !cur.dives.length && <p className="note">Do dalšího ponoru počítám s plnou náplní; potom platí časovač počítače (pokud jsi ho resetoval).</p>}
+        {s.resetMissed && <p className="note c-warn">Po ruční výměně začal další ponor s neplným časovačem na počítači – reset na počítači se nejspíš nepovedl. Zbývající čas počítám podle ponorů od výměny.</p>}
+        {!st.guest && <div className="row-btns">
+          <button className="btn" onClick={change}>Vyměnit náplň…</button>
+          {isManualCur && <button className="btn" onClick={undo}>Zrušit ruční výměnu</button>}
+        </div>}
+        <p className="note muted">Připravujeme: odhad podle skutečné zátěže (spotřeba O₂) a zásoba vápna.</p>
+      </section>
+
+      <Card title="Historie náplní">
+        {[...bs].reverse().map((b, i) => <BatchRow key={(b.from ?? 0) + ":" + i} b={b} now={now} noOf={noOf} src={SRC[b.src]} />)}
+        <p className="note">{`Náplň začíná ponorem s plným časovačem na počítači nebo ruční výměnou. Studená voda = pod ${COLD_C} °C, hloubka = pod ${DEEP_M} m – obojí snižuje účinnost vápna.`}</p>
+      </Card>
+
+      <Card title="Souhrn náplní">
+        {stats ? (
+          <KV rows={[["Ukončené náplně", String(stats.n)], ["Průměrně pod vodou na náplň", `${hm(stats.usedMin)} (${stats.usedPct} % výdrže)`],
+            ["Průměrně nevyužito při výměně", hm(stats.unusedMin)], ["Průměrné stáří při výměně", `${stats.days} dní`]]} />
+        ) : <p className="muted">Zatím žádná ukončená náplň se známým začátkem.</p>}
+      </Card>
+
+      <Card title="CO₂ a náplň">
+        {cv.rUsed == null ? <p className="muted">{`Zatím málo dat: ${cv.n} ponorů s CO₂ v ${cv.batches} náplních (potřeba aspoň 8 ponorů ve 2 náplních).`}</p> : (
+          <>
+            <Corr label="S využitím náplně" r={cv.rUsed} />
+            <Corr label="Se stářím náplně" r={cv.rAge} />
+            <p className="note">{`Korelace max. CO₂ ponoru s odpotápěnými minutami náplně před ponorem a se stářím náplně (n = ${cv.n} ponorů, ${cv.batches} náplní). Souvislost neznamená příčinu – CO₂ ovlivňuje i námaha, teplota a hloubka.`}</p>
+          </>
+        )}
+      </Card>
+
+      {!st.guest && <Card title="Upozornění scrubberu">
+        <label>Upozornit při zbytku (%)<input inputMode="decimal" defaultValue={th.scrubPct ?? 50} onBlur={(e) => setTh("scrubPct", e.target.value)} /></label>
+        <label>Upozornit po dnech od náplně<input inputMode="decimal" defaultValue={th.scrubDays ?? 14} onBlur={(e) => setTh("scrubDays", e.target.value)} /></label>
+        <label>Zvýraznit v ponoru, když zbývá méně než (minuty; pod 30 minut červeně)<input inputMode="decimal" defaultValue={th.scrubLeftMin ?? 90} onBlur={(e) => setTh("scrubLeftMin", e.target.value)} /></label>
+      </Card>}
+    </div>
+  );
+}
+
+function Corr({ label, r }: { label: string; r: number | null }) {
+  const v = r == null ? "nelze určit" : r >= 0.5 ? "CO₂ výrazně roste" : r >= 0.3 ? "CO₂ mírně roste" : r <= -0.3 ? "CO₂ spíš klesá" : "bez zřetelné souvislosti";
+  return <p><b>{label}</b>: <span>{v}</span>{r != null ? <> <span>{`(r ${num(Math.round(r * 100) / 100, 2)})`}</span></> : null}</p>;
+}
+
+function BatchRow({ b, now, noOf, src }: { b: Batch; now: number; noOf: Map<string, number>; src: string }) {
+  const [open, setOpen] = useState(false);
+  const end = b.to ?? now;
+  const days = b.from != null ? Math.max(0, Math.floor((end - b.from) / DAY)) : null;
+  const pct = b.ratedMin ? Math.round((b.usedMin / b.ratedMin) * 100) : null;
+  const range = `${b.from != null ? fmtDate(b.from) : "?"} – ${b.to != null ? fmtDate(b.to) : "teď"}`;
+  return (
+    <div className={"batch" + (b.to == null ? " cur" : "")}>
+      <div className="batch-h link" onClick={() => setOpen(!open)}>
+        <div><b>{range}</b> <small className="muted"><Dots parts={[days != null ? `${days} dní` : "", src, b.resetMissed ? "počítač neresetován" : ""]} /></small></div>
+        <span className="muted">{open ? "▾" : "▸"}</span>
+      </div>
+      <div className="batch-s"><Dots parts={[b.dives.length ? `Ponory: ${b.dives.length}` : "Zatím bez ponoru", b.dives.length ? (pct != null ? `${hm(b.usedMin)} z ${hm(b.ratedMin)} (${pct} %)` : hm(b.usedMin)) : "",
+        b.co2Max != null ? `max. CO₂ ${num(b.co2Max, 1)} mbar` : "", b.co2Dives ? `CO₂ upozornění ${b.co2Dives}×` : "",
+        b.coldMin ? `studená ${hm(b.coldMin)}` : "", b.deepMin ? `hloubka ${hm(b.deepMin)}` : ""]} /></div>
+      {open && <div className="batch-d">
+        {b.dives.length ? b.dives.map((d) => (
+          <div key={d.id} className="kvline link" onClick={() => go({ t: "dive", id: d.id })}>
+            <span>{`č. ${noOf.get(d.id) ?? "?"} · ${fmtDate(d.start)}`}</span>
+            <b>{`${Math.round(d.diveS / 60)} min`}</b>
+            {d.co2Max != null && <span className={d.co2Flag ? "c-bad" : "muted"}>{`${num(d.co2Max, 1)} mbar`}</span>}
+            <span className="muted">›</span>
+          </div>
+        )) : <p className="muted">Na této náplni zatím žádný ponor.</p>}
+      </div>}
+    </div>
+  );
+}
+
+/** Rebreather bez časovače v logu (pSCR, počítač v Gauge módu): ruční datum naplnění a výdrž u počítače. */
+function ManualScrub() {
+  const st = useStore(), th = st.lb.settings.th;
+  const last = st.metas[st.metas.length - 1];
+  if (!last) return <div className="screen"><p className="muted">Zatím žádný ponor.</p></div>;
+  const ri = rigInfo(last.h.serial, last.id, last.h);
+  if (!ri.rig || ri.rig === "OC") return <div className="screen"><p className="muted">Poslední ponor je na otevřeném okruhu – scrubber se nesleduje.</p></div>;
+  const cfg = computerCfg(last.h.serial), fill = cfg?.scrubFill, lim = cfg?.scrubMin;
+  const used = fill ? st.metas.filter((m) => m.h.serial === last.h.serial && m.start >= fill - 43200).reduce((a, m) => a + m.h.diveTimeS, 0) / 60 : null;
+  const left = lim && used != null ? Math.max(0, lim - used) : null;
+  const days = fill ? Math.floor((localNow() - fill) / DAY) : null;
+  const timeLvl = left == null ? "none" : left < 30 ? "bad" : left < (th.scrubLeftMin ?? 90) ? "warn" : "ok";
+  const change = async () => { const t = await pickFillDate(false); if (t != null) await setComputerRig(last.h.serial, { scrubFill: t }); };
+  const setLim = async () => {
+    const v = await askText("Výdrž náplně scrubberu (min) – podle výrobce přístroje", lim ? String(lim) : "");
+    if (v != null) await setComputerRig(last.h.serial, { scrubMin: Math.round(+v.replace(",", ".")) || undefined });
+  };
+  return (
+    <div className="screen scrub-scr">
+      <section className={"card scrub " + (timeLvl === "bad" ? "bad" : timeLvl === "warn" || !fill ? "warn" : "ok")}>
+        <h2>Aktuální náplň <small className="muted">{compName(last.h.serial)} · {ri.rig} · ručně</small></h2>
+        <div className="sc-two">
+          <div><b className={"c-" + timeLvl}>{left != null ? hm(left) : used != null ? hm(used) : "–"}</b><small>{left != null && lim ? `zbývá ${Math.round((left / lim) * 100)} %` : used != null ? "použito" : "zbývá"}</small></div>
+          <div className="r"><b className={"c-" + (days != null && days >= th.scrubDays ? "warn" : "ok")}>{days != null ? `${days} dní` : "–"}</b><small>stáří</small></div>
+        </div>
+        {left != null && lim ? <div className={"sc-bar " + timeLvl}><i style={{ width: `${Math.round((left / lim) * 100)}%` }} /></div> : null}
+        <div className="sc-s">{fill ? `naplněno ${fmtDate(fill)}` : "datum naplnění nezadané"} · {lim ? `výdrž ${hm(lim)}` : "výdrž nezadaná"}</div>
+        {!st.guest && <div className="row-btns">
+          <button className="btn" onClick={change}>Vyměnit náplň…</button>
+          <button className="btn" onClick={setLim}>Výdrž náplně…</button>
+        </div>}
+      </section>
+    </div>
+  );
+}
