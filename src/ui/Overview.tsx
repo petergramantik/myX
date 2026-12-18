@@ -11,6 +11,7 @@ import { gasUseOf, hasExt, suitUseOf } from "./Dives";
 import type { Meta } from "../app/model";
 import { BatteryTiles, useBatteries } from "./Batteries";
 import { BleDownload } from "./BleDownload";
+import { OcPrompt } from "./Dives";
 import { LineChart } from "./Chart";
 import { SURF_GF_LIM } from "../app/noteWarns";
 
@@ -190,6 +191,7 @@ export function OverviewScreen() {
     <div className="screen">
       <Motto />
       {!st.guest && <BackupBar />}
+      {!st.guest && st.metas.length > 0 && <OcPrompt meta={st.metas[st.metas.length - 1]} link />}
       {cc && <ScrubberTile />}
       {!cc && <ManualScrubTile />}
       {cc && <CellTiles />}

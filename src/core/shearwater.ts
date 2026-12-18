@@ -72,7 +72,7 @@ export interface Header {
 
 /** Alarm z počítače: začátek (událost 9) a konec (událost 10), čas v sekundách od začátku ponoru. */
 export interface Alarm { kind: "co2" | "po2low" | "po2high" | "other"; label: string; start: number; end: number }
-export interface Dive { id: string; h: Header; s: Samples; tissues: Tissue[]; events: DiveEvent[]; alarms: Alarm[]; buttons: Button[] }
+export interface Dive { id: string; h: Header; s: Samples; tissues: Tissue[]; events: DiveEvent[]; alarms: Alarm[]; buttons: Button[]; /** přepnutí na OC (bailout) a odpověď potápěče – doplňuje aplikace */ oc?: import("./ocswitch").OcInfo }
 /** Bity alarmů: událost 9 nese masku spuštěných v bajtech 8–11, událost 10 masku ukončených v bajtech 12–15 (stejné rozložení). */
 const ALARM_BITS: { kind: Alarm["kind"]; label: string; byte: number; bit: number }[] = [
   { kind: "co2", label: "Alarm CO₂", byte: 2, bit: 0x20 },

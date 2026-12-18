@@ -6,6 +6,7 @@ import { co2BadRanges, co2Plausibility, co2Valid, dilVents, effortOf, gasDensity
 import { boProfile, type BoProfile } from "./bailout";
 import type { Dive, Header } from "./shearwater";
 import { scrubState, type FillSrc, type ScrubDive } from "./scrubber";
+import { ocSegments, ocSegText, type OcSeg } from "./ocswitch";
 
 export interface Summary {
   avgDepth: number; tempMin: number; tempMax: number; ppo2Min: number; ppo2Max: number; co2Max: number | null; co2Avg: number | null; co2AlarmN: number; co2AlarmS: number; gases: { mix: string; s: number }[]; dilUse: GasUse; o2Use: GasUse; pn2Max: number;
@@ -17,6 +18,7 @@ export interface Summary {
   /** SurfGF při vynoření = GF99 Petrelu v prvním vzorku u hladiny (%), délka mělké části (< 7 m) před vynořením (min) */ surfGF?: number | null; shallowMin?: number | null;
   /** profil pro výpočet bailoutu (po 30 s: čas, hloubka, TTS, první zastávka) */ boP?: BoProfile;
   /** minuty ve vodě studenější než COLD_C a hlouběji než DEEP_M (zátěž vápna) */ coldMin?: number; deepMin?: number;
+  /** úseky OC (bailout) v CC ponoru a odpověď potápěče (omyl / skutečný) */ oc?: OcSeg[]; ocAns?: "mistake" | "real";
 }
 /** Hranice zátěže vápna: studená voda (°C) a velká hloubka (m). */
 export const COLD_C = 8, DEEP_M = 40;
@@ -54,7 +56,7 @@ export function pressureUse(t: number[], p: (number | null)[], depth: number[], 
 }
 
 /** Zavření / otevření on-board lahve během ponoru (prudký pád na mezitlak externí lahve a zpět). */
-export interface ValveEvent { t: number; kind: "close" | "open"; from: number; to: number }
+export interface ValveEvent { t: number; kind: "close" | "open"; from: number; to: number; /** lahev byla zavřená už od začátku ponoru (klesal jen tlak v hadicích) */ fromStart?: boolean }
 
 /**
  * Rozbor tlaku lahve: spotřeba jen z postupného poklesu v době, kdy byla on-board lahev otevřená.
@@ -92,6 +94,10 @@ export function pressureAnalysis(t: number[], p: (number | null)[], diveS: numbe
     if (c.kind === "close" && o?.kind === "open" && o.t - (c.lowAt ?? c.t) <= 90) { dips.push(c.lowAt ?? c.t); q++; continue; }
     valve.push({ t: c.t, kind: c.kind, from: c.from, to: c.to });
   }
+  // on-board zavřená už na hladině: tlak od začátku jen klesá (vypouští se hadice při vstřicích) až k mezitlaku externí lahve
+  // a lahev se neotevře – celý pokles není spotřeba (ponor 18. 12. 2026: 99 → 54 bar za 4 min, pak k 13 bar)
+  const fs = closedFromStart(raw, tt, valve);
+  if (fs) return { use: { ok: true, start: raw[0], end: raw[0], bar: 0, ext: [], noisy: false }, valve: [fs], dips };
   if (valid.length < Math.max(5, raw.length * 0.2)) return { ...empty, valve, dips };
   // medián z 7 vzorků (~35 s) jen z ustálených hodnot nad mezitlakem
   const ok = (k: number) => raw[k] >= MIN_BAR && jump[k] === 0;
@@ -125,6 +131,20 @@ export function pressureAnalysis(t: number[], p: (number | null)[], diveS: numbe
   const firstV = sm.find((v) => v != null) ?? null, lastV = [...sm].reverse().find((v) => v != null) ?? null;
   const net = Math.max(0, bar);
   return { use: { ok: true, start: firstV, end: lastV, bar: Math.round(net), ext: ext.map(([a, b]) => [Math.round(a), Math.round(b)]), noisy: rise + wiggle > Math.max(60, net * 4) }, valve, dips };
+}
+
+/** Zavřená on-board lahev od začátku: začíná nad 50 bar, za první 3 min klesne aspoň o 15 bar, nikdy nestoupne, od 50 bar k mezitlaku dojíždí pozvolna (≥ 2 min), skončí na mezitlaku a lahev se neotevře. */
+function closedFromStart(raw: number[], tt: number[], valve: ValveEvent[]): ValveEvent | null {
+  if (raw[0] < 50 || valve.some((v) => v.kind === "open")) return null;
+  const kLow = raw.findIndex((v) => v < MIN_BAR);
+  if (kLow < 0 || raw.slice(kLow).filter((v) => v >= MIN_BAR).length > 2) return null;
+  const k3 = tt.findIndex((t) => t >= tt[0] + 180);
+  if (k3 < 0 || k3 > kLow || raw[0] - raw[k3] < 15) return null;
+  for (let k = 1; k < kLow; k++) if (raw[k] > Math.max(...raw.slice(Math.max(0, k - 6), k)) + 3) return null;
+  // pozvolný dojezd k mezitlaku (hadice); prudký pád z plného tlaku = zavření lahve během ponoru (spotřeba do té doby je skutečná)
+  let kHigh = -1; for (let k = 0; k < kLow; k++) if (raw[k] >= 50) kHigh = k;
+  if (kHigh < 0 || tt[kLow] - tt[kHigh] < 120) return null;
+  return { t: tt[0], kind: "close", from: Math.round(raw[0]), to: Math.round(raw[kLow]), fromStart: true };
 }
 
 // ---------- ovládání počítače (záznamy 0x51)
@@ -427,7 +447,7 @@ export function summarize(d: Dive): Summary {
     decoMin: Math.round(idx.filter((i) => atStop(d, i)).length * (d.h.rateS || 5) / 60),
     decoModeMin: Math.round(idx.filter((i) => s.stop[i] > 0).length * (d.h.rateS || 5) / 60), dilStart: firstNum(s.dil), dilEnd: lastNum(s.dil), o2Start: firstNum(s.o2p), o2End: lastNum(s.o2p),
     dilUsed: [...new Set(s.o2.map((o, i) => `${o}/${s.he[i]}`))].join(", "),
-    surfGF: sf.gf, shallowMin: sf.shallowMin, boP: boProfile(d, 30),
+    surfGF: sf.gf, shallowMin: sf.shallowMin, boP: boProfile(d, 30), oc: d.oc ? d.oc.segs : ocSegments(d), ocAns: d.oc?.ans,
     coldMin: Math.round(idx.filter((i) => s.depth[i] > 1 && s.temp[i] < COLD_C).length * (d.h.rateS || 5) / 60),
     deepMin: Math.round(idx.filter((i) => s.depth[i] > DEEP_M).length * (d.h.rateS || 5) / 60),
   };
@@ -853,6 +873,26 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
     out.push({ level: "bad", title: "Porucha solenoidu / baterie v hlavě (P)", text: withSteps(`Alarm poprvé v ${mmss(solA[0].start)}${solA.length > 1 ? `, opakován ${solA.length}×` : ""}.${manFrom ? ` Od ${tpt(manFrom.t)} jen ruční doplňování O₂.` : ""} Zkontroluj baterii v hlavě a solenoid.`, resolutionSteps(d, solA[0].start, solA[solA.length - 1].end, "other", th)), blocks: [oneBlock(d, solA[0].start, solA[solA.length - 1].end, "po2", resolutionSteps(d, solA[0].start, solA[solA.length - 1].end, "other", th))] });
   }
   for (const w of cws.filter((w) => w.kind === "unknown")) out.push({ level: "info", title: w.label, text: `Zobrazeno v ${mmss(w.start)}, ${ackTxt(w)}.` });
+  // varování vysoké CNS z počítače; po potvrzeném omylu s bailoutem na plyn s vyšším O₂ je CNS nadhodnocené
+  const f2 = (v: number) => v.toLocaleString(LOC, { maximumFractionDigits: 2 });
+  const mistake = d.oc?.ans === "mistake" ? d.oc.segs : [];
+  const richer = mistake.some((g) => g.dilO2 == null || g.o2 > g.dilO2);
+  for (const w of cws.filter((w) => w.kind === "cns")) {
+    const cns = d.s.cns[at(w.start)];
+    if (richer) out.push({ level: "info", title: "Vysoké CNS – False Alarm", text: `Zobrazeno v ${mmss(w.start)} (CNS ${cns} %), ${ackTxt(w)}. CNS je nadhodnocené – počítač ho počítal s omylem zapnutým bailoutem (pO₂ plynu OC až ${f2(Math.max(...mistake.map((g) => g.po2Max)))} bar), ne se smyčkou.` });
+    else out.push({ level: "warn", title: "Vysoké CNS", text: `Varování počítače v ${mmss(w.start)} (CNS ${cns} %), ${ackTxt(w)}. Celodenní zátěž O₂ – zvaž delší povrchový interval.` });
+  }
+  // přepnutí na OC (bailout) během CC ponoru
+  for (const g of d.oc?.segs || []) {
+    const seg = ocSegText(g, mmss);
+    if (d.oc!.ans === "mistake") {
+      const deco = g.dilO2 == null || g.o2 > g.dilO2
+        ? `Počítač v tom úseku ukazoval vypočtené pO₂ plynu OC (až ${f2(g.po2Max)} bar) místo smyčky a počítal tkáně i CNS, jako bys dýchal ${g.o2}/${g.he} – jeho dekomprese byla po zbytek ponoru méně konzervativní (podhodnocené sycení inertním plynem).`
+        : `Počítač v tom úseku počítal s plynem ${g.o2}/${g.he} místo smyčky – jeho dekomprese byla po zbytek ponoru spíš konzervativnější.`;
+      out.push({ level: "warn", title: "Omylem přepnuto na OC (bailout)", text: `${seg}. ${deco} pO₂ v analýzách je z čidel; vysoké pO₂ z počítače v tom úseku je False Alarm.` });
+    } else if (d.oc!.ans === "real") out.push({ level: "info", title: "Bailout na OC", text: `${seg}.` });
+    else out.push({ level: "warn", title: "Přepnuto na OC (bailout)", text: `${seg}. Byl to omyl, nebo skutečný bailout? Odpověz v detailu ponoru (Logbook) – podle toho reLog vyhodnotí pO₂, CNS a dekompresi.` });
+  }
   for (const a of d.alarms.filter((a) => a.label.startsWith("Neznámý alarm"))) out.push({ level: "info", title: a.label, text: `Spuštěn v ${mmss(a.start)}.` });
   const ndl = cws.filter((w) => w.kind === "ndl");
   if (ndl.length) out.push({ level: "info", title: `Nízké NDL${ndl.length > 1 ? ` – ${ndl.length}×` : ""}`, text: ndl.map((w) => `${mmss(w.start)} (${ackTxt(w)}${w.how === "ack" ? `, za ${dur(w.end! - w.start)}` : ""})`).join(", ") + "." });

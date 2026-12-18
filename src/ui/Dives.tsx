@@ -1,4 +1,6 @@
 import { manualFills, scrubDiveOfMeta } from "../app/scrub";
+import { ocSegText } from "../core/ocswitch";
+import { operationTimeline } from "../core/opsline";
 import { scrubBatches } from "../core/scrubber";
 import { DEC, LOC } from "../app/i18n";
 import { gasDisp } from "../app/gas";
@@ -7,7 +9,7 @@ import { prepSuitOnly } from "../app/model";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dive } from "../core/shearwater";
 import { BTN_NAMES, pressGaps, GAS_COLOR, dur, tpt, po2HighZones, po2DilZones, po2HiLevel, cellCalibration, pressureAnalysis, cellSpread, diveWarnings, batSwapInfo, gasLabel, gasSegments, o2Doses, realStops, scrName, setpointChanges, summarize, type Alert } from "../core/analysis";
-import { ME, adoptForeign, aliasGuess, compModel, deleteGuestDives, toast, nearestPair, applySuggestion, diveHeads, loadDive, myNum, ownMetas, segInfo, setNote, setSegOverride, suggestionsFor, viewMetas, type Suggest } from "../app/store";
+import { answerOc, ME, adoptForeign, aliasGuess, compModel, deleteGuestDives, toast, nearestPair, applySuggestion, diveHeads, loadDive, myNum, ownMetas, segInfo, setNote, setSegOverride, suggestionsFor, viewMetas, type Suggest } from "../app/store";
 import { cellDiveWarnings, mergeCellAlerts } from "../core/cells";
 import { computerWarnings } from "../core/compwarn";
 import { TAG_ORDER, diveTagsOf, isHiddenW, tagCat, withEmptiedCats, type DiveTag, type TagCat } from "../core/tags";
@@ -821,6 +823,7 @@ function LogTab({ id, d }: { id: string; d: Dive | null }) {
   })();
   return (
     <>
+      <OcPrompt meta={meta} />
       <RigLine meta={meta} />
       {!st.guest && <PscrPrompt id={id} meta={meta} note={note} />}
       {meta.comp && <div className="comp-line small muted">Z počítače {compModel(meta.comp)}{meta.alt && <> · <span className="pill">2 počítače</span> <a onClick={() => go({ t: "cmp", id: meta.id, other: meta.alt! })}>Srovnání počítačů ›</a></>}</div>}
@@ -1208,9 +1211,47 @@ function CompWarnCard({ d }: { d: Dive }) {
             <td>{w.how === "open" ? <span className="muted">nepotvrzeno</span> : `${w.how === "ack" ? "potvrzeno" : "zmizelo"} ${mmss(w.end!)} (${dur(w.end! - w.start)})`}</td></tr>)}</tbody>
         </table>
       ) : <p className="muted">Počítač v tomto ponoru nezapsal žádné varování.</p>}
-      {valve.length > 0 && <div className="valve-list">{valve.map((v, i) => <div key={i} className="small">On-board {v.g} {v.kind === "close" ? "zavřena (přechod na externí)" : "otevřena"} v {mmss(v.t)} ({v.from} → {v.to} bar)</div>)}</div>}
+      {valve.length > 0 && <div className="valve-list">{valve.map((v, i) => <div key={i} className="small">{v.fromStart ? `On-board ${v.g} zavřena už od začátku – externí ${v.g} (pokles ${v.from} → ${v.to} bar je tlak v hadicích, ne spotřeba)` : <>On-board {v.g} {v.kind === "close" ? "zavřena (přechod na externí)" : "otevřena"} v {mmss(v.t)} ({v.from} → {v.to} bar)</>}</div>)}</div>}
       <p className="note">Z událostí 0 (zobrazeno), 1 a 2 (potvrzeno / zmizelo). „Potvrzeno“ = pravé tlačítko na hlavní obrazovce. (P) pravděpodobný význam, (?) hypotéza.</p>
     </Card>
+  );
+}
+
+/** Časová osa obsluhy počítače (CC ↔ OC, výběr plynu, setpoint). */
+function OpsCard({ d }: { d: Dive }) {
+  const ops = operationTimeline(d);
+  if (!ops.length) return null;
+  const CLS: Record<string, string> = { oc: "c-warn", cc: "c-ok", gas: "", sp: "" };
+  return (
+    <Card title="Obsluha počítače">
+      <table className="kv"><thead><tr><th>Čas</th><th>Hloubka</th><th>Krok</th></tr></thead>
+        <tbody>{ops.map((o, i) => <tr key={i}><td>{tpt(o.t)}</td><td>{num(o.depth)} m</td><td className={CLS[o.kind]}>{o.text}{o.manual ? "" : <span className="muted"> (ze vzorků)</span>}</td></tr>)}</tbody>
+      </table>
+      <p className="note">Z tlačítek (záznam 0x51) a změn ve vzorcích: přepnutí na OC (bailout) a zpět, výběr plynu, setpoint.</p>
+    </Card>
+  );
+}
+
+/** Dotaz po ponoru: přepnutí na OC (bailout) byl omyl, nebo skutečný bailout? */
+export function OcPrompt({ meta, link }: { meta: Meta; link?: boolean }) {
+  const st = useStore();
+  const segs = meta.sum.oc || [];
+  if (!segs.length || st.guest || st.temp) return null;
+  const txt = segs.map((g) => ocSegText(g, tpt)).join("; ");
+  if (meta.sum.ocAns) return link ? null : (
+    <p className="muted small">{meta.sum.ocAns === "mistake" ? "Přepnutí na OC označeno jako omyl." : "Přepnutí na OC označeno jako skutečný bailout."} <a onClick={() => answerOc(meta.id, null)}>Změnit odpověď</a></p>
+  );
+  return (
+    <div className="alert warn">
+      <b>Přepnuto na OC (bailout)</b>
+      <div>{`Počítač byl v režimu OC: ${txt}.`}</div>
+      <div>Byl to omyl (dýchal jsi dál ze smyčky), nebo skutečný bailout?</div>
+      <div className="row">
+        <button className="btn" onClick={async () => { await answerOc(meta.id, "mistake"); toast("Zapsáno: omylem přepnuto na OC"); }}>Omylem</button>
+        <button className="btn" onClick={async () => { await answerOc(meta.id, "real"); toast("Zapsáno: skutečný bailout"); }}>Skutečný bailout</button>
+        {link && <button className="btn" onClick={() => go({ t: "dive", id: meta.id })}>Ponor ›</button>}
+      </div>
+    </div>
   );
 }
 
@@ -1222,6 +1263,7 @@ function EventsTab({ d }: { d: Dive }) {
   return (
     <>
     {infos.length > 0 && <Card title="Informace">{infos.map((a, i) => <AlertBox key={i} a={a} fold onShow={showInChart} />)}</Card>}
+    {isCC(d.h) && <OpsCard d={d} />}
     {isCC(d.h) && <>
     <Card title="Setpoint">
       {(() => { const sp = setpointChanges(d); return sp.length ? (

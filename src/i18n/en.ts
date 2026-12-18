@@ -1,6 +1,26 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Obsluha počítače": "Computer operation",
+"Krok": "Step",
+"(ze vzorků)": "(from samples)",
+"Z tlačítek (záznam 0x51) a změn ve vzorcích: přepnutí na OC (bailout) a zpět, výběr plynu, setpoint.": "From button presses (record 0x51) and changes in the samples: switch to OC (bailout) and back, gas selection, setpoint.",
+"Přepnutí na OC označeno jako omyl.": "Switch to OC marked as a mistake.",
+"Přepnutí na OC označeno jako skutečný bailout.": "Switch to OC marked as a real bailout.",
+"Změnit odpověď": "Change answer",
+"Přepnuto na OC (bailout)": "Switched to OC (bailout)",
+"Byl to omyl (dýchal jsi dál ze smyčky), nebo skutečný bailout?": "Was it a mistake (you kept breathing from the loop), or a real bailout?",
+"Zapsáno: omylem přepnuto na OC": "Recorded: switched to OC by mistake",
+"Omylem": "By mistake",
+"Zapsáno: skutečný bailout": "Recorded: real bailout",
+"Skutečný bailout": "Real bailout",
+"Ponor ›": "Dive ›",
+"Vysoké CNS – False Alarm": "High CNS – False Alarm",
+"Vysoké CNS": "High CNS",
+"Omylem přepnuto na OC (bailout)": "Switched to OC (bailout) by mistake",
+"Bailout na OC": "Bailout to OC",
+"Switch OC>CC – zpět na smyčku": "Switch OC>CC – back on the loop",
+"Výběr plynu v OC": "Gas selected in OC",
 "z logu: nezjištěno": "from log: not detected",
 "Neplatné datum (nejpozději dnes)": "Invalid date (today at the latest)",
 "Kalibrace čidel O₂ zapsána": "O₂ cell calibration recorded",
@@ -1510,6 +1530,7 @@ export const EN: Record<string, string> = {
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",
+"Omylem zapnutý bailout, varování CNS, obsluha počítače, externí O₂ od začátku": "Bailout switched on by mistake, CNS warning, computer operation, external O₂ from the start",
 "Ruční kalibrace čidel O₂": "Manual O₂ cell calibration",
 "Obrazovka Scrubber a ruční výměna vápna": "Scrubber screen and manual sorb change",
 "Ikona pro Android bez rámečku": "Android icon without frame",
@@ -1640,6 +1661,20 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"On-board {0} zavřena už od začátku – externí {1} (pokles {2} → {3} bar je tlak v hadicích, ne spotřeba)": "On-board {0} closed from the start – external {1} (the drop {2} → {3} bar is hose pressure, not consumption)",
+"Počítač byl v režimu OC: {0}.": "The computer was in OC mode: {0}.",
+"Zobrazeno v {0} (CNS {1} %), {2}. CNS je nadhodnocené – počítač ho počítal s omylem zapnutým bailoutem (pO₂ plynu OC až {3} bar), ne se smyčkou.": "Shown at {0} (CNS {1} %), {2}. The CNS is overstated – the computer calculated it with the bailout switched on by mistake (OC gas pO₂ up to {3} bar), not with the loop.",
+"Varování počítače v {0} (CNS {1} %), {2}. Celodenní zátěž O₂ – zvaž delší povrchový interval.": "Computer warning at {0} (CNS {1} %), {2}. Daily O₂ load – consider a longer surface interval.",
+"Počítač v tom úseku ukazoval vypočtené pO₂ plynu OC (až {0} bar) místo smyčky a počítal tkáně i CNS, jako bys dýchal {1}/{2} – jeho dekomprese byla po zbytek ponoru méně konzervativní (podhodnocené sycení inertním plynem).": "In that section the computer showed the calculated pO₂ of the OC gas (up to {0} bar) instead of the loop and calculated tissues and CNS as if you were breathing {1}/{2} – its decompression was less conservative for the rest of the dive (inert gas loading underestimated).",
+"Počítač v tom úseku počítal s plynem {0}/{1} místo smyčky – jeho dekomprese byla po zbytek ponoru spíš konzervativnější.": "In that section the computer calculated with gas {0}/{1} instead of the loop – its decompression was rather more conservative for the rest of the dive.",
+"{0}. {1} pO₂ v analýzách je z čidel; vysoké pO₂ z počítače v tom úseku je False Alarm.": "{0}. {1} The pO₂ in the analyses comes from the cells; the computer's high pO₂ in that section is a False Alarm.",
+"{0}. Byl to omyl, nebo skutečný bailout? Odpověz v detailu ponoru (Logbook) – podle toho reLog vyhodnotí pO₂, CNS a dekompresi.": "{0}. Was it a mistake or a real bailout? Answer in the dive detail (Logbook) – reLog evaluates pO₂, CNS and decompression accordingly.",
+"{0}–{1}, plyn {2}/{3}, do {4} m": "{0}–{1}, gas {2}/{3}, to {4} m",
+"Switch CC>OC (bailout) – plyn {0}/{1}, omyl": "Switch CC>OC (bailout) – gas {0}/{1}, mistake",
+"Switch CC>OC (bailout) – plyn {0}/{1}": "Switch CC>OC (bailout) – gas {0}/{1}",
+"Výběr plynu {0}/{1} v OC": "Gas {0}/{1} selected in OC",
+"Výběr plynu {0}/{1}": "Gas {0}/{1} selected",
+"Setpoint {0} → {1}": "Setpoint {0} → {1}",
 "z logu: před ponorem č. {0} ({1})": "from log: before dive no. {0} ({1})",
 "Smazat ruční kalibraci {0}?": "Delete the manual calibration of {0}?",
 "Zaznamenat výměnu vápna {0}? Nezapomeň resetovat časovač scrubberu i na počítači – po dalším ponoru se pak použije jeho časovač.": "Record a sorb change on {0}? Don't forget to reset the scrubber timer on the computer too – after the next dive its timer will be used.",
