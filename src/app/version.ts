@@ -1,11 +1,16 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.12";
+export const APP_VERSION = "1.49-dev.13";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.13", date: "2026-12-18", title: "Detail ponoru: Tech | Log a nový panel B&L", items: [
+    "Detail ponoru: přepínač Tech | Log u názvu lokality (výchozí v Nastavení → Zobrazení)",
+    "Nový panel B&L: lokalita s pořadím ponoru, počasí a teplota vody, parťáci s počtem společných ponorů",
+    "Počasí se dotáhne i u importovaných a starších ponorů (lokalita s polohou)",
   ] },
   { version: "1.48.12", date: "2026-12-18", title: "Detail ponoru: upozornění v jednom řádku", items: [
     "Detail ponoru začíná daty: pod hlavičkou řádek počítače a módu, upozornění, dotazy (omylem přepnutý bailout, pSCR) a skrytá upozornění jsou pod jedním rozbalovacím řádkem „Upozornění“ s počtem.",

@@ -1,21 +1,78 @@
 // Společný editor logbooku (lokalita, buddy, hodnocení, poznámka, počasí) pro ponor i rozpracovaný ponor.
-import { LOC } from "../app/i18n";
-import { useEffect, useState } from "react";
-import type { DiveNote } from "../app/model";
+import { useEffect, useRef, useState } from "react";
+import { siteCoords, type DiveNote, type Meta } from "../app/model";
 import { findBuddyByName, findSiteByName, upsertBuddy, upsertSite } from "../app/store";
-import { weatherText } from "../app/weather";
+import { weatherAt } from "../app/weather";
+import { ask } from "../app/dialog";
 import { PrepCard } from "./Prep";
-import { Card, Chip, Picker, RatingPicker, go, num, useStore } from "./common";
+import { Card, Picker, RatingPicker, go, num, useStore } from "./common";
 
-export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { /** „Před a po ponoru“ se vykresluje jinde (detail ponoru: pod grafem profilu) */ noPrep?: boolean; note: DiveNote; onChange: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; /** tlaky on-board lahví z počítače (u spárovaného ponoru) */ real?: { dil: number | null; o2: number | null }; cc?: boolean; diveId?: string }) {
-  const st = useStore();
-  const lb = st.lb;
+export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { /** „Před a po ponoru“ se vykresluje jinde (detail ponoru: pod grafem profilu) */ noPrep?: boolean; note: DiveNote; onChange: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; real?: { dil: number | null; o2: number | null }; cc?: boolean; diveId?: string }) {
+  return (
+    <>
+      <BLPanel note={note} onChange={onChange} pos={pos} />
+      {!noPrep && <PrepCard prep={note.prep} real={real} cc={cc} diveId={diveId} onChange={(prep) => onChange({ prep })} />}
+      <RatingCard note={note} onChange={onChange} />
+    </>
+  );
+}
+
+/** Hodnocení a poznámka k ponoru. */
+export function RatingCard({ note, onChange }: { note: DiveNote; onChange: (p: Partial<DiveNote>) => void }) {
   const [text, setText] = useState(note.note);
   useEffect(() => setText(note.note), [note.note]);
+  return (
+    <Card title="Hodnocení">
+      <RatingPicker value={note.rating} onChange={(rating) => onChange({ rating })} />
+      <h3 className="subh">Poznámka</h3>
+      <textarea value={text} rows={4} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={() => text !== note.note && onChange({ note: text })} />
+    </Card>
+  );
+}
+
+export const PinIcon = ({ size = 24 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" fill="currentColor" fillOpacity=".25" /><circle cx="12" cy="9.5" r="2.5" fill="currentColor" />
+  </svg>
+);
+
+const WX_ICON = (c: number) => (c === 0 ? "☀️" : c <= 2 ? "⛅" : c === 3 ? "☁️" : c <= 48 ? "🌫️" : c <= 67 || (c >= 80 && c <= 82) ? "🌧️" : c <= 77 || c === 85 || c === 86 ? "🌨️" : "⛈️");
+const COLORS = ["#4fc3f7", "#81c784", "#ffb74d", "#ba68c8", "#f06292", "#4db6ac", "#9575cd", "#e57373"];
+const initials = (n: string) => { const w = n.trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : w[0].slice(0, 1)).toUpperCase(); };
+const colorOf = (id: string) => COLORS[[...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+const tried = new Set<string>();
+
+/** Dlouhé podržení (600 ms) – krátké klepnutí zavolá onTap. */
+function useHold(onTap: () => void, onHold?: () => void) {
+  const t = useRef<number | null>(null), held = useRef(false);
+  const clear = () => { if (t.current) clearTimeout(t.current); t.current = null; };
+  return {
+    onPointerDown: () => { held.current = false; if (onHold) t.current = window.setTimeout(() => { held.current = true; onHold(); }, 600); },
+    onPointerUp: clear, onPointerLeave: clear, onPointerCancel: clear,
+    onContextMenu: (e: React.MouseEvent) => { if (onHold) e.preventDefault(); },
+    onClick: () => { if (!held.current) onTap(); },
+  };
+}
+
+function Avatar({ id, name, sub, onRemove }: { id: string; name: string; sub: string; onRemove?: () => void }) {
+  const h = useHold(() => go({ t: "buddy", id }), onRemove && (async () => { if (await ask(`Odebrat parťáka ${name} z ponoru?`, { ok: "Odebrat" })) onRemove(); }));
+  return <button className="bl-av" {...h}><i style={{ background: colorOf(id) }}>{initials(name)}</i><span>{name.split(/\s+/)[0]}</span><small>{sub}</small></button>;
+}
+
+/** Panel B&L: lokalita (hlavička karty), počasí, parťáci. Bez onChange jen ke čtení. */
+export function BLPanel({ note, onChange, pos, meta, diveId }: { note: DiveNote; onChange?: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; meta?: Meta; diveId?: string }) {
+  const st = useStore();
+  const lb = st.lb;
+  const [add, setAdd] = useState(false);
   const site = note.siteId ? lb.sites[note.siteId] : undefined;
-  const siteItems = Object.values(lb.sites).map((s) => ({ id: s.id, name: s.name }));
-  const buddyItems = Object.values(lb.buddies).filter((b) => !note.buddyIds.includes(b.id)).map((b) => ({ id: b.id, name: b.name }));
   const w = note.weather;
+  // počasí v čase začátku ponoru dotáhnout jednou (lokalita s polohou, ponor bez uloženého počasí)
+  useEffect(() => {
+    if (!onChange || !diveId || !meta || w || !site || tried.has(diveId) || !navigator.onLine) return;
+    const c = siteCoords(site); if (!c) return;
+    tried.add(diveId);
+    weatherAt(c.lat, c.lon, meta.start).then((x) => { if (x) onChange({ weather: x }); }).catch(() => {});
+  }, [diveId, site?.id, !!w]);
   // nejčastější lokality a buddy (počet ponorů, při shodě novější použití)
   const top = (pick: (n: DiveNote) => string[]) => {
     const cnt = new Map<string, { n: number; last: number }>();
@@ -25,35 +82,53 @@ export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { 
     }
     return [...cnt].sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last).map(([id]) => id);
   };
+  const sp = site?.sp;
+  const sub = [sp?.type, sp?.maxDepth ? `max ${sp.maxDepth} m` : "", sp?.region].filter(Boolean).join(" · ");
+  // pořadí ponoru na lokalitě (u rozpracovaného ponoru počet dosavadních)
+  const here = site ? st.metas.filter((m) => lb.notes[m.id]?.siteId === site.id && (!meta || m.start <= meta.start)).length : 0;
+  const together = (b: string) => Object.values(lb.notes).filter((n) => n.buddyIds?.includes(b)).length;
+  const siteHold = useHold(() => { if (site && !st.guest) go({ t: "site", id: site.id }); }, onChange && site ? async () => { if (await ask(`Odebrat lokalitu ${site.name} z ponoru?`, { ok: "Odebrat" })) onChange({ siteId: undefined }); } : undefined);
+  const siteItems = Object.values(lb.sites).map((s) => ({ id: s.id, name: s.name }));
+  const buddyItems = Object.values(lb.buddies).filter((b) => !note.buddyIds.includes(b.id)).map((b) => ({ id: b.id, name: b.name }));
   const topSites = top((n) => (n.siteId ? [n.siteId] : [])).filter((id) => lb.sites[id]).slice(0, 3);
   const topBuddies = top((n) => n.buddyIds || []).filter((id) => lb.buddies[id] && !note.buddyIds.includes(id)).slice(0, 3);
+  const water = meta?.sum?.tempMin;
   return (
-    <>
-      <Card title="B&L">
-        <h3 className="subh">Lokalita</h3>
-        {site ? <Chip onClick={() => go({ t: "site", id: site.id })} onX={() => onChange({ siteId: undefined })}>📍 {site.name}</Chip>
-          : <Picker items={siteItems} placeholder="Napiš název lokality" onPick={(sid) => onChange({ siteId: sid })}
-              onCreate={async (name) => { const s = findSiteByName(name) || (await upsertSite({ name, lat: pos?.lat, lon: pos?.lon })); onChange({ siteId: s.id }); }} />}
-        {!site && topSites.length > 0 && <div className="quick">{topSites.map((id) => <button key={id} className="btn small" onClick={() => onChange({ siteId: id })}>{lb.sites[id].name}</button>)}</div>}
-        <h3 className="subh">S kým</h3>
-        <div className="chips">{note.buddyIds.map((b) => lb.buddies[b] && <Chip key={b} onClick={() => go({ t: "buddy", id: b })} onX={() => onChange({ buddyIds: note.buddyIds.filter((x) => x !== b) })}>{lb.buddies[b].name}</Chip>)}</div>
-        <Picker items={buddyItems} placeholder="Přidat parťáka" onPick={(bid) => onChange({ buddyIds: [...note.buddyIds, bid] })}
-          onCreate={async (name) => { const b = findBuddyByName(name) || (await upsertBuddy({ name })); onChange({ buddyIds: [...new Set([...note.buddyIds, b.id])] }); }} />
-        {topBuddies.length > 0 && <div className="quick">{topBuddies.map((id) => <button key={id} className="btn small" onClick={() => onChange({ buddyIds: [...note.buddyIds, id] })}>＋ {lb.buddies[id].name}</button>)}</div>}
-      </Card>
-      {!noPrep && <PrepCard prep={note.prep} real={real} cc={cc} diveId={diveId} onChange={(prep) => onChange({ prep })} />}
-      <Card title="Hodnocení">
-        <RatingPicker value={note.rating} onChange={(rating) => onChange({ rating })} />
-        <h3 className="subh">Poznámka</h3>
-        <textarea value={text} rows={4} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={() => text !== note.note && onChange({ note: text })} />
-      </Card>
-      {w && (
-        <Card title="Počasí na lokalitě">
-          <p className="big">{num(w.temp, 1)} °C, {weatherText(w.code)}</p>
-          <p className="muted">Vítr {num(w.wind, 1)} m/s (nárazy {num(w.gust, 0)}) · oblačnost {w.cloud} % · tlak {num(w.pressure, 0)} hPa · srážky {num(w.precip, 1)} mm</p>
-          <p className="note">Zaznamenáno {new Date(w.at).toLocaleString(LOC, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} · Open-Meteo</p>
-        </Card>
+    <section className="card bl">
+      {site ? (
+        <button className="bl-site" {...siteHold}>
+          <span className="bl-pin"><PinIcon /></span>
+          <span className="bl-sn"><b>{site.name}</b>{sub && <small>{sub}</small>}</span>
+          {here > 0 && <span className="bl-cnt"><b>{here}.</b><small>{meta ? "ponor zde" : "ponorů zde"}</small></span>}
+        </button>
+      ) : (
+        <div className="bl-site empty">
+          <span className="bl-pin"><PinIcon /></span>
+          {onChange ? <div className="bl-pick">
+            <Picker items={siteItems} placeholder="Napiš název lokality" onPick={(sid) => onChange({ siteId: sid })}
+              onCreate={async (name) => { const s = findSiteByName(name) || (await upsertSite({ name, lat: pos?.lat, lon: pos?.lon })); onChange({ siteId: s.id }); }} />
+            {topSites.length > 0 && <div className="quick">{topSites.map((id) => <button key={id} className="btn small" onClick={() => onChange({ siteId: id })}>{lb.sites[id].name}</button>)}</div>}
+          </div> : <span className="muted">lokalita nezadaná</span>}
+        </div>
       )}
-    </>
+      {(w || water != null) && (
+        <div className="bl-wx">
+          {w && <><span>{WX_ICON(w.code)} <b>{num(w.temp, 0)} °C</b></span><span>💨 <b>{num(w.wind, 0)} m/s</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span></>}
+          {water != null && <span className="bl-water">voda <b>{water} °C</b></span>}
+        </div>
+      )}
+      <div className="bl-bud">
+        {note.buddyIds.map((b) => lb.buddies[b] && <Avatar key={b} id={b} name={lb.buddies[b].name} sub={`spolu ${together(b)}×`} onRemove={onChange && (() => onChange({ buddyIds: note.buddyIds.filter((x) => x !== b) }))} />)}
+        {onChange && <button className={"bl-av add" + (add ? " on" : "")} onClick={() => setAdd(!add)}><i>＋</i><span>přidat</span></button>}
+        {!onChange && !note.buddyIds.length && <span className="muted small">bez parťáků</span>}
+      </div>
+      {onChange && add && (
+        <div className="bl-add">
+          <Picker items={buddyItems} placeholder="Přidat parťáka" onPick={(bid) => onChange({ buddyIds: [...note.buddyIds, bid] })}
+            onCreate={async (name) => { const b = findBuddyByName(name) || (await upsertBuddy({ name })); onChange({ buddyIds: [...new Set([...note.buddyIds, b.id])] }); }} />
+          {topBuddies.length > 0 && <div className="quick">{topBuddies.map((id) => <button key={id} className="btn small" onClick={() => onChange({ buddyIds: [...note.buddyIds, id] })}>＋ {lb.buddies[id].name}</button>)}</div>}
+        </div>
+      )}
+    </section>
   );
 }

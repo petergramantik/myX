@@ -1545,11 +1545,26 @@ export const EN: Record<string, string> = {
 "Zatím žádné přístupy.": "No visits yet.",
 "spuštění · posledních 7 dní": "launches · last 7 days",
 "Po dnech": "By day",
-"Anonymní počet spuštění produkční verze (každé zařízení nejvýš jednou denně) podle země. Neukládá se IP adresa ani žádný identifikátor. Vidíš jen ty – karta se ukáže jen s klíčem synchronizace.": "Anonymous count of production launches (each device at most once a day) by country. No IP address or identifier is stored. Only you see it – the card appears only with the sync key."
+"Anonymní počet spuštění produkční verze (každé zařízení nejvýš jednou denně) podle země. Neukládá se IP adresa ani žádný identifikátor. Vidíš jen ty – karta se ukáže jen s klíčem synchronizace.": "Anonymous count of production launches (each device at most once a day) by country. No IP address or identifier is stored. Only you see it – the card appears only with the sync key.",
+"Bez lokality": "No site",
+"Tech": "Tech",
+"Detail ponoru – výchozí zobrazení": "Dive detail – default view",
+"Tech – technická data nahoře": "Tech – technical data on top",
+"Log – lokalita, parťáci a hodnocení nahoře": "Log – site, buddies and rating on top",
+"ponor zde": "dive here",
+"ponorů zde": "dives here",
+"voda": "water",
+"přidat": "add",
+"bez parťáků": "no buddies",
+"Cizí log (ze Shearwater Cloud) je jen k prohlížení.": "Other diver's log (from Shearwater Cloud) is view-only.",
+"Detail ponoru: přepínač Tech | Log u názvu lokality (výchozí v Nastavení → Zobrazení)": "Dive detail: Tech | Log switch next to the site name (default in Settings → Display)",
+"Nový panel B&L: lokalita s pořadím ponoru, počasí a teplota vody, parťáci s počtem společných ponorů": "New B&L panel: site with the dive's number there, weather and water temperature, buddies with the number of dives together",
+"Počasí se dotáhne i u importovaných a starších ponorů (lokalita s polohou)": "Weather is now fetched for imported and older dives too (site with a location)",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",
+"Detail ponoru: Tech | Log a nový panel B&L": "Dive detail: Tech | Log and a new B&L panel",
 "Detail ponoru: upozornění v jednom řádku": "Dive detail: warnings in one row",
 "Upozornění s odkazem na nastavení": "Warnings with a link to settings",
 "Spolehlivé spuštění bez signálu": "Reliable start without signal",
@@ -1689,6 +1704,10 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Odebrat parťáka {0} z ponoru?": "Remove buddy {0} from the dive?",
+"Odebrat lokalitu {0} z ponoru?": "Remove site {0} from the dive?",
+"max {0} m": "max {0} m",
+"spolu {0}×": "together {0}×",
 "Chybí bailout pod {0} m": "No bailout below {0} m",
 "V {0} ({1} m) by bylo potřeba asi {2} l plynu, který tam jde dýchat – {3}.": "At {0} ({1} m) about {2} l of gas breathable there would be needed – {3}.",
 "vzduch je jako bailout povolen jen do {0} m (Nastavení → Výbava → Bailout: AIR dýchat do hloubky)": "air is allowed as bailout only down to {0} m (Settings → Gear → Bailout: breathe AIR down to)",

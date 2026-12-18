@@ -20,7 +20,7 @@ import { ask, askText, choose } from "../app/dialog";
 import { RIGS, hasDeco, isCC, pscrLoopPo2, supplyPo2, type Rig } from "../core/rig";
 import { compName, getState, rigChoices, rigInfo, setDiveRig, typeBreakdown } from "../app/store";
 import { AlertBox, Card, ClearInput, KV, Picker, RATING, Tiles, back, fmtDate, fmtDateTime, go, hm, leaveY, num, tab, useBackLayer, useStore, ShareIcon } from "./common";
-import { NoteEditor } from "./NoteEditor";
+import { BLPanel, RatingCard } from "./NoteEditor";
 import { PrepCard } from "./Prep";
 import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC } from "../app/noteWarns";
 import { NO_GAS, bailoutPlan, boProfile, gasLabelOf } from "../core/bailout";
@@ -207,6 +207,8 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
 type Tab = "log" | "charts" | "values" | "events";
 // přechod na sousední ponor (swipe, ‹ ›) zachová otevřenou záložku
 let carryTab: Tab | null = null;
+// režim Tech / Log se při přechodu na sousední ponor zachová
+let carryView: "tech" | "log" | null = null;
 
 export function DiveScreen({ id }: { id: string }) {
   const st = useStore();
@@ -214,11 +216,12 @@ export function DiveScreen({ id }: { id: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => { const t = carryTab ?? "log"; carryTab = null; return t; });
   const [focus, setFocus] = useState<ChartFocus | null>(null);
+  const [view, setView] = useState<"tech" | "log">(() => carryView ?? (st.lb.settings.diveView || "tech"));
   useBackLayer(tab !== "log", () => { setTab("log"); window.scrollTo(0, 0); }); // Zpět ze záložky vede na začátek Logbooku
   useEffect(() => { const on = (e: Event) => { setFocus({ ...(e as CustomEvent<ChartFocus>).detail }); setTab("charts"); }; focusBus.addEventListener("focus", on); return () => focusBus.removeEventListener("focus", on); }, []);
   const [slide, setSlide] = useState("");
   const touch = useRef<{ x: number; y: number } | null>(null);
-  useEffect(() => { carryTab = null; setD(null); loadDive(id).then(setD).catch((e) => setErr(e.message)); }, [id]);
+  useEffect(() => { carryTab = null; carryView = null; setD(null); loadDive(id).then(setD).catch((e) => setErr(e.message)); }, [id]);
   const headId = segInfo().head.get(id) || id;
   useEffect(() => { if (headId !== id) go({ t: "dive", id: headId }); }, [headId, id]);
   const vm = viewMetas();
@@ -236,24 +239,24 @@ export function DiveScreen({ id }: { id: string }) {
     if (!t0) return;
     const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    if (dx < 0 && next) { carryTab = tab; setSlide("from-right"); go({ t: "dive", id: next.id }); }
-    else if (dx > 0 && prev) { carryTab = tab; setSlide("from-left"); go({ t: "dive", id: prev.id }); }
+    if (dx < 0 && next) { carryTab = tab; carryView = view; setSlide("from-right"); go({ t: "dive", id: next.id }); }
+    else if (dx > 0 && prev) { carryTab = tab; carryView = view; setSlide("from-left"); go({ t: "dive", id: prev.id }); }
   };
   return (
     <div className={"screen " + slide} key={id} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onAnimationEnd={() => setSlide("")}>
       <div className="dive-head">
-        <button className="btn small" disabled={!prev} onClick={() => { if (prev) { carryTab = tab; setSlide("from-left"); go({ t: "dive", id: prev.id }); } }}>‹</button>
+        <button className="btn small" disabled={!prev} onClick={() => { if (prev) { carryTab = tab; carryView = view; setSlide("from-left"); go({ t: "dive", id: prev.id }); } }}>‹</button>
         <div><b>Ponor {myNum(id)}</b><small>{fmtDateTime(meta.start)} · v počítači #{meta.num}</small></div>
         <button className="btn small share-btn" title="Sdílet ponor" onClick={async () => { const k = await choose("Sdílet ponor", [{ key: "img", label: "Jako obrázek", note: "Základní údaje a profil ponoru – např. do WhatsAppu.", primary: true }, { key: "log", label: "Log ponoru (soubor)", note: "Pro otevření v reLogu nebo Shearwater Cloudu." }]); if (k === "img") await shareDiveImage(meta); else if (k === "log") await shareDives([meta]); }}><ShareIcon /></button>
-        <button className="btn small" disabled={!next} onClick={() => { if (next) { carryTab = tab; setSlide("from-right"); go({ t: "dive", id: next.id }); } }}>›</button>
+        <button className="btn small" disabled={!next} onClick={() => { if (next) { carryTab = tab; carryView = view; setSlide("from-right"); go({ t: "dive", id: next.id }); } }}>›</button>
       </div>
       <div className="tabs">
         {([["log", "Logbook"], ["charts", "Grafy"], ["values", "Hodnoty"], ["events", "Události"]] as [Tab, string][]).map(([k, l]) =>
           <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}
       </div>
-      <DiveTitle id={id} />
+      <DiveTitle id={id} view={tab === "log" ? view : null} setView={setView} />
       {err && <p className="alert bad">{err}</p>}
-      {tab === "log" && <LogTab id={id} d={d} />}
+      {tab === "log" && <LogTab id={id} d={d} view={view} />}
       {tab !== "log" && !d && !err && <p className="muted center">Dekóduji…</p>}
       {tab === "charts" && d && <ChartsTab d={d} focus={focus} />}
       {tab === "values" && d && <ValuesTab d={d} />}
@@ -418,16 +421,11 @@ function ForeignRow({ kind, v, who, diveId }: { kind: "site" | "buddy"; v: { nam
 
 /** Lokalita, buddy a poznámka cizího logu – jen k přečtení (ze Shearwater Cloud). */
 function GuestNote({ note }: { note: DiveNote }) {
-  const lb = useStore().lb;
-  const site = note.siteId ? lb.sites[note.siteId]?.name : null;
-  const buddies = note.buddyIds.map((b) => lb.buddies[b]?.name).filter(Boolean);
   return (
-    <Card title="Logbook (ze Shearwater Cloud)">
-      <p>📍 {site || <span className="muted">lokalita nezadaná</span>}</p>
-      {buddies.length > 0 && <p>S kým: {buddies.join(", ")}</p>}
-      {note.note && <p className="pre">{note.note}</p>}
-      <p className="note">Cizí log je jen k prohlížení.</p>
-    </Card>
+    <>
+      <BLPanel note={note} />
+      {note.note && <Card title="Poznámka"><p className="pre">{note.note}</p><p className="note">Cizí log (ze Shearwater Cloud) je jen k prohlížení.</p></Card>}
+    </>
   );
 }
 
@@ -699,7 +697,7 @@ function AllTanks({ meta, note, cyl, rate }: { meta: Meta; note?: DiveNote; cyl:
   );
 }
 
-function DiveTitle({ id }: { id: string }) {
+function DiveTitle({ id, view, setView }: { id: string; view: "tech" | "log" | null; setView: (v: "tech" | "log") => void }) {
   const st = useStore();
   const lb = st.lb;
   const meta = st.metas.find((m) => m.id === id);
@@ -712,11 +710,16 @@ function DiveTitle({ id }: { id: string }) {
     if (site || !meta || st.guest) return;
     suggestionsFor(meta).then((x) => { const g = x.find((y) => y.site); if (g?.site) setSug({ name: g.site.mine ? lb.sites[g.site.mine]?.name || g.site.name : g.site.name, who: g.who }); });
   }, [id, site?.id, st.guest, st.guestRev, lb.aliases]);
-  if (!site && !sug) return null;
+  if (!site && !sug && !view) return null;
   return (
     <div className="dive-title">
-      {site ? <h2 onClick={() => { if (!st.guest) go({ t: "site", id: site.id }); }}>{site.name}</h2> : <h2 className="sugg"><i>{sug!.name}</i> <small>· z logu {sug!.who}</small></h2>}
-      <small>{meta ? fmtDate(meta.start) : ""}{buddies.length ? ` · ${buddies.join(", ")}` : ""}</small>
+      <div className="dt-main">
+        {site ? <h2 onClick={() => { if (!st.guest) go({ t: "site", id: site.id }); }}>{site.name}</h2> : sug ? <h2 className="sugg"><i>{sug.name}</i> <small>· z logu {sug.who}</small></h2> : <h2 className="muted">Bez lokality</h2>}
+        <small>{meta ? fmtDate(meta.start) : ""}{buddies.length ? ` · ${buddies.join(", ")}` : ""}</small>
+      </div>
+      {view && <div className="seg" role="group" aria-label="Zobrazení">
+        {(["tech", "log"] as const).map((k) => <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{k === "tech" ? "Tech" : "Log"}</button>)}
+      </div>}
     </div>
   );
 }
@@ -788,7 +791,7 @@ function orderTiles<T extends [string, ...unknown[]]>(xs: T[]): T[] {
   return xs.map((x, i) => ({ x, i })).sort((a, b) => r(a.x[0]) - r(b.x[0]) || a.i - b.i).map((y) => y.x);
 }
 
-function LogTab({ id, d }: { id: string; d: Dive | null }) {
+function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "log" }) {
   const st = useStore();
   const lb = st.lb;
   const meta = viewMetas().find((m) => m.id === id) || st.metas.find((m) => m.id === id)!;
@@ -825,8 +828,10 @@ function LogTab({ id, d }: { id: string; d: Dive | null }) {
   // dotaz na omylem přepnutý bailout je v rozbalovacím řádku zvlášť – stejné upozornění se neopakuje
   const ocAsk = !st.guest && !st.temp && !!meta.sum.oc?.length && !meta.sum.ocAns;
   const vis = groupAlerts(warns.filter((a) => a.level !== "info" && !isHiddenW(a.title, note.hideW) && !(ocAsk && a.title === "Přepnuto na OC (bailout)")));
+  const bl = st.guest ? <GuestNote note={note} /> : <><BLPanel note={note} meta={meta} diveId={id} onChange={(p) => setNote(id, p)} /><RatingCard note={note} onChange={(p) => setNote(id, p)} /></>;
   return (
     <>
+      {view === "log" && bl}
       <RigLine meta={meta} />
       {meta.comp && <div className="comp-line small muted">Z počítače {compModel(meta.comp)}{meta.alt && <> · <span className="pill">2 počítače</span> <a onClick={() => go({ t: "cmp", id: meta.id, other: meta.alt! })}>Srovnání počítačů ›</a></>}</div>}
       <WarnFold meta={meta} n={vis.length} level={vis.some((a) => a.level === "bad") ? "bad" : vis.length ? "warn" : "ok"} hidden={(note.hideW || []).some((k) => !k.startsWith("x:"))}>
@@ -864,7 +869,7 @@ function LogTab({ id, d }: { id: string; d: Dive | null }) {
       {!st.guest && <PrepCard prep={note.prep} real={{ dil: meta.sum.dilClosed ? null : meta.sum.dilStart, o2: meta.sum.o2Closed ? null : meta.sum.o2Start }} closed={{ dil: !!meta.sum.dilClosed, o2: !!meta.sum.o2Closed }} cc={isCC(meta.h)} diveId={id} onChange={(prep) => setNote(id, { prep })} />}
       {isCC(meta.h) ? <GasUseCard id={id} meta={meta} note={note} /> : <SupplyGasCard id={id} meta={meta} note={note} />}
       {!st.guest && <SuggestCard meta={meta} />}
-      {st.guest ? <GuestNote note={note} /> : <NoteEditor note={note} noPrep onChange={(p) => setNote(id, p)} />}
+      {view === "tech" && bl}
       <BuddyDivesCard meta={meta} />
       {st.guest && <button className="btn danger guest-del" onClick={async () => {
         if (!await ask("Smazat tento ponor z cizího logu? Při dalším importu stejného souboru se znovu přidá.", { danger: true, ok: "Smazat" })) return;
