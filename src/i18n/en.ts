@@ -1546,6 +1546,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Odpověď na bailout se už neztrácí": "The bailout answer is no longer lost",
 "Bailout s důvodem, lahev zavřená od začátku v Před ponorem": "Bailout with reason, cylinder closed from the start in Before the dive",
 "Obecná ikona sdílení": "Standard share icon",
 "Obrázek ponoru: max. TTS": "Dive image: max. TTS",
@@ -1693,7 +1694,7 @@ export const EN_PAT: Record<string, string> = {
 "Počítač v tom úseku počítal s plynem {0}/{1} místo smyčky – jeho dekomprese byla po zbytek ponoru spíš konzervativnější.": "In that section the computer calculated with gas {0}/{1} instead of the loop – its decompression was rather more conservative for the rest of the dive.",
 "{0}. {1} pO₂ v analýzách je z čidel; vysoké pO₂ z počítače v tom úseku je False Alarm.": "{0}. {1} The pO₂ in the analyses comes from the cells; the computer's high pO₂ in that section is a False Alarm.",
 "{0}. Byl to omyl, nebo skutečný bailout? Odpověz v detailu ponoru (Logbook) – podle toho reLog vyhodnotí pO₂, CNS a dekompresi.": "{0}. Was it a mistake or a real bailout? Answer in the dive detail (Logbook) – reLog evaluates pO₂, CNS and decompression accordingly.",
-"{0}–{1}, plyn {2}/{3}, do {4} m": "{0}–{1}, gas {2}/{3}, to {4} m",
+"{0}–{1} na plyn {2}/{3}, potápěč přitom až v {4} m": "{0}–{1} on gas {2}/{3}, while the diver was down to {4} m",
 "Switch CC>OC (bailout) – plyn {0}/{1}, omyl": "Switch CC>OC (bailout) – gas {0}/{1}, mistake",
 "Switch CC>OC (bailout) – plyn {0}/{1}": "Switch CC>OC (bailout) – gas {0}/{1}",
 "Výběr plynu {0}/{1} v OC": "Gas {0}/{1} selected in OC",

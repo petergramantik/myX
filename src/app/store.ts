@@ -78,6 +78,25 @@ function withOc(d: Dive, id: string): Dive {
   const ans = a === "mistake" || a === "real" ? a : undefined;
   return { ...(ans === "mistake" ? applyOcMistake(d, segs) : d), oc: { segs, ans } };
 }
+/** Souhrny ponorů s přepnutím na OC, které nesedí s uloženou odpovědí (jiné zařízení, starší přepočet) – přepočítat. */
+export async function reconcileOc() {
+  if (st.guest || st.temp) return;
+  const bad = ownMetas().filter((m) => m.sum.oc?.length && (m.sum.ocAns ?? null) !== ocAnswer(m.id));
+  if (!bad.length) return;
+  const fixed = new Map<string, Meta>();
+  for (const m of bad) {
+    for (const k of [...diveCache.keys()]) if (k.split("+").includes(m.id)) diveCache.delete(k);
+    const raw = await db.get<RawDive>("raw", m.id);
+    if (!raw) continue;
+    try { const x = await metaOf(raw); await db.put("meta", x); fixed.set(x.id, x); } catch { /* ponechat */ }
+  }
+  if (fixed.size) setOwn({ metas: ownMetas().map((x) => fixed.get(x.id) || x) });
+}
+/** Uložená odpověď na dotaz „přepnutí na OC byl omyl?“ (null = bez odpovědi). */
+export function ocAnswer(id: string): "mistake" | "real" | null {
+  const a = ownLb().answered?.[`oc:${id}`]?.answer;
+  return a === "mistake" || a === "real" ? a : null;
+}
 /** Odpověď na dotaz „přepnutí na OC byl omyl?“ – uloží ji a přepočítá souhrn ponoru. */
 export async function answerOc(id: string, answer: "mistake" | "real" | null) {
   const lb = structuredClone(st.lb);
@@ -197,10 +216,13 @@ async function migrateGasNotes() {
 export async function init() {
   const [metas, raws, lb] = await Promise.all([db.getAll<Meta>("meta"), db.getAll<RawDive>("raw"), db.get<Logbook>("kv", "lb")]);
   const fresh = metas.filter((m) => m.v === META_V);
+  // logbook dřív než přepočet souhrnů – souhrn závisí i na odpovědích (např. omylem přepnutý bailout)
+  set({ lb: lb ? mergeLogbooks(emptyLogbook(), lb) : emptyLogbook() });
   const have = new Set(fresh.map((m) => m.id));
   const missing = raws.filter((r) => !have.has(r.id));
   for (const r of missing) { try { const m = await metaOf(r); fresh.push(m); await db.put("meta", m); } catch { /* nečitelný ponor přeskočit */ } }
   set({ ready: true, hidden: [], metas: sortMetas(fresh), lb: lb ? mergeLogbooks(emptyLogbook(), lb) : emptyLogbook() });
+  await reconcileOc();
   await autoLinkDrafts();
   await migrateGasNotes();
   await cleanupForeign();
@@ -1509,6 +1531,7 @@ export async function syncNow(): Promise<void> {
       if (own) { own = { ...own, lb: next }; if (st.guest) await openGuest(st.guest); } else st = { ...st, lb: next };
       lastSyncErr = "";
       set({ sync: { state: "idle", msg: "Synchronizováno", at: Date.now() } });
+      reconcileOc().catch(() => {});
       return;
     }
     throw new Error("Konflikt synchronizace, zkus to znovu");

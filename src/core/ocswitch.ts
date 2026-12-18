@@ -86,8 +86,8 @@ export function applyOcMistake(d: Dive, segs: OcSeg[]): Dive {
   return { ...d, s, alarms, events };
 }
 
-/** Text úseku pro kartu a dotaz: „0′07″–6′34″, plyn 99/0, max. 40 m“. */
+/** Text úseku pro kartu a dotaz: „0′07″–6′34″ na plyn 99/0, potápěč přitom až v 40 m“. */
 export function ocSegText(g: OcSeg, mmss: (t: number) => string): string {
   const a = g.on ?? g.from, b = g.off ?? g.to;
-  return `${mmss(a)}–${mmss(b)}, plyn ${g.o2}/${g.he}, do ${Math.round(g.maxDepth)} m`;
+  return `${mmss(a)}–${mmss(b)} na plyn ${g.o2}/${g.he}, potápěč přitom až v ${Math.round(g.maxDepth)} m`;
 }
