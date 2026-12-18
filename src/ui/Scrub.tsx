@@ -5,7 +5,7 @@ import { addManualFill, manualFills, removeManualFill, scrubDiveOfMeta, scrubMet
 import { compName, computerCfg, localNow, rigInfo, saveSettings, setComputerRig } from "../app/store";
 import { COLD_C, DEEP_M } from "../core/analysis";
 import { co2VsBatch, scrubBatches, scrubState, scrubStats, type Batch } from "../core/scrubber";
-import { Card, KV, fmtDate, go, hm, num, useStore } from "./common";
+import { Card, KV, fmtDate, go, hm, num, useFocusSetting, useStore } from "./common";
 
 const DAY = 86400;
 /** Části textu oddělené tečkou – každá jako samostatný text (kvůli překladu). */
@@ -33,7 +33,8 @@ async function pickFillDate(petrel: boolean): Promise<number | null> {
   return (await ask(msg, { ok: "Zaznamenat" })) ? t : null;
 }
 
-export function ScrubScreen() {
+export function ScrubScreen({ focus }: { focus?: string } = {}) {
+  useFocusSetting(focus);
   const st = useStore();
   const { metas: ms, serial } = scrubMetas(st.metas);
   if (!ms.length) return <ManualScrub />;
@@ -105,11 +106,11 @@ export function ScrubScreen() {
         )}
       </Card>
 
-      {!st.guest && <Card title="Upozornění scrubberu">
+      {!st.guest && <div data-set="scrubth"><Card title="Upozornění scrubberu">
         <label>Upozornit při zbytku (%)<input inputMode="decimal" defaultValue={th.scrubPct ?? 50} onBlur={(e) => setTh("scrubPct", e.target.value)} /></label>
         <label>Upozornit po dnech od náplně<input inputMode="decimal" defaultValue={th.scrubDays ?? 14} onBlur={(e) => setTh("scrubDays", e.target.value)} /></label>
         <label>Zvýraznit v ponoru, když zbývá méně než (minuty; pod 30 minut červeně)<input inputMode="decimal" defaultValue={th.scrubLeftMin ?? 90} onBlur={(e) => setTh("scrubLeftMin", e.target.value)} /></label>
-      </Card>}
+      </Card></div>}
     </div>
   );
 }

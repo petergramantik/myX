@@ -652,3 +652,7 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .o2cal-list .btn.small { margin-left: auto; }
 .ico-share { vertical-align: -3px; }
 .share-btn { display: inline-flex; align-items: center; justify-content: center; }
+.set-link { display: inline-block; margin-left: 6px; font-size: 13px; white-space: nowrap; }
+.alert > .set-link { display: block; margin: 6px 0 0; }
+.flash { animation: flashset 2.2s ease-out; border-radius: 8px; }
+@keyframes flashset { 0%, 40% { background: rgba(79,195,247,.28); box-shadow: 0 0 0 6px rgba(79,195,247,.28); } 100% { background: transparent; box-shadow: none; } }

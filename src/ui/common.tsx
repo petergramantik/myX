@@ -9,7 +9,7 @@ export const useStore = (): State => useSyncExternalStore(subscribe, getState);
 export type Screen =
   | { t: "home" } | { t: "dives"; site?: string; buddy?: string } | { t: "dive"; id: string }
   | { t: "sites" } | { t: "site"; id: string } | { t: "buddies" } | { t: "buddy"; id: string }
-  | { t: "settings" } | { t: "about" } | { t: "draft"; id: string } | { t: "cells"; pos?: number; install?: string } | { t: "bats"; pos?: number } | { t: "warn" } | { t: "help" } | { t: "co2" } | { t: "scrub" } | { t: "cmp"; id: string; other: string } | { t: "hub"; sub?: "cmp" | "db"; who?: string } | { t: "gear"; sub?: "home" | "tanks" | "regs"; id?: string };
+  | { t: "settings"; focus?: string } | { t: "about" } | { t: "draft"; id: string } | { t: "cells"; pos?: number; install?: string } | { t: "bats"; pos?: number } | { t: "warn" } | { t: "help" } | { t: "co2" } | { t: "scrub"; focus?: string } | { t: "cmp"; id: string; other: string } | { t: "hub"; sub?: "cmp" | "db"; who?: string } | { t: "gear"; sub?: "home" | "tanks" | "regs"; id?: string };
 
 let stack: Screen[] = [{ t: "home" }];
 const navSubs = new Set<() => void>();
@@ -173,7 +173,7 @@ type ABlock = { head: string; steps: string[]; from: number; to: number; chart: 
 export function AlertBox({ a, fold, onShow, onHide }: { a: { level: string; title: string; text: string; parts?: string[]; blocks?: ABlock[] }; fold?: boolean; onShow?: (b: ABlock) => void; /** skrýt upozornění u ponoru */ onHide?: () => void }) {
   const [open, setOpen] = useState(false);
   const [openB, setOpenB] = useState<number | null>(null);
-  if (!fold || !a.text) return <div className={"alert " + a.level}><b>{a.title}</b>{a.text && <div>{a.text}</div>}</div>;
+  if (!fold || !a.text) return <div className={"alert " + a.level}><b>{a.title}</b>{a.text && <div>{a.text}</div>}<SetLink text={a.title} /></div>;
   const bl = a.blocks?.length ? a.blocks : null, many = (bl?.length || 0) > 5;
   return <div className={"alert fold " + a.level + (open ? " open" : "")} onClick={() => setOpen(!open)}><b>{a.title}<span className="fold-arr">{open ? "▴" : "▾"}</span></b>
     {open && (bl ? <div className="ablocks">
@@ -188,6 +188,7 @@ export function AlertBox({ a, fold, onShow, onHide }: { a: { level: string; titl
         </div>
       ))}
     </div> : a.parts ? <div className="alert-parts">{a.parts.map((p, i) => <div key={i}>{p}</div>)}</div> : <div>{a.text}</div>)}
+    {open && <SetLink text={a.title} />}
     {open && onHide && <a className="alert-hide" onClick={(e) => { e.stopPropagation(); onHide(); }}>Skrýt u tohoto ponoru…</a>}</div>;
 }
 
@@ -198,3 +199,41 @@ export const ShareIcon = ({ size = 18 }: { size?: number }) => (
     <line x1="8.6" y1="10.5" x2="15.4" y2="6.5" /><line x1="8.6" y1="13.5" x2="15.4" y2="17.5" />
   </svg>
 );
+
+/** Po otevření obrazovky: rozbalit a ukázat položku nastavení [data-set=key] (krátké zvýraznění). */
+export function useFocusSetting(key?: string) {
+  useEffect(() => {
+    if (!key) return;
+    const t = setTimeout(() => {
+      const el = document.querySelector(`[data-set="${key}"]`) as HTMLElement | null;
+      if (!el) return;
+      const d = el.closest("details") as HTMLDetailsElement | null;
+      if (d) d.open = true;
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2200);
+    }, 80);
+    return () => clearTimeout(t);
+  }, [key]);
+}
+
+/** Upozornění, jehož hranici nebo chování jde nastavit → kam vede odkaz „Nastavení ›“ (podle nadpisu / textu). */
+export function settingsTarget(text: string): Screen | null {
+  const t = text.trim();
+  if (/^Chybí bailout/.test(t)) return { t: "settings", focus: "boAir" };
+  if (/^Bailout by nestačil/.test(t)) return { t: "settings", focus: "bo" };
+  if (/^SurfGF nad hranicí/.test(t)) return { t: "settings", focus: "surfgf" };
+  if (/^(Scrubber za polovinou|Sorbent příliš starý)/.test(t)) return { t: "scrub", focus: "scrubth" };
+  if (/z počítače|^Alarm/.test(t)) return null; // hlášky počítače se v aplikaci nenastavují
+  if (/^(Vysoké pO₂|Nízké pO₂|Podezření na hypoxii)/.test(t)) return { t: "settings", focus: "po2" };
+  if (/^Vysoké CO₂/.test(t)) return { t: "settings", focus: "co2" };
+  if (/^Pozdní přepnutí/.test(t)) return { t: "settings", focus: "sp" };
+  if (/^(Citlivost kles|Linearita se zhoršuje|Jen .* mV na vzduchu|.* mV na vzduchu – pod|Podezření na current limiting|Za životností)/.test(t)) return { t: "settings", focus: "cells" };
+  if (/^(Slabá baterie|Baterie slábne|Kritická baterie)/.test(t) || /pod vodou od výměny \(limit|měsíců od výměny \(limit/.test(t)) return { t: "settings", focus: "bat" };
+  return null;
+}
+/** Odkaz „Nastavení ›“ k upozornění (nic, když se nenastavuje). */
+export function SetLink({ text }: { text: string }) {
+  const to = settingsTarget(text);
+  if (!to) return null;
+  return <a className="set-link" onClick={(e) => { e.stopPropagation(); go(to); }}>Nastavení ›</a>;
+}

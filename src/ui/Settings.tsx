@@ -17,10 +17,11 @@ import { shareDb, shareDives } from "./share";
 import { openDivesPick } from "./Dives";
 import { computerCfg, openTempOwn, ownHidden, ownLb, rigChoices, setAiDil, setComputerRig, typeBreakdown } from "../app/store";
 import type { Rig } from "../core/rig";
-import { Card, KV, fmtDate, go, tab, useBackLayer, useStore } from "./common";
+import { Card, KV, fmtDate, go, tab, useBackLayer, useStore, useFocusSetting } from "./common";
 import { ImportButton } from "./Overview";
 
-export function SettingsScreen() {
+export function SettingsScreen({ focus }: { focus?: string } = {}) {
+  useFocusSetting(focus);
   const st = useStore();
   const [url, setUrl] = useState(workerUrl());
   const [key, setKey] = useState(syncKey());
@@ -39,14 +40,14 @@ export function SettingsScreen() {
       <Sec title="Výbava">
         <p className="note">Objemy on-board lahví a seznam lahví a automatik najdeš ve Výstroji.</p>
         <button className="btn" onClick={() => tab({ t: "gear" })}>Výstroj ›</button>
-        <label>Spotřeba ve stresu pro výpočet bailoutu (l/min)<input inputMode="decimal" defaultValue={st.lb.settings.boSac ?? 20} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v > 0) saveSettings({ boSac: v }); }} /></label>
+        <label data-set="bo">Spotřeba ve stresu pro výpočet bailoutu (l/min)<input inputMode="decimal" defaultValue={st.lb.settings.boSac ?? 20} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v > 0) saveSettings({ boSac: v }); }} /></label>
         <label>Lahve: „Doplnit“ pod (% plnicího tlaku)<input inputMode="numeric" defaultValue={st.lb.settings.fillPct ?? 85} onBlur={(e) => { const v = Math.round(+e.target.value); if (v >= 30 && v <= 100) saveSettings({ fillPct: v }); }} /></label>
         <label>Lahve: výchozí plnicí tlak (bar)<input inputMode="numeric" defaultValue={st.lb.settings.fillBar ?? 200} onBlur={(e) => { const v = Math.round(+e.target.value); if (v >= 50 && v <= 350) saveSettings({ fillBar: v }); }} /></label>
         <p className="note">Platí pro lahve ve Výstroji mimo on-board lahve rebreatheru (ty „Doplnit“ pod 100 bar) a lahve na plnění. Plnicí tlak jde u lahve zadat zvlášť (např. ocel 232 nebo 300 bar). Prázdná pod 50 bar.</p>
-        <label>Bailout: AIR dýchat do hloubky (m)<input inputMode="numeric" defaultValue={st.lb.settings.boAirMax ?? 40} onBlur={(e) => { const v = Math.round(+e.target.value); if (v > 0 && v <= 70) saveSettings({ boAirMax: v }); }} /></label>
+        <label data-set="boAir">Bailout: AIR dýchat do hloubky (m)<input inputMode="numeric" defaultValue={st.lb.settings.boAirMax ?? 40} onBlur={(e) => { const v = Math.round(+e.target.value); if (v > 0 && v <= 70) saveSettings({ boAirMax: v }); }} /></label>
         <label>Bailout: násobek TTS pro dekompresi na otevřeném okruhu<input inputMode="decimal" defaultValue={st.lb.settings.boTtsMul ?? 1.5} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v >= 1 && v <= 4) saveSettings({ boTtsMul: v }); }} /></label>
         <p className="note">Bailout po ponoru: potřeba plynu v nejhorším okamžiku ponoru proti BO a deko lahvím z „Před a po ponoru“, po plynech (AIR do nastavené hloubky, EAN a O₂ podle MOD při pO₂ 1,6, trimix všude). TTS z počítače platí pro CCR – dekomprese na otevřeném okruhu je delší, proto násobek (P, prozatím; přesněji až s vlastním modelem dekomprese).</p>
-        <label className="check"><input type="checkbox" checked={!st.lb.settings.surfGfOff} onChange={(e) => saveSettings({ surfGfOff: !e.target.checked })} /> SurfGF při vynoření (dlaždice, trend a upozornění)</label>
+        <label className="check" data-set="surfgf"><input type="checkbox" checked={!st.lb.settings.surfGfOff} onChange={(e) => saveSettings({ surfGfOff: !e.target.checked })} /> SurfGF při vynoření (dlaždice, trend a upozornění)</label>
         {!st.lb.settings.surfGfOff && <label>Hranice SurfGF při vynoření (%)<input inputMode="numeric" defaultValue={st.lb.settings.surfGfLim ?? 70} onBlur={(e) => { const v = Math.round(+e.target.value); if (v > 0 && v <= 150) saveSettings({ surfGfLim: v }); }} /></label>}
         <label>Spojit záznamy s povrchovým intervalem do (minuty, 0 = vypnuto)<input inputMode="decimal" defaultValue={st.lb.settings.segGap ?? 30} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v >= 0) saveSettings({ segGap: v }); }} /></label>
         <p className="note">Víc záznamů počítače jako jeden ponor (bazén, krátký suchý přechod). Záznamy se stejným číslem ponoru v Shearwater Cloudu se spojují vždy; v detailu ponoru jdou části ručně oddělit nebo spojit.</p>
@@ -72,14 +73,14 @@ export function SettingsScreen() {
       </Sec>
 
       <Sec title="Upozornění">
-        <h3 className="subh">Čidla O₂</h3>
+        <h3 className="subh" data-set="cells">Čidla O₂</h3>
           <label>Životnost, když u čidla není zadaná (měsíce)<input inputMode="decimal" defaultValue={th.cellLifeM ?? 12} onBlur={(e) => setTh("cellLifeM", e.target.value)} /></label>
           <label>Výměna nejpozději po (měsíce)<input inputMode="decimal" defaultValue={th.cellMaxM ?? 18} onBlur={(e) => setTh("cellMaxM", e.target.value)} /></label>
           <label>Varování pod (mV na vzduchu)<input inputMode="decimal" defaultValue={th.cellAirWarn ?? 9} onBlur={(e) => setTh("cellAirWarn", e.target.value)} /></label>
           <label>Výměna pod (mV na vzduchu)<input inputMode="decimal" defaultValue={th.cellAirBad ?? 8} onBlur={(e) => setTh("cellAirBad", e.target.value)} /></label>
           <label>Pokles citlivosti za měsíc (%)<input inputMode="decimal" defaultValue={th.cellDropPct ?? 15} onBlur={(e) => setTh("cellDropPct", e.target.value)} /></label>
           <label>Linearita pod (current limiting)<input inputMode="decimal" defaultValue={th.cellLinWarn ?? 0.9} onBlur={(e) => setTh("cellLinWarn", e.target.value)} /></label>
-        <h3 className="subh">pO₂ a hypoxie</h3>
+        <h3 className="subh" data-set="po2">pO₂ a hypoxie</h3>
           <label>pO₂ při zanoření – nízké pod (bar)<input inputMode="decimal" defaultValue={th.po2Lo ?? 0.4} onBlur={(e) => setTh("po2Lo", e.target.value)} /></label>
           <label>pO₂ při zanoření – varovat, když minimum pod (bar)<input inputMode="decimal" defaultValue={th.po2LoMin ?? 0.3} onBlur={(e) => setTh("po2LoMin", e.target.value)} /></label>
           <label>pO₂ při zanoření – varovat po (s pod prahem)<input inputMode="decimal" defaultValue={th.po2LoWarnS ?? 30} onBlur={(e) => setTh("po2LoWarnS", e.target.value)} /></label>
@@ -89,9 +90,9 @@ export function SettingsScreen() {
           <label>Vysoké pO₂ – žlutě, když déle než (s, mimo deko zastávky)<input inputMode="decimal" defaultValue={th.po2HiWarnS ?? 60} onBlur={(e) => setTh("po2HiWarnS", e.target.value)} /></label>
           <label>Vysoké pO₂ – červeně nad (bar, kdykoli)<input inputMode="decimal" defaultValue={th.po2HiBad ?? 1.6} onBlur={(e) => setTh("po2HiBad", e.target.value)} /></label>
           <label>pN₂ – zvýraznit nad (bar; END ≈ {Math.round(((th.pn2Hot ?? 3.16) / 0.79 - 1) * 10)} m)<input inputMode="decimal" defaultValue={th.pn2Hot ?? 3.16} onBlur={(e) => setTh("pn2Hot", e.target.value)} /></label>
-        <h3 className="subh">CO₂</h3>
+        <h3 className="subh" data-set="co2">CO₂</h3>
           <label>Podezřelé maximum (mbar)<input inputMode="decimal" defaultValue={th.co2Mbar ?? 5} onBlur={(e) => setTh("co2Mbar", e.target.value)} /></label>
-        <h3 className="subh">Setpoint</h3>
+        <h3 className="subh" data-set="sp">Setpoint</h3>
           <label>Pozdní přepnutí na vysoký: víc než (minuty) po dosažení dna<input inputMode="decimal" defaultValue={th.spLateMin ?? 2} onBlur={(e) => { const n = parseFloat(e.target.value.replace(",", ".")); if (!Number.isNaN(n)) saveSettings({ th: { ...th, spLateMin: n }, spLateSet: true }); }} /></label>
           <label className="check"><input type="checkbox" checked={!!th.spLateWarn} onChange={(e) => saveSettings({ th: { ...th, spLateWarn: e.target.checked } })} /> Pozdní přepnutí jako varování (žlutě v detailu ponoru a tag SP; vypnuto = jen informace v Událostech)</label>
           <label>Oscilace hloubky na dně (m)<input inputMode="decimal" defaultValue={th.spOsc ?? 3} onBlur={(e) => setTh("spOsc", e.target.value)} /></label>
@@ -99,7 +100,7 @@ export function SettingsScreen() {
         <h3 className="subh">Srovnání</h3>
           <label>Pod setpointem o víc než (bar)<input inputMode="decimal" defaultValue={th.spBelow ?? 0.15} onBlur={(e) => setTh("spBelow", e.target.value)} /></label>
           <label>Nad setpointem o víc než (bar, mimo deko)<input inputMode="decimal" defaultValue={th.spAbove ?? 0.2} onBlur={(e) => setTh("spAbove", e.target.value)} /></label>
-        <h3 className="subh">Baterie</h3>
+        <h3 className="subh" data-set="bat">Baterie</h3>
           <label>Rezerva nad prahem varování (V)<input inputMode="decimal" defaultValue={th.batMarginV ?? 0.05} onBlur={(e) => setTh("batMarginV", e.target.value)} /></label>
           <label>Baterie v hlavě – varovat po hodinách pod vodou (0 = vypnuto)<input inputMode="decimal" defaultValue={th.headBatHours ?? 0} onBlur={(e) => setTh("headBatHours", e.target.value)} /></label>
           <label>Baterie v hlavě – varovat po měsících od výměny (0 = vypnuto)<input inputMode="decimal" defaultValue={th.headBatMonths ?? 0} onBlur={(e) => setTh("headBatMonths", e.target.value)} /></label>

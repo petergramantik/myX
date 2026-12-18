@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.10";
+export const APP_VERSION = "1.48.11";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.11", date: "2026-12-18", title: "Upozornění s odkazem na nastavení", items: [
+    "U upozornění, jejichž hranici jde nastavit (bailout, SurfGF, pO₂, CO₂, setpoint, čidla O₂, baterie, scrubber), je odkaz „Nastavení ›“ – otevře přímo příslušnou položku a krátce ji zvýrazní.",
+  ] },
   { version: "1.48.10", date: "2026-12-18", title: "Spolehlivé spuštění bez signálu", items: [
     "Oprava: aktualizace při slabém signálu mohla smazat uloženou kopii aplikace a bez sítě se pak nespustila. Nová verze se teď aktivuje jen úplně stažená, jinak zůstane stará.",
     "Spuštění nečeká na síť: aplikace se načte z uložené kopie hned a na pozadí si stáhne novinky (i při slabém signálu, kdy síť „visí“).",
