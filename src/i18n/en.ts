@@ -1,6 +1,7 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Sdílet srovnání": "Share comparison",
 "Max. TTS": "Max. TTS",
 "s": "with",
 "Jako obrázek": "As image",
@@ -9,7 +10,7 @@ export const EN: Record<string, string> = {
 "Pro otevření v reLogu nebo Shearwater Cloudu.": "To open in reLog or Shearwater Cloud.",
 "Ponor jako obrázek": "Dive as image",
 "Parťáci": "Buddies",
-"Co se objeví v obrázku ponoru (Detail ponoru → ⤴ → Jako obrázek). Vypnuté údaje se do obrázku nedají.": "What appears in the dive image (Dive detail → ⤴ → As image). Switched-off items are left out.",
+"Co se objeví v obrázku ponoru (Detail ponoru → sdílení → Jako obrázek). Vypnuté údaje se do obrázku nedají.": "What appears in the dive image (Dive detail → share → As image). Switched-off items are left out.",
 "Prům. hloubka": "Avg. depth",
 "Voda": "Water",
 "deko zastávky": "deco stops",
@@ -1543,6 +1544,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Obecná ikona sdílení": "Standard share icon",
 "Obrázek ponoru: max. TTS": "Dive image: max. TTS",
 "Sdílení ponoru jako obrázek": "Share a dive as an image",
 "Omylem zapnutý bailout, varování CNS, obsluha počítače, externí O₂ od začátku": "Bailout switched on by mistake, CNS warning, computer operation, external O₂ from the start",

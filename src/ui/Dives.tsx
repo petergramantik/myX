@@ -19,7 +19,7 @@ import { shareDiveImage } from "./shareImage";
 import { ask, askText, choose } from "../app/dialog";
 import { RIGS, hasDeco, isCC, pscrLoopPo2, supplyPo2, type Rig } from "../core/rig";
 import { compName, getState, rigChoices, rigInfo, setDiveRig, typeBreakdown } from "../app/store";
-import { AlertBox, Card, ClearInput, KV, Picker, RATING, Tiles, back, fmtDate, fmtDateTime, go, hm, leaveY, num, tab, useBackLayer, useStore } from "./common";
+import { AlertBox, Card, ClearInput, KV, Picker, RATING, Tiles, back, fmtDate, fmtDateTime, go, hm, leaveY, num, tab, useBackLayer, useStore, ShareIcon } from "./common";
 import { NoteEditor } from "./NoteEditor";
 import { PrepCard } from "./Prep";
 import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC } from "../app/noteWarns";
@@ -244,7 +244,7 @@ export function DiveScreen({ id }: { id: string }) {
       <div className="dive-head">
         <button className="btn small" disabled={!prev} onClick={() => { if (prev) { carryTab = tab; setSlide("from-left"); go({ t: "dive", id: prev.id }); } }}>‹</button>
         <div><b>Ponor {myNum(id)}</b><small>{fmtDateTime(meta.start)} · v počítači #{meta.num}</small></div>
-        <button className="btn small share-btn" title="Sdílet ponor" onClick={async () => { const k = await choose("Sdílet ponor", [{ key: "img", label: "Jako obrázek", note: "Základní údaje a profil ponoru – např. do WhatsAppu.", primary: true }, { key: "log", label: "Log ponoru (soubor)", note: "Pro otevření v reLogu nebo Shearwater Cloudu." }]); if (k === "img") await shareDiveImage(meta); else if (k === "log") await shareDives([meta]); }}>⤴</button>
+        <button className="btn small share-btn" title="Sdílet ponor" onClick={async () => { const k = await choose("Sdílet ponor", [{ key: "img", label: "Jako obrázek", note: "Základní údaje a profil ponoru – např. do WhatsAppu.", primary: true }, { key: "log", label: "Log ponoru (soubor)", note: "Pro otevření v reLogu nebo Shearwater Cloudu." }]); if (k === "img") await shareDiveImage(meta); else if (k === "log") await shareDives([meta]); }}><ShareIcon /></button>
         <button className="btn small" disabled={!next} onClick={() => { if (next) { carryTab = tab; setSlide("from-right"); go({ t: "dive", id: next.id }); } }}>›</button>
       </div>
       <div className="tabs">

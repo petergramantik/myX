@@ -190,3 +190,11 @@ export function AlertBox({ a, fold, onShow, onHide }: { a: { level: string; titl
     </div> : a.parts ? <div className="alert-parts">{a.parts.map((p, i) => <div key={i}>{p}</div>)}</div> : <div>{a.text}</div>)}
     {open && onHide && <a className="alert-hide" onClick={(e) => { e.stopPropagation(); onHide(); }}>Skrýt u tohoto ponoru…</a>}</div>;
 }
+
+/** Obecná ikona sdílení (tři kroužky spojené dvěma čarami). */
+export const ShareIcon = ({ size = 18 }: { size?: number }) => (
+  <svg className="ico-share" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+    <line x1="8.6" y1="10.5" x2="15.4" y2="6.5" /><line x1="8.6" y1="13.5" x2="15.4" y2="17.5" />
+  </svg>
+);
