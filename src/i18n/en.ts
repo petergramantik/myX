@@ -1591,9 +1591,18 @@ export const EN: Record<string, string> = {
 "V režimu Log je graf Profil a strop hned pod panelem, nad upozorněními.": "In Log mode the Profile and ceiling chart is right below the panel, above the warnings.",
 "Čidla O₂: tlačítka Vyměnit a Upravit (Vyjmout odebráno – datum vyjmutí jde zadat v Upravit).": "O₂ cells: Replace and Edit buttons (Remove dropped – the removal date can be set in Edit).",
 "Čidlo CO₂: tlačítka Kalibrace a Poslední ponor vždy vedle sebe.": "CO₂ sensor: Calibration and Last dive buttons always side by side.",
+"Skutečný": "Real",
+"Jako můj": "As mine",
+"Moje poloha": "My location",
+"Souřadnice": "Coordinates",
+"Jen kalibrace": "Calibration only",
+"Zadat baterii": "Enter battery",
+"Řádky se dvěma nebo třemi tlačítky se už nezalamují pod sebe (i při větším písmu v telefonu) a mají kratší popisky: Moje poloha | Souřadnice, Omylem | Skutečný | Ponor ›, Vyměnit | Upravit u baterií, Zadat čidlo | Jen kalibrace, Načíst znovu | Zrušit…": "Rows with two or three buttons no longer wrap (even with a larger phone font) and have shorter labels: My location | Coordinates, By mistake | Real | Dive ›, Replace | Edit for batteries, Enter cell | Calibration only, Reload | Cancel…",
+"Z ponoru č.": "From dive no.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Tlačítka vždy vedle sebe": "Buttons always side by side",
 "Tlačítka u čidel": "Sensor buttons",
 "Režim Log: profil hned pod panelem": "Log mode: profile right below the panel",
 "Režim Log: lokalita, parťáci a počasí": "Log mode: site, buddies and weather",
@@ -1741,6 +1750,7 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Z ponoru č. {0}": "From dive no. {0}",
 "{0}. ponor": "dive {0}",
 "Sloučit lokalitu „{0}“ do „{1}“? Ponory přejdou pod „{2}“ a „{3}“ zůstane jako alias.": "Merge site “{0}” into “{1}”? Dives move to “{2}” and “{3}” stays as an alias.",
 "{0}→{1} bar": "{0}→{1} bar",

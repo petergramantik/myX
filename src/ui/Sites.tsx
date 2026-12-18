@@ -134,9 +134,9 @@ export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
           {cands?.map((x) => <button key={x.id} className="btn block" disabled={busy} onClick={() => linkSp(x.id)}>{x.name}</button>)}
           <SpLinkInput onLink={linkSp} busy={busy} />
           <h3 className="subh">Jinak</h3>
-          <div className="row">
-            <button className="btn" onClick={myPos}>Moje poloha (jsem na místě)</button>
-            <button className="btn" onClick={manual}>Zadat souřadnice</button>
+          <div className="row two">
+            <button className="btn" onClick={myPos}>Moje poloha</button>
+            <button className="btn" onClick={manual}>Souřadnice</button>
           </div>
         </Card>
       )}
@@ -150,11 +150,11 @@ export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
           ["Poloha", c ? <a href={`https://mapy.com/?q=${c.lat},${c.lon}`} target="_blank" rel="noreferrer">{c.lat.toFixed(5)}, {c.lon.toFixed(5)}</a> : "neznámá"],
           ["Vzdálenost", st.pos && c ? `${num(distKm(st.pos, c), 1)} km` : "–"],
         ]} />
-        <div className="row">
-          <button className="btn" onClick={myPos}>Nastavit podle mé polohy</button>
-          <button className="btn" onClick={manual}>Zadat souřadnice</button>
+        <div className="row two">
+          <button className="btn" onClick={myPos}>Moje poloha</button>
+          <button className="btn" onClick={manual}>Souřadnice</button>
           {!c && (() => { const m = [...dives].reverse().find((x) => my.lb.notes[x.id]?.pos); const ps = m && my.lb.notes[m.id].pos!;
-            return ps ? <button className="btn" onClick={async () => { await upsertSite({ ...s, lat: ps.lat, lon: ps.lon }); toast("Poloha uložena"); }}>Použít polohu z ponoru č. {myNum(m!.id)}</button> : null; })()}
+            return ps ? <button className="btn" onClick={async () => { await upsertSite({ ...s, lat: ps.lat, lon: ps.lon }); toast("Poloha uložena"); }}>Z ponoru č. {myNum(m!.id)}</button> : null; })()}
         </div>
       </Card>
 
@@ -173,9 +173,9 @@ export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
             {s.sp?.temps && (
               <div className="months">{s.sp.temps.map((t, i) => <div key={i} className={i === new Date().getMonth() ? "on" : ""}><small>{MONTHS[i]}</small>{t ?? "–"}°</div>)}</div>
             )}
-            <div className="row">
+            <div className="row two">
               <button className="btn" disabled={busy} onClick={() => linkSp(s.spId!)}>Načíst znovu</button>
-              <button className="btn" onClick={() => upsertSite({ ...s, spId: undefined, sp: undefined })}>Zrušit spárování</button>
+              <button className="btn" onClick={() => upsertSite({ ...s, spId: undefined, sp: undefined })}>Zrušit</button>
             </div>
           </>
         ) : (

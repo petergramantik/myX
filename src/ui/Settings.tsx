@@ -329,10 +329,10 @@ export function GuestCard() {
                   {ownerName(l) && <button className="btn small" onClick={async () => { await setComputerOwner(l, null); setOwnerFor(null); reload(); }}>Zrušit přiřazení majitele{multi ? " (odpojit počítač)" : ""}</button>}</div>}
               </div>
             ))}
-            <div className="row">
+            <div className="row two">
               {open ? <button className="btn primary" onClick={() => closeGuest()}>Zavřít</button>
-                : <button className="btn primary" onClick={async () => { await openGuest(g.log); tab({ t: "home" }); }}>Otevřít (jen čtení)</button>}
-              {IS_DEV && <button className="btn" onClick={async () => { await openTempOwn(g.log); tab({ t: "home" }); }}>Jako můj (dočasně)</button>}
+                : <button className="btn primary" onClick={async () => { await openGuest(g.log); tab({ t: "home" }); }}>Otevřít</button>}
+              {IS_DEV && <button className="btn" onClick={async () => { await openTempOwn(g.log); tab({ t: "home" }); }}>Jako můj</button>}
               {g.common ? <button className="btn" onClick={() => tab({ t: "hub", sub: "cmp", who: who || logName(g.log) })}>Srovnání</button> : null}
             </div>
           </section>
@@ -357,7 +357,7 @@ function BackupBox() {
     <label>Připomínat zálohu<select value={st.lb.settings.backupEvery || "month"} onChange={(e) => saveSettings({ backupEvery: e.target.value as Settings["backupEvery"] })}>
       <option value="week">každý týden</option><option value="month">každý měsíc</option><option value="off">vypnuto</option>
     </select></label>
-    <div className="row"><button className="btn" onClick={() => go2("save")}>Stáhnout zálohu</button><button className="btn" onClick={() => go2("share")}>Sdílet zálohu…</button></div>
+    <div className="row two"><button className="btn" onClick={() => go2("save")}>Stáhnout zálohu</button><button className="btn" onClick={() => go2("share")}>Sdílet zálohu…</button></div>
   </>);
 }
 
