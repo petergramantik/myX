@@ -145,7 +145,7 @@ export interface Computer { id: string; model: string; buddyId?: string; primary
   /** model rebreatheru (určuje baterie v hlavě) */ ccr?: CcrModel;
   /** změny u jednotlivých ponorů */ dives?: Record<string, { rig?: Rig; supplyO2?: number }>; updated: number }
 
-export const META_V = 34;
+export const META_V = 35;
 
 /** Model rebreatheru – kolik baterií má hlava, jakého typu a co napájí. */
 export type CcrModel = "xccr" | "flex2" | "fx" | "jj" | "tp" | "other";

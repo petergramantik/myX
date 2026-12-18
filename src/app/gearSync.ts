@@ -18,11 +18,13 @@ export interface TankEvent { at: number; kind: "check" | "fill" | "start" | "end
 
 /** Tlak on-board lahve v ponoru: z logu (otevřená lahev), jinak zadaný v „Před a po ponoru“. */
 export function onboardPress(m: Meta, prep: Logbook["notes"][string]["prep"], role: RbRole): { start: number | null; end: number | null; src: "log" | "typed" | null; closed: boolean } {
-  const ls = role === "o2" ? m.sum.o2Start : m.sum.dilStart, le = role === "o2" ? m.sum.o2End : m.sum.dilEnd;
+  // lahev zavřená už od začátku: tlak v logu je jen tlak v hadicích – jako by log tlak lahve neměl
+  const shut = role === "o2" ? m.sum.o2Closed : m.sum.dilClosed;
+  const ls = shut ? null : role === "o2" ? m.sum.o2Start : m.sum.dilStart, le = shut ? null : role === "o2" ? m.sum.o2End : m.sum.dilEnd;
   const ts = role === "o2" ? prep?.o2 : prep?.dil, te = role === "o2" ? prep?.o2End : prep?.dilEnd;
   const sOk = ls != null && ls >= CLOSED, eOk = sOk && le != null && le >= CLOSED;
   const start = sOk ? Math.round(ls!) : ts ?? null, end = eOk ? Math.round(le!) : te ?? null;
-  return { start, end, src: eOk ? "log" : start != null || end != null ? "typed" : null, closed: ls != null && ls < CLOSED, startLog: sOk } as { start: number | null; end: number | null; src: "log" | "typed" | null; closed: boolean; startLog?: boolean };
+  return { start, end, src: eOk ? "log" : start != null || end != null ? "typed" : null, closed: !!shut || (ls != null && ls < CLOSED), startLog: sOk } as { start: number | null; end: number | null; src: "log" | "typed" | null; closed: boolean; startLog?: boolean };
 }
 
 /** Historie lahve: kontroly a ponory (od nejstarší). */
