@@ -1,11 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.6";
+export const APP_VERSION = "1.49-dev.7";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.7", date: "2026-12-18", title: "Obecná ikona sdílení", items: [
+    "Tlačítko sdílení v detailu ponoru a ve srovnání má obecnou ikonu sdílení (tři kroužky spojené čarami).",
   ] },
   { version: "1.48.6", date: "2026-12-18", title: "Obrázek ponoru: max. TTS", items: [
     "V obrázku ponoru je místo SurfGF max. TTS (nejdelší čas k hladině během ponoru).",

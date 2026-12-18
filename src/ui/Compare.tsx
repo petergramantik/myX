@@ -10,7 +10,7 @@ import { gasUseOf } from "./Dives";
 import { dur } from "../core/analysis";
 import { askText } from "../app/dialog";
 import { compareHtml, shareHtml } from "./cmpExport";
-import { BLSwitch, Card, fmtDate, fmtDateTime, go, leaveY, tab, useStore } from "./common";
+import { BLSwitch, Card, fmtDate, fmtDateTime, go, leaveY, tab, useStore, ShareIcon } from "./common";
 import { LineChart } from "./Chart";
 import type { Meta } from "../app/model";
 
@@ -120,7 +120,7 @@ export function CompareScreen({ id, other }: { id: string; other: string }) {
       <section className="card cmphead">
         <h2 className="cmp-site">{site || "Lokalita nezadaná"}</h2>
         <div className="muted small">{fmtDateTime(all[0].h.start)}<span className="cmp-mine-link"> · <a onClick={() => go({ t: "dive", id })}>Detail mého ponoru ›</a></span></div>
-        <button className="btn small cmp-share" onClick={shareCmp}>⤴ Sdílet srovnání</button>
+        <button className="btn small cmp-share" onClick={shareCmp}><ShareIcon /> Sdílet srovnání</button>
         <div className="cmp-align">
           <label className="switch"><input type="checkbox" checked={!byClock} onChange={(e) => setByClock(!e.target.checked)} /> ⇆ Podle profilu</label>
           <span className="small muted link" onClick={() => setShowClock(!showClock)}>hodiny {clockInfo.map((c) => `${c.who.split(" ")[0]} ${c.txt}`).join(" · ")}</span>
