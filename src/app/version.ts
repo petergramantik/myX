@@ -1,9 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.14";
+export const APP_VERSION = "1.48.15";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.15", date: "2026-12-18", title: "Režim Log: lokalita, parťáci a počasí", items: [
+    "Panel v režimu Log nemá hlavičku s lokalitou (název je nad ním); pořadí ponoru na lokalitě je v mřížce.",
+    "Po hodnocení a poznámce parťáci, pod nimi počasí na jednom řádku (nebo „Lokalita nemá polohu · Doplnit ›“).",
+    "Doplnit polohu lokality: sloučit s mou lokalitou s polohou, spárovat se Stranami potápěčskými, moje poloha nebo souřadnice. Počasí se pak dotáhne samo.",
+  ] },
   { version: "1.48.14", date: "2026-12-18", title: "Režim Log: stránka logbooku", items: [
     "Režim Log v detailu ponoru má jeden panel jako stránka logbooku: lokalita, zanoření a vynoření, délka, hloubky, deko, voda a vzduch, povrchový interval, přístroj a plyny, parťáci, hodnocení a poznámka.",
   ] },

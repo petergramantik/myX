@@ -105,7 +105,7 @@ function Body({ s }: { s: Screen }) {
     case "dives": return <DivesScreen site={s.site} buddy={s.buddy} />;
     case "dive": return <DiveScreen id={s.id} />;
     case "sites": return <SitesScreen />;
-    case "site": return <SiteScreen id={s.id} />;
+    case "site": return <SiteScreen id={s.id} fix={s.fix} />;
     case "buddies": return <BuddiesScreen />;
     case "buddy": return <BuddyScreen id={s.id} />;
     case "settings": return <SettingsScreen focus={s.focus} />;

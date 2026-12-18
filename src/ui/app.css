@@ -697,7 +697,10 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .lp-sec { padding: 12px 14px; border-bottom: 1px solid var(--line); } .lp-sec textarea { margin-top: 10px; }
 .lp-lab { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
 .card.bl > .lp-lab { padding: 12px 14px 0; margin: 0; }
-.bl-bud.lp { padding-top: 8px; border-bottom: 1px solid var(--line); }
+.bl-bud.lp { padding-top: 8px; border-bottom: 1px solid var(--line); } .card.bl .lp-wx { border-bottom: 1px solid var(--line); }
 .lp-gas { display: flex; flex-wrap: wrap; gap: 6px; } .lp-gas > span { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 5px 9px; font-size: 13px; }
 .lp-gas b { margin-right: 4px; } .lp-gas small { color: var(--muted); font-size: 12px; margin-left: 2px; }
 .lp-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px; font-size: 12px; color: var(--muted); }
+.lp-wx { display: flex; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; align-items: center; gap: 12px; padding: 10px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); cursor: pointer; }
+.lp-wx b { color: var(--fg); font-weight: 600; } .lp-wx.link b { color: var(--accent); margin-left: auto; } .lp-wx > span:not(.lp-pin) { overflow: hidden; text-overflow: ellipsis; }
+.lp-pin { width: 30px; height: 30px; flex: none; border-radius: 9px; background: rgba(79, 195, 247, .15); color: var(--accent); display: grid; place-items: center; }

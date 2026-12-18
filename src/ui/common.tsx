@@ -8,7 +8,7 @@ export const useStore = (): State => useSyncExternalStore(subscribe, getState);
 // ---------- navigace (zásobník obrazovek + tlačítko zpět v Androidu)
 export type Screen =
   | { t: "home" } | { t: "dives"; site?: string; buddy?: string } | { t: "dive"; id: string }
-  | { t: "sites" } | { t: "site"; id: string } | { t: "buddies" } | { t: "buddy"; id: string }
+  | { t: "sites" } | { t: "site"; id: string; /** doplnit polohu (z detailu ponoru) */ fix?: boolean } | { t: "buddies" } | { t: "buddy"; id: string }
   | { t: "settings"; focus?: string } | { t: "about" } | { t: "draft"; id: string } | { t: "cells"; pos?: number; install?: string } | { t: "bats"; pos?: number } | { t: "warn" } | { t: "help" } | { t: "co2" } | { t: "scrub"; focus?: string } | { t: "cmp"; id: string; other: string } | { t: "hub"; sub?: "cmp" | "db"; who?: string } | { t: "gear"; sub?: "home" | "tanks" | "regs"; id?: string };
 
 let stack: Screen[] = [{ t: "home" }];
