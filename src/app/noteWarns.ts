@@ -1,6 +1,6 @@
 // Upozornění ponoru, která závisí na údajích uživatele (lahve v „Před a po ponoru“, nastavení): bailout a SurfGF při vynoření.
 import { tankMix, tankVol, type DiveNote, type Meta, type Settings } from "./model";
-import { NO_GAS, bailoutPlan, gasLabelOf, type BoPlan } from "../core/bailout";
+import { NO_GAS, bailoutPlan, gasLabelOf, gasMaxDepth, type BoPlan } from "../core/bailout";
 
 export const BO_SAC = 20, BO_AIR_MAX = 40, BO_TTS_MUL = 1.5, SURF_GF_LIM = 70;
 export const boOpts = (m: Meta, set: Settings) => ({ sac: set.boSac || BO_SAC, airMax: set.boAirMax || BO_AIR_MAX, ttsMul: set.boTtsMul || BO_TTS_MUL, surfP: m.h.surfP, sal: m.h.salinity });
@@ -41,8 +41,19 @@ export function noteWarns(m: Meta, note: DiveNote | undefined, set: Settings): {
   const out: { level: "warn" | "bad"; title: string; text: string }[] = [];
   const bo = bailoutOf(m, note, set);
   if (bo?.short) {
-    const g = bo.short.gas === NO_GAS ? "V hloubce, kde žádný zadaný plyn nejde dýchat," : `${gasLabelOf(bo.short.gas)}:`;
-    out.push({ level: "warn", title: "Bailout by nestačil", text: `${g} v ${mmss(bo.t)} by bylo potřeba asi ${bo.short.need} l, s sebou ${bo.short.have} l – chybělo ${bo.short.short} l (spotřeba ${set.boSac || BO_SAC} l/min, deko × ${set.boTtsMul || BO_TTS_MUL}).` });
+    if (bo.short.gas === NO_GAS) {
+      // žádný z plynů s sebou nejde v té hloubce dýchat: uvést hranici a důvod (vzduch omezený nastavením, MOD)
+      const airMax = set.boAirMax || BO_AIR_MAX;
+      const mixes = (boTanks(note) || []).map((x) => x.mix);
+      const lim = Math.floor(Math.max(0, ...mixes.map((x) => gasMaxDepth(x, airMax))));
+      const k = m.sum.boP!.t.findIndex((t) => t >= bo.t), z = Math.round(m.sum.boP!.z[k < 0 ? m.sum.boP!.z.length - 1 : k]);
+      const air = mixes.some((x) => gasLabelOf(x) === "AIR");
+      const why = air && lim === airMax ? `vzduch je jako bailout povolen jen do ${airMax} m (Nastavení → Výbava → Bailout: AIR dýchat do hloubky)` : `žádný plyn s sebou tam nejde dýchat (MOD při pO₂ 1,6)`;
+      out.push({ level: "warn", title: `Chybí bailout pod ${lim} m`, text: `V ${mmss(bo.t)} (${z} m) by bylo potřeba asi ${bo.short.need} l plynu, který tam jde dýchat – ${why}.` });
+    } else {
+      const g = `${gasLabelOf(bo.short.gas)}:`;
+      out.push({ level: "warn", title: "Bailout by nestačil", text: `${g} v ${mmss(bo.t)} by bylo potřeba asi ${bo.short.need} l, s sebou ${bo.short.have} l – chybělo ${bo.short.short} l (spotřeba ${set.boSac || BO_SAC} l/min, deko × ${set.boTtsMul || BO_TTS_MUL}).` });
+    }
   }
   const sg = surfGfOf(m, set);
   if (sg?.over) out.push({ level: "warn", title: "SurfGF nad hranicí", text: `SurfGF při vynoření ${sg.gf} % (hranice ${sg.lim} %)${sg.shallowMin != null ? `, mělčeji než 7 m ${sg.shallowMin} min` : ""}. Delší poslední zastávka by ho snížila.` });

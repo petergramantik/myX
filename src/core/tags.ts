@@ -4,7 +4,7 @@ export const TAG_ORDER: TagCat[] = ["pO₂", "CO₂", "ČIDLO", "TLAK", "BO", "G
 export interface DiveTag { cat: TagCat; level: "warn" | "bad"; cells: number[]; label: string }
 
 export function tagCat(title: string): TagCat | null {
-  if (/^Bailout/.test(title)) return "BO";
+  if (/^Bailout|^Chybí bailout/.test(title)) return "BO";
   if (/^SurfGF/.test(title)) return "GF";
   if (/CO₂/.test(title)) return "CO₂";
   if (/pO₂|hypoxi/i.test(title)) return "pO₂";

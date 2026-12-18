@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.7";
+export const APP_VERSION = "1.48.8";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.8", date: "2026-12-18", title: "Bailout s důvodem, lahev zavřená od začátku v Před ponorem", items: [
+    "Když bailout chybí, protože žádný plyn s sebou nejde v té hloubce dýchat, upozornění zní „Chybí bailout pod X m“ a uvádí důvod (např. vzduch povolen v Nastavení jen do 40 m).",
+    "On-board lahev zavřená už od začátku: Před ponorem nebere tlak z logu (tlak v hadicích), nenabízí ho k potvrzení a nezapisuje ho do Výstroje.",
+  ] },
   { version: "1.48.7", date: "2026-12-18", title: "Obecná ikona sdílení", items: [
     "Tlačítko sdílení v detailu ponoru a ve srovnání má obecnou ikonu sdílení (tři kroužky spojené čarami).",
   ] },

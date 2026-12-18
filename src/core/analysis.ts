@@ -19,6 +19,7 @@ export interface Summary {
   /** profil pro výpočet bailoutu (po 30 s: čas, hloubka, TTS, první zastávka) */ boP?: BoProfile;
   /** minuty ve vodě studenější než COLD_C a hlouběji než DEEP_M (zátěž vápna) */ coldMin?: number; deepMin?: number;
   /** úseky OC (bailout) v CC ponoru a odpověď potápěče (omyl / skutečný) */ oc?: OcSeg[]; ocAns?: "mistake" | "real";
+  /** on-board lahev zavřená už od začátku (tlak v logu = hadice, ne lahev) */ o2Closed?: boolean; dilClosed?: boolean;
 }
 /** Hranice zátěže vápna: studená voda (°C) a velká hloubka (m). */
 export const COLD_C = 8, DEEP_M = 40;
@@ -445,7 +446,7 @@ export function summarize(d: Dive): Summary {
     descMax: rates.length ? round(Math.max(...rates), 1) : 0, ascMax: rates.length ? round(-Math.min(...rates), 1) : 0,
     batVMin: Math.min(...s.bv), // deko = čas v dekompresní povinnosti nejvýš 3 m pod hloubkou zastávky (tam už odpočet běží); deko režim = celá doba s povinností
     decoMin: Math.round(idx.filter((i) => atStop(d, i)).length * (d.h.rateS || 5) / 60),
-    decoModeMin: Math.round(idx.filter((i) => s.stop[i] > 0).length * (d.h.rateS || 5) / 60), dilStart: firstNum(s.dil), dilEnd: lastNum(s.dil), o2Start: firstNum(s.o2p), o2End: lastNum(s.o2p),
+    decoModeMin: Math.round(idx.filter((i) => s.stop[i] > 0).length * (d.h.rateS || 5) / 60), dilStart: firstNum(s.dil), dilEnd: lastNum(s.dil), o2Start: firstNum(s.o2p), o2End: lastNum(s.o2p), o2Closed: pressureAnalysis(s.t, s.o2p, d.h.diveTimeS).valve.some((v) => v.fromStart) || undefined, dilClosed: pressureAnalysis(s.t, s.dil, d.h.diveTimeS).valve.some((v) => v.fromStart) || undefined,
     dilUsed: [...new Set(s.o2.map((o, i) => `${o}/${s.he[i]}`))].join(", "),
     surfGF: sf.gf, shallowMin: sf.shallowMin, boP: boProfile(d, 30), oc: d.oc ? d.oc.segs : ocSegments(d), ocAns: d.oc?.ans,
     coldMin: Math.round(idx.filter((i) => s.depth[i] > 1 && s.temp[i] < COLD_C).length * (d.h.rateS || 5) / 60),

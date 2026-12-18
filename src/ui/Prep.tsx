@@ -162,7 +162,7 @@ function summary(p?: Prep): string {
   return parts.join(" · ") || "nevyplněno";
 }
 
-export function PrepCard({ prep, onChange, real, cc = true, diveId }: { prep?: Prep; onChange: (p: Prep) => void; real?: { dil: number | null; o2: number | null }; cc?: boolean; /** u ponoru: přiřazení on-board lahví z Výstroje */ diveId?: string }) {
+export function PrepCard({ prep, onChange, real, closed, cc = true, diveId }: { prep?: Prep; onChange: (p: Prep) => void; real?: { dil: number | null; o2: number | null }; closed?: { dil: boolean; o2: boolean }; cc?: boolean; /** u ponoru: přiřazení on-board lahví z Výstroje */ diveId?: string }) {
   const st = useStore();
   const [open, setOpen] = useState(false);
   const [gas, setGas] = useState(gasDisp(st.lb.settings.co2Cal?.gas || "AIR"));
@@ -210,6 +210,7 @@ export function PrepCard({ prep, onChange, real, cc = true, diveId }: { prep?: P
         {rr != null && rr >= CLOSED
           ? <div className="prep-row"><span className="prep-l small muted">tlak</span><span><b>{rr} bar</b> <span className="small muted">z logu{mg != null ? ` · Výstroj ${mg} bar` : cur && st.lb.tanks?.[cur.id]?.bar != null ? ` · Výstroj nyní ${st.lb.tanks[cur.id]!.bar} bar` : ""}</span></span></div>
           : <div className="prep-row"><span className="prep-l small muted">tlak</span><StartBar value={typed} mg={mg} onSave={(v) => upd({ [key]: v })} /></div>}
+        {closed?.[key] && <div className="small muted">Lahev byla zavřená už od začátku – tlak v logu je tlak v hadicích, ne v lahvi.</div>}
         {rr != null && rr >= CLOSED && diff && (p[confKey] === rr
           ? <div className="small c-ok">✓ {rr} bar potvrzeno (rozdíl proti Výstroji {rr - mg! > 0 ? "+" : ""}{rr - mg!} bar)</div>
           : <div className="small c-warn">Liší se od Výstroje o {rr - mg! > 0 ? "+" : ""}{rr - mg!} bar (plnění, vysílač, nebo jiná lahev?) <button className="btn small" onClick={async () => { upd({ [confKey]: rr }); if (cur && t0 != null) await tankCheck(cur.id, rr, false, undefined, t0 - 60000); }}>Potvrdit {rr} bar</button></div>)}

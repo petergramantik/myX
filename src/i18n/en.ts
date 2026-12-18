@@ -1,6 +1,8 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Lahev byla zavřená už od začátku – tlak v logu je tlak v hadicích, ne v lahvi.": "The cylinder was closed from the start – the pressure in the log is hose pressure, not cylinder pressure.",
+"žádný plyn s sebou tam nejde dýchat (MOD při pO₂ 1,6)": "no gas carried can be breathed there (MOD at pO₂ 1.6)",
 "Sdílet srovnání": "Share comparison",
 "Max. TTS": "Max. TTS",
 "s": "with",
@@ -1544,6 +1546,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Bailout s důvodem, lahev zavřená od začátku v Před ponorem": "Bailout with reason, cylinder closed from the start in Before the dive",
 "Obecná ikona sdílení": "Standard share icon",
 "Obrázek ponoru: max. TTS": "Dive image: max. TTS",
 "Sdílení ponoru jako obrázek": "Share a dive as an image",
@@ -1678,6 +1681,9 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Chybí bailout pod {0} m": "No bailout below {0} m",
+"V {0} ({1} m) by bylo potřeba asi {2} l plynu, který tam jde dýchat – {3}.": "At {0} ({1} m) about {2} l of gas breathable there would be needed – {3}.",
+"vzduch je jako bailout povolen jen do {0} m (Nastavení → Výbava → Bailout: AIR dýchat do hloubky)": "air is allowed as bailout only down to {0} m (Settings → Gear → Bailout: breathe AIR down to)",
 "Sdílení se nepovedlo: {0}": "Sharing failed: {0}",
 "On-board {0} zavřena už od začátku – externí {1} (pokles {2} → {3} bar je tlak v hadicích, ne spotřeba)": "On-board {0} closed from the start – external {1} (the drop {2} → {3} bar is hose pressure, not consumption)",
 "Počítač byl v režimu OC: {0}.": "The computer was in OC mode: {0}.",

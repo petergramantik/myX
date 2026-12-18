@@ -856,7 +856,7 @@ function LogTab({ id, d }: { id: string; d: Dive | null }) {
         ])} />
       </Card>
       {d ? <ProfileCard d={d} /> : <p className="muted center">Dekóduji…</p>}
-      {!st.guest && <PrepCard prep={note.prep} real={{ dil: meta.sum.dilStart, o2: meta.sum.o2Start }} cc={isCC(meta.h)} diveId={id} onChange={(prep) => setNote(id, { prep })} />}
+      {!st.guest && <PrepCard prep={note.prep} real={{ dil: meta.sum.dilClosed ? null : meta.sum.dilStart, o2: meta.sum.o2Closed ? null : meta.sum.o2Start }} closed={{ dil: !!meta.sum.dilClosed, o2: !!meta.sum.o2Closed }} cc={isCC(meta.h)} diveId={id} onChange={(prep) => setNote(id, { prep })} />}
       {isCC(meta.h) ? <GasUseCard id={id} meta={meta} note={note} /> : <SupplyGasCard id={id} meta={meta} note={note} />}
       {!st.guest && <SuggestCard meta={meta} />}
       {st.guest ? <GuestNote note={note} /> : <NoteEditor note={note} noPrep onChange={(p) => setNote(id, p)} />}
