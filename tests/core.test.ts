@@ -3,6 +3,7 @@ import { decodeDive } from "../src/core/shearwater";
 import { summarize, injections, alerts, realStops, gasLabel, pressureUse, setpointChanges, o2Doses, spWarnings, SP_RULES, DEFAULT_THRESHOLDS } from "../src/core/analysis";
 import { applyCloud, hash53 } from "../src/app/store";
 import { co2VsBatch, scrubBatches, scrubState } from "../src/core/scrubber";
+import { applyOcMistake, ocSegments } from "../src/core/ocswitch";
 import { diveStats, diffRows, conclusion, conclusionSections, groupConclusion, multiRows } from "../src/core/compare";
 import { gasDensity } from "../src/core/effort";
 import { mergeLogbooks, emptyLogbook, aliasKey } from "../src/app/model";
@@ -665,6 +666,32 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(!!fresh && fresh.left === 480 && fresh.pct === 100 && fresh.days === 0 && fresh.src === "manual", "Scrubber: po ruční výměně plná náplň");
   const cv = co2VsBatch(scrubBatches(Array.from({ length: 10 }, (_, i) => ({ ...mk("x" + i, i < 5 ? i : 20 + i, i % 5 === 0 ? 480 : 400, 380), co2Max: 1 + (i % 5) }))));
   ok(cv.n === 10 && cv.batches === 2 && (cv.rUsed ?? 0) > 0.9, "Scrubber: CO₂ roste s využitím náplně");
+}
+
+// omylem přepnutý bailout (CC → OC): úseky ze stavového příznaku, po potvrzení omylu pO₂ z čidel a bez alarmu vysokého pO₂
+{
+  const N = 120, t = Array.from({ length: N }, (_, i) => i * 5);
+  const oc = (i: number) => i >= 4 && i <= 40;
+  const depth = t.map((x) => Math.min(30, x / 6));
+  const s: any = { t, depth, st: t.map((_, i) => (oc(i) ? 16 : 0)), o2: t.map((_, i) => (oc(i) ? 99 : 21)), he: t.map(() => 0),
+    ppo2: t.map((_, i) => (oc(i) ? Math.min(2.5, 0.99 * (1 + depth[i] / 10)) : 0.7)), mv1: t.map(() => 35), mv2: t.map(() => 35), mv3: t.map(() => 36) };
+  const d: any = { h: { mode: "CCR", diveTimeS: N * 5 }, s, events: [], buttons: [{ t: 15, btn: 1, from: 8, to: 179 }, { t: 205, btn: 1, from: 8, to: 179 }],
+    alarms: [{ kind: "po2high", start: 60, label: "Vysoké pO₂" }, { kind: "co2", start: 400, label: "CO₂" }] };
+  const g = ocSegments(d);
+  ok(g.length === 1 && g[0].from === 20 && g[0].to === 200 && g[0].o2 === 99 && g[0].on === 15 && g[0].off === 205 && g[0].dilO2 === 21 && g[0].po2Max === 2.5, "Bailout: úsek OC z logu");
+  const m = applyOcMistake(d, g);
+  ok(Math.abs(m.s.ppo2[20] - 0.72) < 0.03 && m.s.o2[20] === 21 && !(m.s.st[20] & 16) && m.alarms.length === 1 && m.alarms[0].kind === "co2" && d.s.ppo2[20] > 2, "Bailout: omyl – pO₂ z čidel, alarm vyřazen, originál nezměněn");
+}
+// on-board O₂ zavřená už na hladině: tlak jen pozvolna klesá k mezitlaku → žádná spotřeba
+{
+  const { pressureAnalysis } = await import("../src/core/analysis");
+  const t = Array.from({ length: 200 }, (_, i) => i * 5);
+  const p = t.map((x) => Math.max(13, 99 - x / 6));
+  const a = pressureAnalysis(t, p, 1000);
+  ok(a.valve.length === 1 && !!a.valve[0].fromStart && a.use.bar === 0, "Externí O₂ od začátku (tlak v hadicích)");
+  const q = t.map((x) => (x < 600 ? 160 - x / 60 : 12));
+  const b = pressureAnalysis(t, q, 1000);
+  ok(!b.valve.some((v) => v.fromStart), "Zavření lahve během ponoru není „od začátku“");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

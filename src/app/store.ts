@@ -10,6 +10,7 @@ import { cellsOfDive } from "../core/cells";
 import { loadWeather, weatherAt } from "./weather";
 import * as db from "./db";
 import { decodeAny, readAny } from "../core/decoders";
+import { applyOcMistake, ocSegments } from "../core/ocswitch";
 import { RIGS, defaultRig, diveType, isSupported, rigsForMode, type Rig } from "../core/rig";
 import { isCC } from "../core/rig";
 import { gearOnboardApply, gearRecompute, rbNextName, type RbRole } from "./gearSync";
@@ -67,7 +68,28 @@ export const myNum = (id: string) => diveHeads().findIndex((m) => m.id === segIn
 // ---------- dekódované ponory (mezipaměť v paměti)
 const diveCache = new Map<string, Promise<Dive>>();
 function loadPart(id: string): Promise<Dive> {
-  return db.get<RawDive>("raw", id, st.guest || st.temp ? db.GUEST : undefined).then((r) => { if (!r) throw new Error("Ponor není v telefonu"); return decodeAny(r, DEC); });
+  return db.get<RawDive>("raw", id, st.guest || st.temp ? db.GUEST : undefined).then(async (r) => { if (!r) throw new Error("Ponor není v telefonu"); return withOc(await decodeAny(r, DEC), r.id); });
+}
+/** Přepnutí na OC (bailout) v CC ponoru: připojí úseky a odpověď potápěče; potvrzený omyl upraví ponor (pO₂ z čidel, bez falešných alarmů). */
+function withOc(d: Dive, id: string): Dive {
+  const segs = ocSegments(d);
+  if (!segs.length) return d;
+  const a = st.lb.answered?.[`oc:${id}`]?.answer;
+  const ans = a === "mistake" || a === "real" ? a : undefined;
+  return { ...(ans === "mistake" ? applyOcMistake(d, segs) : d), oc: { segs, ans } };
+}
+/** Odpověď na dotaz „přepnutí na OC byl omyl?“ – uloží ji a přepočítá souhrn ponoru. */
+export async function answerOc(id: string, answer: "mistake" | "real" | null) {
+  const lb = structuredClone(st.lb);
+  if (answer) lb.answered[`oc:${id}`] = { answer, updated: Date.now() };
+  else delete lb.answered[`oc:${id}`];
+  await saveLb(lb);
+  for (const k of [...diveCache.keys()]) if (k.split("+").includes(id)) diveCache.delete(k);
+  const raw = await db.get<RawDive>("raw", id, st.guest || st.temp ? db.GUEST : undefined);
+  if (!raw || st.guest || st.temp) return;
+  const m = await metaOf(raw);
+  await db.put("meta", m);
+  setOwn({ metas: ownMetas().map((x) => (x.id === id ? m : x)) });
 }
 export function loadDive(id: string): Promise<Dive> {
   const parts = segInfo().parts.get(id);
@@ -134,7 +156,7 @@ export function loadGuestDive(id: string): Promise<Dive> {
 }
 
 async function metaOf(raw: RawDive): Promise<Meta> {
-  const d = await decodeAny(raw, DEC);
+  const d = withOc(await decodeAny(raw, DEC), raw.id);
   // hloubka po 30 s za prvních 30 min – pro párování společných ponorů podle profilu
   const prof: number[] = []; let j = 0;
   for (let t = 0; t <= 1800 && t <= d.h.diveTimeS; t += 30) { while (j + 1 < d.s.t.length && d.s.t[j] < t) j++; prof.push(Math.round(d.s.depth[j] * 10) / 10); }

@@ -69,7 +69,7 @@ export interface Logbook {
   drafts: Record<string, Draft>;
   cells: Record<string, Cell>;
   batteries: Record<string, Battery>;
-  answered: Record<string, { answer: "change" | "cal"; updated: number }>; // odpovědi na dotaz „vyměnil jsi čidlo?“ (klíč pozice:idPonoru)
+  answered: Record<string, { answer: "change" | "cal" | "mistake" | "real"; updated: number }>; // odpovědi na dotazy: „vyměnil jsi čidlo?“ (klíč pozice:idPonoru), „přepnutí na OC byl omyl?“ (klíč oc:idPonoru)
   sites: Record<string, Site>;
   buddies: Record<string, Buddy>;
   notes: Record<string, DiveNote>;
@@ -145,7 +145,7 @@ export interface Computer { id: string; model: string; buddyId?: string; primary
   /** model rebreatheru (určuje baterie v hlavě) */ ccr?: CcrModel;
   /** změny u jednotlivých ponorů */ dives?: Record<string, { rig?: Rig; supplyO2?: number }>; updated: number }
 
-export const META_V = 33;
+export const META_V = 34;
 
 /** Model rebreatheru – kolik baterií má hlava, jakého typu a co napájí. */
 export type CcrModel = "xccr" | "flex2" | "fx" | "jj" | "tp" | "other";

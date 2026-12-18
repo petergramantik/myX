@@ -1,9 +1,15 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.3";
+export const APP_VERSION = "1.48.4";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.4", date: "2026-12-18", title: "Omylem zapnutý bailout, varování CNS, obsluha počítače, externí O₂ od začátku", items: [
+    "Přepnutí CC → OC (bailout) se pozná z logu a po ponoru se reLog zeptá: omylem, nebo skutečný bailout. U omylu pO₂ z čidel, falešné vysoké pO₂ a varování CNS jako False Alarm, upozornění na méně konzervativní deko počítače.",
+    "Varování vysoké CNS z počítače má název (dřív „Neznámé varování B5 0x1“).",
+    "Detail ponoru → Události: časová osa obsluhy počítače (OC a zpět, výběr plynu, setpoint).",
+    "On-board lahev zavřená už na hladině = externí od začátku; pokles tlaku v hadicích se nepočítá do spotřeby.",
+  ] },
   { version: "1.48.3", date: "2026-12-17", title: "Ruční kalibrace čidel O₂", items: [
     "Kalibraci čidel O₂ jde zadat ručně s datem a plynem (panel čidel na Přehledu a Historie čidel); poslední kalibrace je novější z ruční a odvozené z logu, ruční záznamy jdou smazat.",
     "Potvrzení kalibrace v „Před a po ponoru“ se zapisuje do stejného seznamu.",
