@@ -64,6 +64,11 @@ export function SettingsScreen() {
 
       <Sec title="Sdílení"><ShareInner />
         <p className="note">Své jméno a sdílení svého logu najdeš v B&L → DB → Databáze → Můj log.</p>
+        <h3 className="subh">Ponor jako obrázek</h3>
+        <label className="check"><input type="checkbox" checked={st.lb.settings.shareImg?.site !== false} onChange={(e) => saveSettings({ shareImg: { ...st.lb.settings.shareImg, site: e.target.checked } })} /> Lokalita</label>
+        <label className="check"><input type="checkbox" checked={st.lb.settings.shareImg?.buddies !== false} onChange={(e) => saveSettings({ shareImg: { ...st.lb.settings.shareImg, buddies: e.target.checked } })} /> Parťáci</label>
+        <label className="check"><input type="checkbox" checked={st.lb.settings.shareImg?.note !== false} onChange={(e) => saveSettings({ shareImg: { ...st.lb.settings.shareImg, note: e.target.checked } })} /> Poznámka</label>
+        <p className="note">Co se objeví v obrázku ponoru (Detail ponoru → ⤴ → Jako obrázek). Vypnuté údaje se do obrázku nedají.</p>
       </Sec>
 
       <Sec title="Upozornění">
