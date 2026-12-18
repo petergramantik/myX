@@ -32,6 +32,7 @@ export function SettingsScreen({ focus }: { focus?: string } = {}) {
     <div className="screen">
       <Sec title="Zobrazení">
         <label>Jazyk / Language<select data-noi18n value={LANG} onChange={(e) => setLang(e.target.value as Lang)}>{LANGS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+        <label>Detail ponoru – výchozí zobrazení<select value={st.lb.settings.diveView || "tech"} onChange={(e) => saveSettings({ diveView: e.target.value as "tech" | "log" })}><option value="tech">Tech – technická data nahoře</option><option value="log">Log – lokalita, parťáci a hodnocení nahoře</option></select></label>
         <label className="check"><input type="checkbox" checked={!!st.lb.settings.mottoNeutral} onChange={(e) => saveSettings({ mottoNeutral: e.target.checked })} /> Hlášky neutrálně (bez humoru)</label>
         <label className="check"><input type="checkbox" checked={st.lb.settings.motto !== false} onChange={(e) => saveSettings({ motto: e.target.checked })} /> Hláška nad scrubberem („Všecko v cajku…“ / „Mám warningy…“)</label>
         <label className="check"><input type="checkbox" checked={st.lb.settings.gearMotto !== false} onChange={(e) => saveSettings({ gearMotto: e.target.checked })} /> Pruh stavu výstroje nahoře ve Výstroji („Výstroj v cajku…“ podle revizí, servisů a závad)</label>
