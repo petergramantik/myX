@@ -706,3 +706,4 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .lp-pin { width: 30px; height: 30px; flex: none; border-radius: 9px; background: rgba(79, 195, 247, .15); color: var(--accent); display: grid; place-items: center; }
 /* dvě tlačítka vždy vedle sebe, každé na polovinu */
 .row.two { flex-wrap: nowrap; } .row.two > .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bak-bar .row { flex-wrap: nowrap; }

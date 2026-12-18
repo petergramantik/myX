@@ -173,8 +173,8 @@ function HeadBattery({ x }: { x: ReturnType<typeof useBatteries>["head"][number]
       {x.cur ? (
         <p><b>{x.cur.maker || "Baterie"}{x.cur.model ? ` ${x.cur.model}` : ""}{x.cur.volt ? ` (${x.cur.volt})` : ""}</b> · výměna {fmtIso(x.cur.installed)} · {x.dives} ponorů · {hm(x.minutes)} pod vodou{x.months != null ? ` · ${Math.floor(x.months)} měs.` : ""}</p>
       ) : <p className="muted">Zatím nezadaná.</p>}
-      <div className="row">
-        <button className="btn primary" onClick={() => setEdit({ pos: x.pos, installed: isoOf(localNow()), maker: x.cur?.maker || "", model: x.cur?.model, volt: x.cur?.volt || x.type })}>Vyměnit / zadat baterii</button>
+      <div className="row two">
+        <button className="btn primary" onClick={() => setEdit({ pos: x.pos, installed: isoOf(localNow()), maker: x.cur?.maker || "", model: x.cur?.model, volt: x.cur?.volt || x.type })}>{x.cur ? "Vyměnit" : "Zadat baterii"}</button>
         {x.cur && <button className="btn" onClick={() => setEdit({ ...x.cur })}>Upravit</button>}
       </div>
       {edit && <BatteryForm init={edit} onDone={() => setEdit(null)} />}

@@ -221,7 +221,7 @@ function RegPanel({ r }: { r: GearReg }) {
       <div className="gear-row"><span>2. stupeň{r.s2.model ? ` · ${r.s2.model}` : ""}</span><small className={DUE_CLS[dueState(d2)]}>servis {fmtD(d2)}</small></div>
       <div className="gear-row"><span>Hadice</span><small className="muted">{r.hoses.length ? r.hoses.map((h) => `${h.type}${h.len ? ` ${h.len} cm` : ""}`).join(", ") : "žádné"}</small></div>
       {open.map((f) => <div key={f.id} className="reason warn">{fmtMs(f.at)}: {f.text}</div>)}
-      <div className="row">
+      <div className="row two">
         <button className="btn small" onClick={() => addFault(r)}>Zapsat závadu</button>
         <button className="btn small" onClick={() => tab({ t: "gear", sub: "regs", id: r.id })}>Detail ›</button>
       </div>
@@ -272,7 +272,7 @@ function TankCard({ t, edit, setEdit }: { t: GearTank; edit: boolean; setEdit: (
       </div>
       <div className={"ct-l " + ts.lvl}>{ts.label}</div>
       {t.check && <div className="reason warn">Ověřit tlak: {t.check.text}. Zadej ho v ponoru (Po ponoru), nebo přes Kontrolu.</div>}
-      <div className="row tank-acts">
+      <div className="row two tank-acts">
         <button className={"btn small" + (t.check ? " primary" : "")} onClick={() => setChk(!chk)}>Kontrola</button>
         <button className="btn small" onClick={() => setHist(!hist)}>{hist ? "▾" : "▸"} Historie</button>
       </div>

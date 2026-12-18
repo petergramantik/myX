@@ -349,9 +349,9 @@ export function CellPrompt({ p, onYes, bare }: { p: Prompt; onYes?: () => void; 
     <div className={bare ? "prompt-bare" : "alert info"}>
       <b>{bare ? "" : `Čidlo ${p.pos}: `}Změna citlivosti{p.tentative ? " (zatím nepotvrzená)" : ""}</b>
       <div>Mezi ponory č. {p.myNo - 1} ({fmtDate(p.prev.start)}) a č. {p.myNo} ({fmtDate(p.meta.start)}) vyskočila citlivost. Vyměnil jsi čidlo?</div>
-      <div className="row">
-        <button className="btn" onClick={() => (onYes ? onYes() : go({ t: "cells", pos: p.pos, install: isoOf(p.meta.start) }))}>Ano, zadat čidlo</button>
-        <button className="btn" onClick={async () => { await answerCellPrompt(p.key, "cal"); toast(`Zapsáno: ponor č. ${p.myNo} – jen kalibrace`); }}>Ne, jen kalibrace</button>
+      <div className="row two">
+        <button className="btn" onClick={() => (onYes ? onYes() : go({ t: "cells", pos: p.pos, install: isoOf(p.meta.start) }))}>Zadat čidlo</button>
+        <button className="btn" onClick={async () => { await answerCellPrompt(p.key, "cal"); toast(`Zapsáno: ponor č. ${p.myNo} – jen kalibrace`); }}>Jen kalibrace</button>
       </div>
     </div>
   );

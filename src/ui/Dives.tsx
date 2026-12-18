@@ -1320,9 +1320,9 @@ export function OcPrompt({ meta, link }: { meta: Meta; link?: boolean }) {
       <b>Přepnuto na OC (bailout)</b>
       <div>{`Počítač byl v režimu OC: ${txt}.`}</div>
       <div>Byl to omyl (dýchal jsi dál ze smyčky), nebo skutečný bailout?</div>
-      <div className="row">
+      <div className="row two">
         <button className="btn" onClick={async () => { await answerOc(meta.id, "mistake"); toast("Zapsáno: omylem přepnuto na OC"); }}>Omylem</button>
-        <button className="btn" onClick={async () => { await answerOc(meta.id, "real"); toast("Zapsáno: skutečný bailout"); }}>Skutečný bailout</button>
+        <button className="btn" onClick={async () => { await answerOc(meta.id, "real"); toast("Zapsáno: skutečný bailout"); }}>Skutečný</button>
         {link && <button className="btn" onClick={() => go({ t: "dive", id: meta.id })}>Ponor ›</button>}
       </div>
     </div>

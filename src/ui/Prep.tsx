@@ -247,7 +247,7 @@ export function PrepCard({ prep, onChange, real, closed, cc = true, diveId }: { 
           </>}
           <h4 className="subh">Externí lahve</h4>
           {tanks.map((t) => <TankPre key={t.id} t={t} t0={t0} set={(x) => setTank(t.id, x)} del={() => upd({ tanks: tanks.filter((x) => x.id !== t.id) })} />)}
-          <div className="row">
+          <div className="row two">
             <button className="btn small" onClick={() => upd({ tanks: [...tanks, { id: uid(), role: tanks.length ? "deco" : "bo", name: "S80", gas: tanks.length ? "O₂" : "AIR" }] })}>＋ Přidat lahev</button>
             {!tanks.length && lastTanks && <button className="btn small" onClick={() => upd({ tanks: lastTanks.map((t) => ({ ...t, id: uid(), bar: undefined, end: undefined, same: undefined, suitOnly: undefined })) })}>Lahve jako minule</button>}
           </div>
