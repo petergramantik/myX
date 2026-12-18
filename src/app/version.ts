@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.13";
+export const APP_VERSION = "1.48.14";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.14", date: "2026-12-18", title: "Režim Log: stránka logbooku", items: [
+    "Režim Log v detailu ponoru má jeden panel jako stránka logbooku: lokalita, zanoření a vynoření, délka, hloubky, deko, voda a vzduch, povrchový interval, přístroj a plyny, parťáci, hodnocení a poznámka.",
+  ] },
   { version: "1.48.13", date: "2026-12-18", title: "Detail ponoru: Tech | Log a nový panel B&L", items: [
     "Detail ponoru: přepínač Tech | Log u názvu lokality (výchozí v Nastavení → Zobrazení)",
     "Nový panel B&L: lokalita s pořadím ponoru, počasí a teplota vody, parťáci s počtem společných ponorů",

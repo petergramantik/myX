@@ -20,7 +20,7 @@ import { ask, askText, choose } from "../app/dialog";
 import { RIGS, hasDeco, isCC, pscrLoopPo2, supplyPo2, type Rig } from "../core/rig";
 import { compName, getState, rigChoices, rigInfo, setDiveRig, typeBreakdown } from "../app/store";
 import { AlertBox, Card, ClearInput, KV, Picker, RATING, Tiles, back, fmtDate, fmtDateTime, go, hm, leaveY, num, tab, useBackLayer, useStore, ShareIcon } from "./common";
-import { BLPanel, RatingCard } from "./NoteEditor";
+import { BLPanel, RatingCard, WX_ICON } from "./NoteEditor";
 import { PrepCard } from "./Prep";
 import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC } from "../app/noteWarns";
 import { NO_GAS, bailoutPlan, boProfile, gasLabelOf } from "../core/bailout";
@@ -829,9 +829,11 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
   const ocAsk = !st.guest && !st.temp && !!meta.sum.oc?.length && !meta.sum.ocAns;
   const vis = groupAlerts(warns.filter((a) => a.level !== "info" && !isHiddenW(a.title, note.hideW) && !(ocAsk && a.title === "Přepnuto na OC (bailout)")));
   const bl = st.guest ? <GuestNote note={note} /> : <><BLPanel note={note} meta={meta} diveId={id} onChange={(p) => setNote(id, p)} /><RatingCard note={note} onChange={(p) => setNote(id, p)} /></>;
+  const page = <BLPanel note={note} meta={meta} diveId={id} onChange={st.guest ? undefined : (p) => setNote(id, p)} page={<LogPage meta={meta} note={note} />}
+    foot={<><span>{compName(meta.h.serial)} · #{meta.num}{isCC(meta.h) || meta.h.gfHi ? ` · GF ${meta.h.gfLo}/${meta.h.gfHi}` : ""}</span><span>CNS {meta.h.cnsEnd} %</span></>} />;
   return (
     <>
-      {view === "log" && bl}
+      {view === "log" && page}
       <RigLine meta={meta} />
       {meta.comp && <div className="comp-line small muted">Z počítače {compModel(meta.comp)}{meta.alt && <> · <span className="pill">2 počítače</span> <a onClick={() => go({ t: "cmp", id: meta.id, other: meta.alt! })}>Srovnání počítačů ›</a></>}</div>}
       <WarnFold meta={meta} n={vis.length} level={vis.some((a) => a.level === "bad") ? "bad" : vis.length ? "warn" : "ok"} hidden={(note.hideW || []).some((k) => !k.startsWith("x:"))}>
@@ -992,6 +994,49 @@ function SupplyPo2Card({ d, focusT, warns, focus }: { d: Dive; focusT?: number; 
 }
 
 /** Počítač, mód a typ přístroje; klepnutím změna u tohoto ponoru. */
+const hhmm = (sec: number) => new Date(sec * 1000).toISOString().slice(11, 16);
+const siText = (min: number) => (min >= 2880 ? `${Math.floor(min / 1440)} d ${Math.floor((min % 1440) / 60)} h` : min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min` : `${min} min`);
+
+/** Obsah „stránky logbooku“ (režim Log): čas, základní údaje, přístroj a plyny. */
+function LogPage({ meta, note }: { meta: Meta; note: DiveNote }) {
+  useStore();
+  const h = meta.h, s = meta.sum, w = note.weather, cc = isCC(h);
+  const ri = rigInfo(h.serial, meta.id, h);
+  const sps = [...new Set(s.sp.map((c) => c.to))].sort((a, b) => a - b);
+  const pp = note.prep;
+  const pr = (a: number | null | undefined, b: number | null | undefined) => (a != null ? `${a}→${b ?? "?"} bar` : "");
+  const dilP = s.dilClosed ? pr(pp?.dil, pp?.dilEnd) : pr(s.dilStart, s.dilEnd), o2P = s.o2Closed ? pr(pp?.o2, pp?.o2End) : pr(s.o2Start, s.o2End);
+  const dil = s.gases.find((g) => !/^(99|100)\//.test(g.mix))?.mix;
+  const bo = (pp?.tanks || []).filter((t) => t.role === "bo" || t.role === "deco");
+  return <>
+    <div className="lp-time">
+      <div><small>Zanoření</small><b>{hhmm(meta.start)}</b></div>
+      <span className="lp-dur"><span>{Math.round(h.diveTimeS / 60)} min</span></span>
+      <div className="r"><small>Vynoření</small><b>{hhmm(meta.start + h.diveTimeS)}</b></div>
+    </div>
+    <div className="lp-grid">
+      <div><small>Max. hloubka</small><b>{num(h.maxDepth)} m</b></div>
+      <div><small>Prům. hloubka</small><b>{num(s.avgDepth)} m</b></div>
+      <div><small>Deko</small><b>{s.decoMin ? `${s.decoMin} min` : "–"}</b></div>
+      <div><small>Voda</small><b>{s.tempMin} °C</b></div>
+      <div><small>Vzduch</small><b>{w ? <>{WX_ICON(w.code)} {num(w.temp, 0)} °C</> : "–"}</b></div>
+      <div><small>Povrch. interval</small><b>{h.siMin != null ? siText(h.siMin) : "–"}</b></div>
+    </div>
+    <div className="lp-sec">
+      <div className="lp-lab">Přístroj a plyny</div>
+      <div className="lp-gas">
+        <span><b>{ri.rig ?? h.mode}</b>{cc && sps.length ? <small>SP {sps.map(fmtSp).join("/")}</small> : null}</span>
+        {cc ? <>
+          {(dil || dilP) && <span><b>Dil</b>{dil ? gasLabel(dil).label : ""} {(dilP || s.dilClosed) && <small>{dilP || "externí lahev"}</small>}</span>}
+          {(o2P || s.o2Closed) && <span><b>O₂</b><small>{o2P || "externí lahev"}</small></span>}
+        </> : s.gases.map((g) => <span key={g.mix}><b>{gasLabel(g.mix).label}</b><small>{Math.round(g.s / 60)} min</small></span>)}
+        {bo.map((t) => <span key={t.id}><b>{t.role === "bo" ? "BO" : "Deko"}</b>{t.gas}{t.name ? <small> · {t.name}</small> : null}</span>)}
+        {cc && h.scrubLeftStartMin != null && <span><b>Scrubber</b><small>{hm(h.scrubLeftStartMin).replace(" min", "")} → {hm(h.scrubLeftEndMin).replace(" min", "")}</small></span>}
+      </div>
+    </div>
+  </>;
+}
+
 function RigLine({ meta }: { meta: Meta }) {
   useStore();
   const ri = rigInfo(meta.h.serial, meta.id, meta.h), cc = isCC(meta.h);

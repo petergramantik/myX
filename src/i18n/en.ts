@@ -1560,9 +1560,19 @@ export const EN: Record<string, string> = {
 "Detail ponoru: přepínač Tech | Log u názvu lokality (výchozí v Nastavení → Zobrazení)": "Dive detail: Tech | Log switch next to the site name (default in Settings → Display)",
 "Nový panel B&L: lokalita s pořadím ponoru, počasí a teplota vody, parťáci s počtem společných ponorů": "New B&L panel: site with the dive's number there, weather and water temperature, buddies with the number of dives together",
 "Počasí se dotáhne i u importovaných a starších ponorů (lokalita s polohou)": "Weather is now fetched for imported and older dives too (site with a location)",
+"Zanoření": "Entry",
+"externí lahev": "external cylinder",
+"SP": "SP",
+"Vynoření": "Exit",
+"Vzduch": "Air",
+"Povrch. interval": "Surface int.",
+"Přístroj a plyny": "Unit and gases",
+"Hodnocení a poznámka": "Rating and note",
+"Režim Log v detailu ponoru má jeden panel jako stránka logbooku: lokalita, zanoření a vynoření, délka, hloubky, deko, voda a vzduch, povrchový interval, přístroj a plyny, parťáci, hodnocení a poznámka.": "Log mode in the dive detail has one panel like a logbook page: site, entry and exit, duration, depths, deco, water and air, surface interval, unit and gases, buddies, rating and note.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Režim Log: stránka logbooku": "Log mode: logbook page",
 "Detail ponoru: Tech | Log a nový panel B&L": "Dive detail: Tech | Log and a new B&L panel",
 "Detail ponoru: upozornění v jednom řádku": "Dive detail: warnings in one row",
 "Upozornění s odkazem na nastavení": "Warnings with a link to settings",
@@ -1703,6 +1713,7 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"{0}→{1} bar": "{0}→{1} bar",
 "Odebrat parťáka {0} z ponoru?": "Remove buddy {0} from the dive?",
 "Odebrat lokalitu {0} z ponoru?": "Remove site {0} from the dive?",
 "max {0} m": "max {0} m",

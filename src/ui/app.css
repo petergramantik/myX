@@ -684,3 +684,20 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .bl-av span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bl-av small { display: block; color: var(--muted); font-size: 10px; }
 .bl-av.add i { background: none; border: 1.5px dashed var(--line); color: var(--muted); font-size: 22px; font-weight: 400; } .bl-av.add.on i { border-color: var(--accent); color: var(--accent); }
 .bl-add { padding: 0 14px 14px; }
+/* režim Log – stránka logbooku */
+.lp-time { display: flex; align-items: center; padding: 14px; border-bottom: 1px solid var(--line); }
+.lp-time > div small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; } .lp-time > div.r { text-align: right; }
+.lp-time > div b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.lp-dur { flex: 1; margin: 0 10px; text-align: center; position: relative; } .lp-dur::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--line); }
+.lp-dur span { position: relative; background: var(--panel); padding: 0 8px; font-weight: 700; font-size: 18px; color: var(--accent); }
+.lp-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.lp-grid > div { padding: 9px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.lp-grid > div:nth-child(3n) { border-right: 0; } .lp-grid > div:nth-last-child(-n+3) { border-bottom: 0; }
+.lp-grid small { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lp-grid b { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-sec { padding: 12px 14px; border-bottom: 1px solid var(--line); } .lp-sec textarea { margin-top: 10px; }
+.lp-lab { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+.card.bl > .lp-lab { padding: 12px 14px 0; margin: 0; }
+.bl-bud.lp { padding-top: 8px; border-bottom: 1px solid var(--line); }
+.lp-gas { display: flex; flex-wrap: wrap; gap: 6px; } .lp-gas > span { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 5px 9px; font-size: 13px; }
+.lp-gas b { margin-right: 4px; } .lp-gas small { color: var(--muted); font-size: 12px; margin-left: 2px; }
+.lp-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px; font-size: 12px; color: var(--muted); }
