@@ -20,7 +20,7 @@ import { ask, askText, choose } from "../app/dialog";
 import { RIGS, hasDeco, isCC, pscrLoopPo2, supplyPo2, type Rig } from "../core/rig";
 import { compName, getState, rigChoices, rigInfo, setDiveRig, typeBreakdown } from "../app/store";
 import { AlertBox, Card, ClearInput, KV, Picker, RATING, Tiles, back, fmtDate, fmtDateTime, go, hm, leaveY, num, tab, useBackLayer, useStore, ShareIcon } from "./common";
-import { BLPanel, RatingCard, WX_ICON } from "./NoteEditor";
+import { BLPanel, RatingCard } from "./NoteEditor";
 import { PrepCard } from "./Prep";
 import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC } from "../app/noteWarns";
 import { NO_GAS, bailoutPlan, boProfile, gasLabelOf } from "../core/bailout";
@@ -1000,7 +1000,9 @@ const siText = (min: number) => (min >= 2880 ? `${Math.floor(min / 1440)} d ${Ma
 /** Obsah „stránky logbooku“ (režim Log): čas, základní údaje, přístroj a plyny. */
 function LogPage({ meta, note }: { meta: Meta; note: DiveNote }) {
   useStore();
-  const h = meta.h, s = meta.sum, w = note.weather, cc = isCC(h);
+  const st = getState(), h = meta.h, s = meta.sum, cc = isCC(h);
+  // pořadí ponoru na lokalitě
+  const here = note.siteId ? st.metas.filter((m) => st.lb.notes[m.id]?.siteId === note.siteId && m.start <= meta.start).length : 0;
   const ri = rigInfo(h.serial, meta.id, h);
   const sps = [...new Set(s.sp.map((c) => c.to))].sort((a, b) => a - b);
   const pp = note.prep;
@@ -1019,7 +1021,7 @@ function LogPage({ meta, note }: { meta: Meta; note: DiveNote }) {
       <div><small>Prům. hloubka</small><b>{num(s.avgDepth)} m</b></div>
       <div><small>Deko</small><b>{s.decoMin ? `${s.decoMin} min` : "–"}</b></div>
       <div><small>Voda</small><b>{s.tempMin} °C</b></div>
-      <div><small>Vzduch</small><b>{w ? <>{WX_ICON(w.code)} {num(w.temp, 0)} °C</> : "–"}</b></div>
+      <div><small>Na lokalitě</small><b>{here ? `${here}. ponor` : "–"}</b></div>
       <div><small>Povrch. interval</small><b>{h.siMin != null ? siText(h.siMin) : "–"}</b></div>
     </div>
     <div className="lp-sec">

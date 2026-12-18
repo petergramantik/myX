@@ -1569,9 +1569,23 @@ export const EN: Record<string, string> = {
 "Přístroj a plyny": "Unit and gases",
 "Hodnocení a poznámka": "Rating and note",
 "Režim Log v detailu ponoru má jeden panel jako stránka logbooku: lokalita, zanoření a vynoření, délka, hloubky, deko, voda a vzduch, povrchový interval, přístroj a plyny, parťáci, hodnocení a poznámka.": "Log mode in the dive detail has one panel like a logbook page: site, entry and exit, duration, depths, deco, water and air, surface interval, unit and gases, buddies, rating and note.",
+"Na lokalitě": "At site",
+"Počasí: lokalita nemá polohu.": "Weather: the site has no location.",
+"Doplnit polohu lokality ›": "Add site location ›",
+"Doplnit polohu lokality": "Add site location",
+"Poloha je potřeba pro počasí v čase ponoru (a vzdálenost, návrhy lokalit). Vyber, odkud ji vzít:": "A location is needed for the weather at dive time (and distance, site suggestions). Choose where to take it from:",
+"Moje lokalita s polohou": "My site with a location",
+"Stejné místo pod jiným názvem": "Same place under another name",
+"Žádná jiná lokalita zatím polohu nemá.": "No other site has a location yet.",
+"Jinak": "Other",
+"Moje poloha (jsem na místě)": "My location (I'm there)",
+"Vyber existující lokalitu": "Pick an existing site",
+"Panel v režimu Log nemá hlavičku s lokalitou (název je nad ním). Pořadí ponoru na lokalitě je v mřížce, počasí v proužku nahoře.": "The Log mode panel has no site header (the name is above it). The dive's number at the site is in the grid, weather in a strip on top.",
+"Lokalita bez polohy: v panelu odkaz „Doplnit polohu lokality ›“ – sloučit s mou lokalitou s polohou, spárovat se Stranami potápěčskými, moje poloha nebo souřadnice. Počasí se pak dotáhne samo.": "Site without a location: the panel links to “Add site location ›” – merge with my site that has a location, link to Strany potápěčské, my location or coordinates. Weather is then fetched automatically.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Režim Log bez dvojího názvu lokality": "Log mode without the duplicate site name",
 "Režim Log: stránka logbooku": "Log mode: logbook page",
 "Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",
 "Detail ponoru: Tech | Log a nový panel B&L": "Dive detail: Tech | Log and a new B&L panel",
@@ -1714,6 +1728,8 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"{0}. ponor": "dive {0}",
+"Sloučit lokalitu „{0}“ do „{1}“? Ponory přejdou pod „{2}“ a „{3}“ zůstane jako alias.": "Merge site “{0}” into “{1}”? Dives move to “{2}” and “{3}” stays as an alias.",
 "{0}→{1} bar": "{0}→{1} bar",
 "Odebrat parťáka {0} z ponoru?": "Remove buddy {0} from the dive?",
 "Odebrat lokalitu {0} z ponoru?": "Remove site {0} from the dive?",

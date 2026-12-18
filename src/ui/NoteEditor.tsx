@@ -73,7 +73,7 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
     const c = siteCoords(site); if (!c) return;
     tried.add(diveId);
     weatherAt(c.lat, c.lon, meta.start).then((x) => { if (x) onChange({ weather: x }); }).catch(() => {});
-  }, [diveId, site?.id, !!w]);
+  }, [diveId, site?.id, site && siteCoords(site)?.lat, !!w]);
   // nejčastější lokality a buddy (počet ponorů, při shodě novější použití)
   const top = (pick: (n: DiveNote) => string[]) => {
     const cnt = new Map<string, { n: number; last: number }>();
@@ -96,7 +96,25 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
   const water = meta?.sum?.tempMin;
   return (
     <section className="card bl">
-      {site ? (
+      {page ? <>
+        {/* stránka logbooku: bez hlavičky lokality (název je nad panelem); nahoře výběr lokality nebo počasí */}
+        {!site && onChange && <div className="lp-sec">
+          <div className="lp-lab">Lokalita</div>
+          <Picker items={siteItems} placeholder="Napiš název lokality" onPick={(sid) => onChange({ siteId: sid })}
+            onCreate={async (name) => { const s = findSiteByName(name) || (await upsertSite({ name, lat: pos?.lat, lon: pos?.lon })); onChange({ siteId: s.id }); }} />
+          {topSites.length > 0 && <div className="quick">{topSites.map((id) => <button key={id} className="btn small" onClick={() => onChange({ siteId: id })}>{lb.sites[id].name}</button>)}</div>}
+        </div>}
+        {site && (w ? (
+          <div className="lp-wx" onClick={() => { if (!st.guest) go({ t: "site", id: site.id }); }}>
+            <span className="lp-pin"><PinIcon size={18} /></span>
+            <span>{WX_ICON(w.code)} <b>{num(w.temp, 0)} °C</b></span><span>💨 <b>{num(w.wind, 0)} m/s</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span>
+          </div>
+        ) : !siteCoords(site) && onChange && !st.guest ? (
+          <a className="lp-wx link" onClick={() => go({ t: "site", id: site.id, fix: true })}>
+            <span className="lp-pin"><PinIcon size={18} /></span><span>Počasí: lokalita nemá polohu.</span><b>Doplnit polohu lokality ›</b>
+          </a>
+        ) : null)}
+      </> : site ? (
         <button className="bl-site" {...siteHold}>
           <span className="bl-pin"><PinIcon /></span>
           <span className="bl-sn"><b>{site.name}</b>{sub && <small>{sub}</small>}</span>

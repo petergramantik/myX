@@ -77,7 +77,7 @@ function OwnSites() {
   );
 }
 
-export function SiteScreen({ id }: { id: string }) {
+export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
   const st = useStore(), my = { lb: ownLb(), metas: ownMetas() };
   const s = my.lb.sites[id];
   const [name, setName] = useState(s?.name || "");
@@ -98,12 +98,48 @@ export function SiteScreen({ id }: { id: string }) {
       const sp = await loadSpDetail(spId);
       await upsertSite({ ...s, spId, sp, lat: s.lat ?? sp.lat, lon: s.lon ?? sp.lon });
       toast(sp.lat ? "Spárováno se Stranami potápěčskými" : "Spárováno (stránka neobsahuje GPS)");
+      if (sp.lat || c) done();
     } catch (e) { toast((e as Error).message); }
     finally { setBusy(false); }
   };
   const others = Object.values(my.lb.sites).filter((x) => x.id !== id);
+  // doplnění polohy z detailu ponoru: po úspěchu zpět na ponor (počasí se dotáhne samo)
+  const done = () => { if (fix) back(); };
+  const myPos = async () => { const p = await locate(true); if (p) { await upsertSite({ ...s, lat: p.lat, lon: p.lon }); toast("Poloha uložena"); done(); } };
+  const manual = async () => {
+    // ruční zadání, např. vložením z Map Google / Mapy.com („49.12345, 16.45678“)
+    const v = await askText("Souřadnice (zeměpisná šířka, délka), např. 49.12345, 16.45678", c ? `${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}` : "");
+    if (v == null) return;
+    const m = /(-?\d+(?:[.,]\d+)?)\s*°?\s*[NS]?\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)/i.exec(v.trim());
+    const lat = m ? +m[1].replace(",", ".") : NaN, lon = m ? +m[2].replace(",", ".") : NaN;
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) { toast("Souřadnice nejdou přečíst – zadej např. 49.12345, 16.45678"); return; }
+    await upsertSite({ ...s, lat, lon }); toast("Poloha uložena"); done();
+  };
+  const withPos = others.filter((x) => siteCoords(x)).sort((a, b) => a.name.localeCompare(b.name, "cs"));
+  const mergeTo = async (into: string) => {
+    const t = my.lb.sites[into];
+    if (!t || !await ask(`Sloučit lokalitu „${s.name}“ do „${t.name}“? Ponory přejdou pod „${t.name}“ a „${s.name}“ zůstane jako alias.`, { ok: "Sloučit" })) return;
+    await mergeInto("site", id, into, t.name); back(); toast("Lokality sloučeny");
+  };
   return (
     <div className="screen">
+      {fix && !c && (
+        <Card title="Doplnit polohu lokality">
+          <p className="note">Poloha je potřeba pro počasí v čase ponoru (a vzdálenost, návrhy lokalit). Vyber, odkud ji vzít:</p>
+          <h3 className="subh">Moje lokalita s polohou</h3>
+          {withPos.length ? <Picker items={withPos.map((x) => ({ id: x.id, name: x.name }))} placeholder="Stejné místo pod jiným názvem" onPick={mergeTo} onCreate={() => toast("Vyber existující lokalitu")} />
+            : <p className="muted">Žádná jiná lokalita zatím polohu nemá.</p>}
+          <h3 className="subh">Strany potápěčské</h3>
+          {cands && cands.length > 0 && <p className="muted">Možné shody podle názvu:</p>}
+          {cands?.map((x) => <button key={x.id} className="btn block" disabled={busy} onClick={() => linkSp(x.id)}>{x.name}</button>)}
+          <SpLinkInput onLink={linkSp} busy={busy} />
+          <h3 className="subh">Jinak</h3>
+          <div className="row">
+            <button className="btn" onClick={myPos}>Moje poloha (jsem na místě)</button>
+            <button className="btn" onClick={manual}>Zadat souřadnice</button>
+          </div>
+        </Card>
+      )}
       <Card title="Lokalita">
         <div className="row">
           <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -115,22 +151,14 @@ export function SiteScreen({ id }: { id: string }) {
           ["Vzdálenost", st.pos && c ? `${num(distKm(st.pos, c), 1)} km` : "–"],
         ]} />
         <div className="row">
-          <button className="btn" onClick={async () => { const p = await locate(true); if (p) { await upsertSite({ ...s, lat: p.lat, lon: p.lon }); toast("Poloha uložena"); } }}>Nastavit podle mé polohy</button>
-          <button className="btn" onClick={async () => {
-            // ruční zadání, např. vložením z Map Google / Mapy.com („49.12345, 16.45678“)
-            const v = await askText("Souřadnice (zeměpisná šířka, délka), např. 49.12345, 16.45678", c ? `${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}` : "");
-            if (v == null) return;
-            const m = /(-?\d+(?:[.,]\d+)?)\s*°?\s*[NS]?\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)/i.exec(v.trim());
-            const lat = m ? +m[1].replace(",", ".") : NaN, lon = m ? +m[2].replace(",", ".") : NaN;
-            if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) { toast("Souřadnice nejdou přečíst – zadej např. 49.12345, 16.45678"); return; }
-            await upsertSite({ ...s, lat, lon }); toast("Poloha uložena");
-          }}>Zadat souřadnice</button>
+          <button className="btn" onClick={myPos}>Nastavit podle mé polohy</button>
+          <button className="btn" onClick={manual}>Zadat souřadnice</button>
           {!c && (() => { const m = [...dives].reverse().find((x) => my.lb.notes[x.id]?.pos); const ps = m && my.lb.notes[m.id].pos!;
             return ps ? <button className="btn" onClick={async () => { await upsertSite({ ...s, lat: ps.lat, lon: ps.lon }); toast("Poloha uložena"); }}>Použít polohu z ponoru č. {myNum(m!.id)}</button> : null; })()}
         </div>
       </Card>
 
-      <Card title="Strany potápěčské">
+      {!(fix && !c) && <Card title="Strany potápěčské">
         {s.spId ? (
           <>
             <p><a href={spUrl(s.spId)} target="_blank" rel="noreferrer">{s.sp?.name || "Otevřít popis lokality"} ↗</a></p>
@@ -158,7 +186,7 @@ export function SiteScreen({ id }: { id: string }) {
             <SpLinkInput onLink={linkSp} busy={busy} />
           </>
         )}
-      </Card>
+      </Card>}
 
       {c && <WeatherCard lat={c.lat} lon={c.lon} />}
 

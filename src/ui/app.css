@@ -701,3 +701,6 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .lp-gas { display: flex; flex-wrap: wrap; gap: 6px; } .lp-gas > span { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 5px 9px; font-size: 13px; }
 .lp-gas b { margin-right: 4px; } .lp-gas small { color: var(--muted); font-size: 12px; margin-left: 2px; }
 .lp-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px; font-size: 12px; color: var(--muted); }
+.lp-wx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); cursor: pointer; }
+.lp-wx b { color: var(--fg); font-weight: 600; } .lp-wx.link b { color: var(--accent); margin-left: auto; }
+.lp-pin { width: 30px; height: 30px; flex: none; border-radius: 9px; background: rgba(79, 195, 247, .15); color: var(--accent); display: grid; place-items: center; }
