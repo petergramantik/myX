@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.9";
+export const APP_VERSION = "1.48.10";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.10", date: "2026-12-18", title: "Spolehlivé spuštění bez signálu", items: [
+    "Oprava: aktualizace při slabém signálu mohla smazat uloženou kopii aplikace a bez sítě se pak nespustila. Nová verze se teď aktivuje jen úplně stažená, jinak zůstane stará.",
+    "Spuštění nečeká na síť: aplikace se načte z uložené kopie hned a na pozadí si stáhne novinky (i při slabém signálu, kdy síť „visí“).",
+  ] },
   { version: "1.48.9", date: "2026-12-18", title: "Odpověď na bailout se už neztrácí", items: [
     "Oprava: po aktualizaci se aplikace znovu ptala na omylem přepnutý bailout, i když odpověď už byla uložená (přepočet souhrnů běžel dřív, než se načetl logbook). Souhrny se teď s odpovědí srovnají i po synchronizaci z jiného zařízení.",
     "Text úseku OC je jasnější: „0′07″–6′34″ na plyn 99/0, potápěč přitom až v 40 m“.",
