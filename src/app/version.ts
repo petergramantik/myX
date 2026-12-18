@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.13";
+export const APP_VERSION = "1.49-dev.14";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.49-dev.14", date: "2026-12-18", title: "Režim Log: stránka logbooku", items: [
+    "Režim Log v detailu ponoru má jeden panel jako stránka logbooku: lokalita, zanoření a vynoření, délka, hloubky, deko, voda a vzduch, povrchový interval, přístroj a plyny, parťáci, hodnocení a poznámka.",
+  ] },
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
   ] },

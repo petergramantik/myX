@@ -59,8 +59,9 @@ function Avatar({ id, name, sub, onRemove }: { id: string; name: string; sub: st
   return <button className="bl-av" {...h}><i style={{ background: colorOf(id) }}>{initials(name)}</i><span>{name.split(/\s+/)[0]}</span><small>{sub}</small></button>;
 }
 
-/** Panel B&L: lokalita (hlavička karty), počasí, parťáci. Bez onChange jen ke čtení. */
-export function BLPanel({ note, onChange, pos, meta, diveId }: { note: DiveNote; onChange?: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; meta?: Meta; diveId?: string }) {
+/** Panel B&L: lokalita (hlavička karty), počasí, parťáci. Bez onChange jen ke čtení.
+ *  S page = „stránka logbooku“ (režim Log): místo proužku počasí obsah page, nadpisy sekcí, hodnocení a poznámka uvnitř, patička foot. */
+export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { note: DiveNote; onChange?: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; meta?: Meta; diveId?: string; page?: React.ReactNode; foot?: React.ReactNode }) {
   const st = useStore();
   const lb = st.lb;
   const [add, setAdd] = useState(false);
@@ -111,13 +112,15 @@ export function BLPanel({ note, onChange, pos, meta, diveId }: { note: DiveNote;
           </div> : <span className="muted">lokalita nezadaná</span>}
         </div>
       )}
-      {(w || water != null) && (
+      {page}
+      {!page && (w || water != null) && (
         <div className="bl-wx">
           {w && <><span>{WX_ICON(w.code)} <b>{num(w.temp, 0)} °C</b></span><span>💨 <b>{num(w.wind, 0)} m/s</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span></>}
           {water != null && <span className="bl-water">voda <b>{water} °C</b></span>}
         </div>
       )}
-      <div className="bl-bud">
+      {page && <div className="lp-lab">Parťáci</div>}
+      <div className={"bl-bud" + (page ? " lp" : "")}>
         {note.buddyIds.map((b) => lb.buddies[b] && <Avatar key={b} id={b} name={lb.buddies[b].name} sub={`spolu ${together(b)}×`} onRemove={onChange && (() => onChange({ buddyIds: note.buddyIds.filter((x) => x !== b) }))} />)}
         {onChange && <button className={"bl-av add" + (add ? " on" : "")} onClick={() => setAdd(!add)}><i>＋</i><span>přidat</span></button>}
         {!onChange && !note.buddyIds.length && <span className="muted small">bez parťáků</span>}
@@ -129,6 +132,22 @@ export function BLPanel({ note, onChange, pos, meta, diveId }: { note: DiveNote;
           {topBuddies.length > 0 && <div className="quick">{topBuddies.map((id) => <button key={id} className="btn small" onClick={() => onChange({ buddyIds: [...note.buddyIds, id] })}>＋ {lb.buddies[id].name}</button>)}</div>}
         </div>
       )}
+      {page && <div className="lp-sec">
+        <div className="lp-lab">Hodnocení a poznámka</div>
+        {onChange ? <PageRating note={note} onChange={onChange} /> : <>{note.rating && <RatingPicker value={note.rating} onChange={() => {}} />}{note.note && <p className="pre">{note.note}</p>}</>}
+      </div>}
+      {foot && <div className="lp-foot">{foot}</div>}
     </section>
   );
 }
+
+function PageRating({ note, onChange }: { note: DiveNote; onChange: (p: Partial<DiveNote>) => void }) {
+  const [text, setText] = useState(note.note);
+  useEffect(() => setText(note.note), [note.note]);
+  return <>
+    <RatingPicker value={note.rating} onChange={(rating) => onChange({ rating })} />
+    <textarea value={text} rows={3} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={() => text !== note.note && onChange({ note: text })} />
+  </>;
+}
+
+export { WX_ICON };
