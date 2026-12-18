@@ -197,9 +197,9 @@ function Co2Panel() {
           </div>
         </div>
       ) : (
-        <div className="row">
-          <button className="btn" onClick={() => setEdit(true)}>Zadat kalibraci</button>
-          {x.on && <button className="btn" onClick={() => go({ t: "dive", id: x.last!.id })}>Graf posledního ponoru</button>}
+        <div className="row two">
+          <button className="btn" onClick={() => setEdit(true)}>Kalibrace</button>
+          {x.on && <button className="btn" onClick={() => go({ t: "dive", id: x.last!.id })}>Poslední ponor</button>}
         </div>
       )}
     </div>
@@ -291,9 +291,8 @@ function CellPanel({ c }: { c: ReturnType<typeof useCells> }) {
                   </div>
                 </div>
                 <div className="row">
-                  <button className="btn" onClick={() => setForm({ pos: pos as 1 | 2 | 3, installed: isoOf(c.now), lifeM: 12, maker: cur?.maker || emp?.maker || "", type: cur?.type || emp?.type })}>{cur ? "Zadat výměnu" : "Zadat čidlo"}</button>
+                  <button className="btn" onClick={() => setForm({ pos: pos as 1 | 2 | 3, installed: isoOf(c.now), lifeM: 12, maker: cur?.maker || emp?.maker || "", type: cur?.type || emp?.type })}>{cur ? "Vyměnit" : "Zadat čidlo"}</button>
                   {cur && <button className="btn" onClick={() => setForm({ ...cur })}>Upravit</button>}
-                  {cur && <button className="btn" onClick={() => setForm({ ...cur, removed: isoOf(c.now) })}>Vyjmout</button>}
                 </div>
                 {form && form.pos === pos && <CellForm init={form} c={c} onDone={() => setForm(null)} />}
               </div>

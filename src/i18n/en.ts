@@ -1585,13 +1585,16 @@ export const EN: Record<string, string> = {
 "Lokalita nemá polohu": "Site has no location",
 "Doplnit ›": "Add ›",
 "Panel v režimu Log: po hodnocení a poznámce parťáci, pod nimi počasí na jednom řádku (nebo „Lokalita nemá polohu · Doplnit ›“).": "Log mode panel: buddies after the rating and note, weather below them in one row (or “Site has no location · Add ›”).",
-};
-/** názvy verzí v „Co je nového“ */
-export const EN_REL: Record<string, string> = {
 "Panel v režimu Log nemá hlavičku s lokalitou (název je nad ním); pořadí ponoru na lokalitě je v mřížce.": "The Log mode panel has no site header (the name is above it); the dive's number at the site is in the grid.",
 "Po hodnocení a poznámce parťáci, pod nimi počasí na jednom řádku (nebo „Lokalita nemá polohu · Doplnit ›“).": "Buddies after the rating and note, weather below them in one row (or “Site has no location · Add ›”).",
 "Doplnit polohu lokality: sloučit s mou lokalitou s polohou, spárovat se Stranami potápěčskými, moje poloha nebo souřadnice. Počasí se pak dotáhne samo.": "Add site location: merge with my site that has a location, link to Strany potápěčské, my location or coordinates. Weather is then fetched automatically.",
 "V režimu Log je graf Profil a strop hned pod panelem, nad upozorněními.": "In Log mode the Profile and ceiling chart is right below the panel, above the warnings.",
+"Čidla O₂: tlačítka Vyměnit a Upravit (Vyjmout odebráno – datum vyjmutí jde zadat v Upravit).": "O₂ cells: Replace and Edit buttons (Remove dropped – the removal date can be set in Edit).",
+"Čidlo CO₂: tlačítka Kalibrace a Poslední ponor vždy vedle sebe.": "CO₂ sensor: Calibration and Last dive buttons always side by side.",
+};
+/** názvy verzí v „Co je nového“ */
+export const EN_REL: Record<string, string> = {
+"Tlačítka u čidel": "Sensor buttons",
 "Režim Log: profil hned pod panelem": "Log mode: profile right below the panel",
 "Režim Log: lokalita, parťáci a počasí": "Log mode: site, buddies and weather",
 "Režim Log: parťáci a počasí dole": "Log mode: buddies and weather at the bottom",

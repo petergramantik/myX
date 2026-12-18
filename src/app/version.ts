@@ -1,11 +1,15 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.19";
+export const APP_VERSION = "1.49-dev.20";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.17", date: "2026-12-18", title: "Tlačítka u čidel", items: [
+    "Čidla O₂: tlačítka Vyměnit a Upravit (Vyjmout odebráno – datum vyjmutí jde zadat v Upravit).",
+    "Čidlo CO₂: tlačítka Kalibrace a Poslední ponor vždy vedle sebe.",
   ] },
   { version: "1.48.16", date: "2026-12-18", title: "Režim Log: profil hned pod panelem", items: [
     "V režimu Log je graf Profil a strop hned pod panelem, nad upozorněními.",

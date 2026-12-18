@@ -704,3 +704,5 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .lp-wx { display: flex; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; align-items: center; gap: 12px; padding: 10px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); cursor: pointer; }
 .lp-wx b { color: var(--fg); font-weight: 600; } .lp-wx.link b { color: var(--accent); margin-left: auto; } .lp-wx > span:not(.lp-pin) { overflow: hidden; text-overflow: ellipsis; }
 .lp-pin { width: 30px; height: 30px; flex: none; border-radius: 9px; background: rgba(79, 195, 247, .15); color: var(--accent); display: grid; place-items: center; }
+/* dvě tlačítka vždy vedle sebe, každé na polovinu */
+.row.two { flex-wrap: nowrap; } .row.two > .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
