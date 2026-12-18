@@ -108,7 +108,7 @@ function Body({ s }: { s: Screen }) {
     case "site": return <SiteScreen id={s.id} />;
     case "buddies": return <BuddiesScreen />;
     case "buddy": return <BuddyScreen id={s.id} />;
-    case "settings": return <SettingsScreen />;
+    case "settings": return <SettingsScreen focus={s.focus} />;
     case "about": return <AboutScreen />;
     case "draft": return <DraftScreen id={s.id} />;
     case "cells": return <CellsScreen pos={s.pos} install={s.install} />;
@@ -116,7 +116,7 @@ function Body({ s }: { s: Screen }) {
     case "warn": return <WarningsScreen />;
     case "help": return <HelpScreen />;
     case "co2": return <Co2Screen />;
-    case "scrub": return <ScrubScreen />;
+    case "scrub": return <ScrubScreen focus={s.focus} />;
     case "cmp": return <CompareScreen id={s.id} other={s.other} />;
     case "hub": return <CompareHub sub={s.sub} who={s.who} />;
     case "gear": return <GearScreen sub={s.sub} id={s.id} />;

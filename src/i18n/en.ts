@@ -1,6 +1,7 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Nastavení ›": "Settings ›",
 "Lahev byla zavřená už od začátku – tlak v logu je tlak v hadicích, ne v lahvi.": "The cylinder was closed from the start – the pressure in the log is hose pressure, not cylinder pressure.",
 "žádný plyn s sebou tam nejde dýchat (MOD při pO₂ 1,6)": "no gas carried can be breathed there (MOD at pO₂ 1.6)",
 "Sdílet srovnání": "Share comparison",
@@ -1547,6 +1548,7 @@ export const EN: Record<string, string> = {
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",
+"Upozornění s odkazem na nastavení": "Warnings with a link to settings",
 "Spolehlivé spuštění bez signálu": "Reliable start without signal",
 "Odpověď na bailout se už neztrácí": "The bailout answer is no longer lost",
 "Bailout s důvodem, lahev zavřená od začátku v Před ponorem": "Bailout with reason, cylinder closed from the start in Before the dive",

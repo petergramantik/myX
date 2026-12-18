@@ -7,7 +7,7 @@ import { noteWarns } from "../app/noteWarns";
 import { isHiddenW } from "../core/tags";
 import { CellPrompt, useCells, useCo2 } from "./Cells";
 import { useBatteries } from "./Batteries";
-import { fmtDate, go, num, useStore, type Screen } from "./common";
+import { SetLink, fmtDate, go, num, useStore, type Screen } from "./common";
 
 type Level = "bad" | "warn" | "info";
 export interface WarnGroup { key: string; title: string; level: Level; items: { level: Level; text: string }[]; to?: Screen; prompts: ReturnType<typeof useCells>["prompts"] }
@@ -71,7 +71,7 @@ export function WarningsScreen() {
           <div className={"wg-h" + (g.to ? " link" : "")} onClick={() => g.to && go(g.to)}>
             <b>{g.title}</b>{g.to && <small className="muted">Otevřít ›</small>}
           </div>
-          {g.items.length > 0 && <ul>{g.items.map((it, i) => <li key={i} className={"c-" + it.level}>{it.text}</li>)}</ul>}
+          {g.items.length > 0 && <ul>{g.items.map((it, i) => <li key={i} className={"c-" + it.level}>{it.text} <SetLink text={it.text} /></li>)}</ul>}
           {g.prompts.map((p) => <CellPrompt key={p.key} p={p} bare />)}
         </div>
       ))}

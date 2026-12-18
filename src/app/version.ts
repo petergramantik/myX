@@ -1,11 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.10";
+export const APP_VERSION = "1.49-dev.11";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.11", date: "2026-12-18", title: "Upozornění s odkazem na nastavení", items: [
+    "U upozornění, jejichž hranici jde nastavit (bailout, SurfGF, pO₂, CO₂, setpoint, čidla O₂, baterie, scrubber), je odkaz „Nastavení ›“ – otevře přímo příslušnou položku a krátce ji zvýrazní.",
   ] },
   { version: "1.48.10", date: "2026-12-18", title: "Spolehlivé spuštění bez signálu", items: [
     "Oprava: aktualizace při slabém signálu mohla smazat uloženou kopii aplikace a bez sítě se pak nespustila. Nová verze se teď aktivuje jen úplně stažená, jinak zůstane stará.",
