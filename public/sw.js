@@ -4,7 +4,16 @@ const VER = "__VER__";
 const PFX = /\/dev\/$/.test(new URL(self.registration.scope).pathname) ? "myxdev-" : "myx-";
 const CACHE = PFX + VER;
 const SHELL = ["./", "index.html", "main.js?v=" + VER, "main.css?v=" + VER, "config.js?v=" + VER, "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-180.png", "icons/icon-96.png", "icons/favicon.ico"];
-self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });
+// Předem uložit vše potřebné ke spuštění. Když se to celé nepovede (slabý signál při aktualizaci), instalace selže
+// a zůstane stará verze s úplnou mezipamětí – nová se zkusí při dalším otevření. (Dřív se neúplná verze aktivovala
+// a smazala starou mezipaměť → bez signálu se aplikace nespustila.)
+self.addEventListener("install", (e) => {
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    try { await c.addAll(SHELL); } catch (err) { await caches.delete(CACHE); throw err; }
+    await self.skipWaiting();
+  })());
+});
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== "myx-share" && k.startsWith(PFX)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -25,8 +34,17 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
-  // nejdřív síť (bez HTTP mezipaměti), bez sítě uložená kopie
-  e.respondWith(fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
-    .then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((ca) => ca.put(e.request, c)); } return r; })
-    .catch(() => caches.match(e.request).then((r) => r || (e.request.mode === "navigate" ? caches.match("index.html") : Response.error())))); // náhradní stránka jen při otevírání aplikace, ne místo obrázků
+  // Spuštění nesmí čekat na síť: bez signálu (nebo se slabým signálem, kdy požadavek „visí“) se aplikace načte z mezipaměti.
+  // Stránka a soubory aplikace: nejdřív uložená kopie, na pozadí obnova. Nová verze přijde s novým sw.js (jiná VER → nová mezipaměť → reload).
+  const nav = e.request.mode === "navigate";
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = nav ? (await cache.match("index.html")) || (await cache.match("./")) : await cache.match(e.request);
+    const net = fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
+      .then((r) => { if (r.ok && !nav) cache.put(e.request, r.clone()); return r; });
+    if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+    // není v mezipaměti: síť, nejdéle 8 s, pak náhradní stránka (jen při otevírání aplikace)
+    try { return await Promise.race([net, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000))]); }
+    catch { return (nav && ((await caches.match("index.html")) || (await caches.match("./")))) || Response.error(); }
+  })());
 });

@@ -231,7 +231,7 @@ startI18n();
 createRoot(document.getElementById("root")!).render(<App />);
 
 // automatická aktualizace: nový service worker převezme stránku a ta se znovu načte
-if ("serviceWorker" in navigator && location.protocol === "https:") {
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloaded = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });

@@ -1547,6 +1547,7 @@ export const EN: Record<string, string> = {
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",
+"Spolehlivé spuštění bez signálu": "Reliable start without signal",
 "Odpověď na bailout se už neztrácí": "The bailout answer is no longer lost",
 "Bailout s důvodem, lahev zavřená od začátku v Před ponorem": "Bailout with reason, cylinder closed from the start in Before the dive",
 "Obecná ikona sdílení": "Standard share icon",
