@@ -1582,9 +1582,13 @@ export const EN: Record<string, string> = {
 "Vyber existující lokalitu": "Pick an existing site",
 "Panel v režimu Log nemá hlavičku s lokalitou (název je nad ním). Pořadí ponoru na lokalitě je v mřížce, počasí v proužku nahoře.": "The Log mode panel has no site header (the name is above it). The dive's number at the site is in the grid, weather in a strip on top.",
 "Lokalita bez polohy: v panelu odkaz „Doplnit polohu lokality ›“ – sloučit s mou lokalitou s polohou, spárovat se Stranami potápěčskými, moje poloha nebo souřadnice. Počasí se pak dotáhne samo.": "Site without a location: the panel links to “Add site location ›” – merge with my site that has a location, link to Strany potápěčské, my location or coordinates. Weather is then fetched automatically.",
+"Lokalita nemá polohu": "Site has no location",
+"Doplnit ›": "Add ›",
+"Panel v režimu Log: po hodnocení a poznámce parťáci, pod nimi počasí na jednom řádku (nebo „Lokalita nemá polohu · Doplnit ›“).": "Log mode panel: buddies after the rating and note, weather below them in one row (or “Site has no location · Add ›”).",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Režim Log: parťáci a počasí dole": "Log mode: buddies and weather at the bottom",
 "Režim Log bez dvojího názvu lokality": "Log mode without the duplicate site name",
 "Režim Log: stránka logbooku": "Log mode: logbook page",
 "Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",

@@ -94,26 +94,31 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
   const topSites = top((n) => (n.siteId ? [n.siteId] : [])).filter((id) => lb.sites[id]).slice(0, 3);
   const topBuddies = top((n) => n.buddyIds || []).filter((id) => lb.buddies[id] && !note.buddyIds.includes(id)).slice(0, 3);
   const water = meta?.sum?.tempMin;
+  const buddies = <>
+      {page && <div className="lp-lab">Parťáci</div>}
+      <div className={"bl-bud" + (page ? " lp" : "")}>
+        {note.buddyIds.map((b) => lb.buddies[b] && <Avatar key={b} id={b} name={lb.buddies[b].name} sub={`spolu ${together(b)}×`} onRemove={onChange && (() => onChange({ buddyIds: note.buddyIds.filter((x) => x !== b) }))} />)}
+        {onChange && <button className={"bl-av add" + (add ? " on" : "")} onClick={() => setAdd(!add)}><i>＋</i><span>přidat</span></button>}
+        {!onChange && !note.buddyIds.length && <span className="muted small">bez parťáků</span>}
+      </div>
+      {onChange && add && (
+        <div className="bl-add">
+          <Picker items={buddyItems} placeholder="Přidat parťáka" onPick={(bid) => onChange({ buddyIds: [...note.buddyIds, bid] })}
+            onCreate={async (name) => { const b = findBuddyByName(name) || (await upsertBuddy({ name })); onChange({ buddyIds: [...new Set([...note.buddyIds, b.id])] }); }} />
+          {topBuddies.length > 0 && <div className="quick">{topBuddies.map((id) => <button key={id} className="btn small" onClick={() => onChange({ buddyIds: [...note.buddyIds, id] })}>＋ {lb.buddies[id].name}</button>)}</div>}
+        </div>
+      )}
+  </>;
   return (
     <section className="card bl">
       {page ? <>
-        {/* stránka logbooku: bez hlavičky lokality (název je nad panelem); nahoře výběr lokality nebo počasí */}
+        {/* stránka logbooku: bez hlavičky lokality (název je nad panelem); nahoře výběr lokality (počasí je dole) */}
         {!site && onChange && <div className="lp-sec">
           <div className="lp-lab">Lokalita</div>
           <Picker items={siteItems} placeholder="Napiš název lokality" onPick={(sid) => onChange({ siteId: sid })}
             onCreate={async (name) => { const s = findSiteByName(name) || (await upsertSite({ name, lat: pos?.lat, lon: pos?.lon })); onChange({ siteId: s.id }); }} />
           {topSites.length > 0 && <div className="quick">{topSites.map((id) => <button key={id} className="btn small" onClick={() => onChange({ siteId: id })}>{lb.sites[id].name}</button>)}</div>}
         </div>}
-        {site && (w ? (
-          <div className="lp-wx" onClick={() => { if (!st.guest) go({ t: "site", id: site.id }); }}>
-            <span className="lp-pin"><PinIcon size={18} /></span>
-            <span>{WX_ICON(w.code)} <b>{num(w.temp, 0)} °C</b></span><span>💨 <b>{num(w.wind, 0)} m/s</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span>
-          </div>
-        ) : !siteCoords(site) && onChange && !st.guest ? (
-          <a className="lp-wx link" onClick={() => go({ t: "site", id: site.id, fix: true })}>
-            <span className="lp-pin"><PinIcon size={18} /></span><span>Počasí: lokalita nemá polohu.</span><b>Doplnit polohu lokality ›</b>
-          </a>
-        ) : null)}
       </> : site ? (
         <button className="bl-site" {...siteHold}>
           <span className="bl-pin"><PinIcon /></span>
@@ -137,23 +142,24 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
           {water != null && <span className="bl-water">voda <b>{water} °C</b></span>}
         </div>
       )}
-      {page && <div className="lp-lab">Parťáci</div>}
-      <div className={"bl-bud" + (page ? " lp" : "")}>
-        {note.buddyIds.map((b) => lb.buddies[b] && <Avatar key={b} id={b} name={lb.buddies[b].name} sub={`spolu ${together(b)}×`} onRemove={onChange && (() => onChange({ buddyIds: note.buddyIds.filter((x) => x !== b) }))} />)}
-        {onChange && <button className={"bl-av add" + (add ? " on" : "")} onClick={() => setAdd(!add)}><i>＋</i><span>přidat</span></button>}
-        {!onChange && !note.buddyIds.length && <span className="muted small">bez parťáků</span>}
-      </div>
-      {onChange && add && (
-        <div className="bl-add">
-          <Picker items={buddyItems} placeholder="Přidat parťáka" onPick={(bid) => onChange({ buddyIds: [...note.buddyIds, bid] })}
-            onCreate={async (name) => { const b = findBuddyByName(name) || (await upsertBuddy({ name })); onChange({ buddyIds: [...new Set([...note.buddyIds, b.id])] }); }} />
-          {topBuddies.length > 0 && <div className="quick">{topBuddies.map((id) => <button key={id} className="btn small" onClick={() => onChange({ buddyIds: [...note.buddyIds, id] })}>＋ {lb.buddies[id].name}</button>)}</div>}
-        </div>
-      )}
+      {!page && buddies}
       {page && <div className="lp-sec">
         <div className="lp-lab">Hodnocení a poznámka</div>
         {onChange ? <PageRating note={note} onChange={onChange} /> : <>{note.rating && <RatingPicker value={note.rating} onChange={() => {}} />}{note.note && <p className="pre">{note.note}</p>}</>}
       </div>}
+      {page && buddies}
+      {page && <>
+        {site && (w ? (
+          <div className="lp-wx" onClick={() => { if (!st.guest) go({ t: "site", id: site.id }); }}>
+            <span className="lp-pin"><PinIcon size={18} /></span>
+            <span>{WX_ICON(w.code)} <b>{num(w.temp, 0)} °C</b></span><span>💨 <b>{num(w.wind, 0)} m/s</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span>
+          </div>
+        ) : !siteCoords(site) && onChange && !st.guest ? (
+          <a className="lp-wx link" onClick={() => go({ t: "site", id: site.id, fix: true })}>
+            <span className="lp-pin"><PinIcon size={18} /></span><span>Lokalita nemá polohu</span><b>Doplnit ›</b>
+          </a>
+        ) : null)}
+      </>}
       {foot && <div className="lp-foot">{foot}</div>}
     </section>
   );
