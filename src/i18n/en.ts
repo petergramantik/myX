@@ -1588,9 +1588,11 @@ export const EN: Record<string, string> = {
 "Panel v režimu Log nemá hlavičku s lokalitou (název je nad ním); pořadí ponoru na lokalitě je v mřížce.": "The Log mode panel has no site header (the name is above it); the dive's number at the site is in the grid.",
 "Po hodnocení a poznámce parťáci, pod nimi počasí na jednom řádku (nebo „Lokalita nemá polohu · Doplnit ›“).": "Buddies after the rating and note, weather below them in one row (or “Site has no location · Add ›”).",
 "Doplnit polohu lokality: sloučit s mou lokalitou s polohou, spárovat se Stranami potápěčskými, moje poloha nebo souřadnice. Počasí se pak dotáhne samo.": "Add site location: merge with my site that has a location, link to Strany potápěčské, my location or coordinates. Weather is then fetched automatically.",
+"V režimu Log je graf Profil a strop hned pod panelem, nad upozorněními.": "In Log mode the Profile and ceiling chart is right below the panel, above the warnings.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Režim Log: profil hned pod panelem": "Log mode: profile right below the panel",
 "Režim Log: lokalita, parťáci a počasí": "Log mode: site, buddies and weather",
 "Režim Log: parťáci a počasí dole": "Log mode: buddies and weather at the bottom",
 "Režim Log bez dvojího názvu lokality": "Log mode without the duplicate site name",

@@ -834,6 +834,7 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
   return (
     <>
       {view === "log" && page}
+      {view === "log" && (d ? <ProfileCard d={d} /> : <p className="muted center">Dekóduji…</p>)}
       <RigLine meta={meta} />
       {meta.comp && <div className="comp-line small muted">Z počítače {compModel(meta.comp)}{meta.alt && <> · <span className="pill">2 počítače</span> <a onClick={() => go({ t: "cmp", id: meta.id, other: meta.alt! })}>Srovnání počítačů ›</a></>}</div>}
       <WarnFold meta={meta} n={vis.length} level={vis.some((a) => a.level === "bad") ? "bad" : vis.length ? "warn" : "ok"} hidden={(note.hideW || []).some((k) => !k.startsWith("x:"))}>
@@ -867,7 +868,7 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
             : <span className="use"><span>{bo.reserve! >= 0 ? "+" : ""}{bo.reserve} %</span><small>potřeba {bo.need} l · s sebou {bo.have} l</small></span>, () => showInChart({ chart: "bailout", from: bo.t, to: bo.t })] as [string, React.ReactNode, () => void]] : []),
         ])} />
       </Card>
-      {d ? <ProfileCard d={d} /> : <p className="muted center">Dekóduji…</p>}
+      {view === "tech" && (d ? <ProfileCard d={d} /> : <p className="muted center">Dekóduji…</p>)}
       {!st.guest && <PrepCard prep={note.prep} real={{ dil: meta.sum.dilClosed ? null : meta.sum.dilStart, o2: meta.sum.o2Closed ? null : meta.sum.o2Start }} closed={{ dil: !!meta.sum.dilClosed, o2: !!meta.sum.o2Closed }} cc={isCC(meta.h)} diveId={id} onChange={(prep) => setNote(id, { prep })} />}
       {isCC(meta.h) ? <GasUseCard id={id} meta={meta} note={note} /> : <SupplyGasCard id={id} meta={meta} note={note} />}
       {!st.guest && <SuggestCard meta={meta} />}
