@@ -819,17 +819,22 @@ function LogTab({ id, d }: { id: string; d: Dive | null }) {
     const all = [cb, ca, cd, co2];
     const cls = all.includes("bad") ? "bad" : all.includes("hot") ? "hot" : "";
     const open = () => { const als = [...document.querySelectorAll(".alert")] as HTMLElement[], tt = (x: HTMLElement) => x.querySelector("b")?.textContent || "";
-      const el = als.find((x) => /^Alarm CO₂/.test(tt(x))) || als.find((x) => /^Souvislost CO₂/.test(tt(x))) || als.find((x) => /CO₂/.test(tt(x))); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); if (!el.classList.contains("open")) el.click(); } };
+      const el = als.find((x) => /^Alarm CO₂/.test(tt(x))) || als.find((x) => /^Souvislost CO₂/.test(tt(x))) || als.find((x) => /CO₂/.test(tt(x))); if (el) { const f = el.closest("details"); if (f) (f as HTMLDetailsElement).open = true; el.scrollIntoView({ behavior: "smooth", block: "center" }); if (!el.classList.contains("open")) el.click(); } };
     return { cb, ca, cd, cls, days, open };
   })();
+  // dotaz na omylem přepnutý bailout je v rozbalovacím řádku zvlášť – stejné upozornění se neopakuje
+  const ocAsk = !st.guest && !st.temp && !!meta.sum.oc?.length && !meta.sum.ocAns;
+  const vis = groupAlerts(warns.filter((a) => a.level !== "info" && !isHiddenW(a.title, note.hideW) && !(ocAsk && a.title === "Přepnuto na OC (bailout)")));
   return (
     <>
-      <OcPrompt meta={meta} />
       <RigLine meta={meta} />
-      {!st.guest && <PscrPrompt id={id} meta={meta} note={note} />}
       {meta.comp && <div className="comp-line small muted">Z počítače {compModel(meta.comp)}{meta.alt && <> · <span className="pill">2 počítače</span> <a onClick={() => go({ t: "cmp", id: meta.id, other: meta.alt! })}>Srovnání počítačů ›</a></>}</div>}
-      {groupAlerts(warns.filter((a) => a.level !== "info" && !isHiddenW(a.title, note.hideW))).map((a, i) => <AlertBox key={i} a={a} fold onShow={d ? showInChart : undefined} onHide={st.guest ? undefined : () => hideWarn(id, note, a.title, warns.filter((w) => w.level !== "info").map((w) => w.title))} />)}
-      <HiddenWarns id={id} note={note} all={warns.filter((a) => a.level !== "info").map((a) => a.title)} />
+      <WarnFold meta={meta} n={vis.length} level={vis.some((a) => a.level === "bad") ? "bad" : vis.length ? "warn" : "ok"} hidden={(note.hideW || []).some((k) => !k.startsWith("x:"))}>
+        <OcPrompt meta={meta} />
+        {!st.guest && <PscrPrompt id={id} meta={meta} note={note} />}
+        {vis.map((a, i) => <AlertBox key={i} a={a} fold onShow={d ? showInChart : undefined} onHide={st.guest ? undefined : () => hideWarn(id, note, a.title, warns.filter((w) => w.level !== "info").map((w) => w.title))} />)}
+        <HiddenWarns id={id} note={note} all={warns.filter((a) => a.level !== "info").map((a) => a.title)} />
+      </WarnFold>
       <PartsCard meta={meta} />
       <Card title="V kostce" right={<GasChips mixes={meta.sum.gases.map((g) => g.mix)} />}>
         <Tiles cols={2} hide={meta.h ? tilesHidden(meta, lb.settings.th) : []} cls={{ "Scrubber": scr.cls, "Max. pO₂": meta.sum.ppo2Max > (lb.settings.th.po2HiBad ?? 1.6) ? "bad" : po2HiLevel(meta.sum, lb.settings.th) === "warn" ? "hot" : "", "Max. pN₂": meta.sum.pn2Max > (lb.settings.th.pn2Hot ?? 3.16) ? "hot" : "", "Hustota plynu": meta.sum.densMax > 5.2 ? "hot" : "" }} items={orderTiles([
@@ -1230,6 +1235,21 @@ function OpsCard({ d }: { d: Dive }) {
       </table>
       <p className="note">Z tlačítek (záznam 0x51) a změn ve vzorcích: přepnutí na OC (bailout) a zpět, výběr plynu, setpoint.</p>
     </Card>
+  );
+}
+
+/** Upozornění ponoru a dotazy pod jedním rozbalovacím řádkem (detail ponoru začíná daty ponoru). */
+function WarnFold({ meta, n, level, hidden, children }: { meta: Meta; n: number; level: "bad" | "warn" | "ok"; hidden: boolean; children: React.ReactNode }) {
+  const st = useStore();
+  const ask = !st.guest && !st.temp && !!meta.sum.oc?.length && !meta.sum.ocAns;
+  const pscr = !st.guest && !isCC(meta.h) && rigInfo(meta.h.serial, meta.id, meta.h).rig === "pSCR";
+  if (!n && !ask && !pscr && !hidden && !meta.sum.ocAns) return null;
+  const lv = ask && level === "ok" ? "warn" : level;
+  return (
+    <details className={"warn-fold " + lv}>
+      <summary><span className="wf-t">⚠ Upozornění</span>{n > 0 && <span className={"wf-n c-" + lv}>{n}</span>}{ask && <span className="wf-q">čeká na odpověď</span>}<span className="wf-arr">▾</span></summary>
+      <div className="wf-b">{children}</div>
+    </details>
   );
 }
 
