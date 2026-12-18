@@ -1,6 +1,19 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"s": "with",
+"Jako obrázek": "As image",
+"Základní údaje a profil ponoru – např. do WhatsAppu.": "Basic data and the dive profile – e.g. for WhatsApp.",
+"Log ponoru (soubor)": "Dive log (file)",
+"Pro otevření v reLogu nebo Shearwater Cloudu.": "To open in reLog or Shearwater Cloud.",
+"Ponor jako obrázek": "Dive as image",
+"Parťáci": "Buddies",
+"Co se objeví v obrázku ponoru (Detail ponoru → ⤴ → Jako obrázek). Vypnuté údaje se do obrázku nedají.": "What appears in the dive image (Dive detail → ⤴ → As image). Switched-off items are left out.",
+"Prům. hloubka": "Avg. depth",
+"Voda": "Water",
+"deko zastávky": "deco stops",
+"Diluent / plyny": "Diluent / gases",
+"obrázek se nepodařilo vytvořit": "the image could not be created",
 "Obsluha počítače": "Computer operation",
 "Krok": "Step",
 "(ze vzorků)": "(from samples)",
@@ -1530,6 +1543,7 @@ export const EN: Record<string, string> = {
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",
+"Sdílení ponoru jako obrázek": "Share a dive as an image",
 "Omylem zapnutý bailout, varování CNS, obsluha počítače, externí O₂ od začátku": "Bailout switched on by mistake, CNS warning, computer operation, external O₂ from the start",
 "Ruční kalibrace čidel O₂": "Manual O₂ cell calibration",
 "Obrazovka Scrubber a ruční výměna vápna": "Scrubber screen and manual sorb change",
@@ -1661,6 +1675,7 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Sdílení se nepovedlo: {0}": "Sharing failed: {0}",
 "On-board {0} zavřena už od začátku – externí {1} (pokles {2} → {3} bar je tlak v hadicích, ne spotřeba)": "On-board {0} closed from the start – external {1} (the drop {2} → {3} bar is hose pressure, not consumption)",
 "Počítač byl v režimu OC: {0}.": "The computer was in OC mode: {0}.",
 "Zobrazeno v {0} (CNS {1} %), {2}. CNS je nadhodnocené – počítač ho počítal s omylem zapnutým bailoutem (pO₂ plynu OC až {3} bar), ne se smyčkou.": "Shown at {0} (CNS {1} %), {2}. The CNS is overstated – the computer calculated it with the bailout switched on by mistake (OC gas pO₂ up to {3} bar), not with the loop.",

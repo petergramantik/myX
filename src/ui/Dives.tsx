@@ -15,6 +15,7 @@ import { computerWarnings } from "../core/compwarn";
 import { TAG_ORDER, diveTagsOf, isHiddenW, tagCat, withEmptiedCats, type DiveTag, type TagCat } from "../core/tags";
 import { CO2_SUSPECT, norm, tankMix, tankVol, uid, type DiveNote, type ExtGas, type Meta } from "../app/model";
 import { partIds, shareDives } from "./share";
+import { shareDiveImage } from "./shareImage";
 import { ask, askText, choose } from "../app/dialog";
 import { RIGS, hasDeco, isCC, pscrLoopPo2, supplyPo2, type Rig } from "../core/rig";
 import { compName, getState, rigChoices, rigInfo, setDiveRig, typeBreakdown } from "../app/store";
@@ -243,7 +244,7 @@ export function DiveScreen({ id }: { id: string }) {
       <div className="dive-head">
         <button className="btn small" disabled={!prev} onClick={() => { if (prev) { carryTab = tab; setSlide("from-left"); go({ t: "dive", id: prev.id }); } }}>‹</button>
         <div><b>Ponor {myNum(id)}</b><small>{fmtDateTime(meta.start)} · v počítači #{meta.num}</small></div>
-        <button className="btn small share-btn" title="Sdílet ponor" onClick={() => shareDives([meta])}>⤴</button>
+        <button className="btn small share-btn" title="Sdílet ponor" onClick={async () => { const k = await choose("Sdílet ponor", [{ key: "img", label: "Jako obrázek", note: "Základní údaje a profil ponoru – např. do WhatsAppu.", primary: true }, { key: "log", label: "Log ponoru (soubor)", note: "Pro otevření v reLogu nebo Shearwater Cloudu." }]); if (k === "img") await shareDiveImage(meta); else if (k === "log") await shareDives([meta]); }}>⤴</button>
         <button className="btn small" disabled={!next} onClick={() => { if (next) { carryTab = tab; setSlide("from-right"); go({ t: "dive", id: next.id }); } }}>›</button>
       </div>
       <div className="tabs">

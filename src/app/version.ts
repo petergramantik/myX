@@ -1,11 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.4";
+export const APP_VERSION = "1.49-dev.5";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.5", date: "2026-12-18", title: "Sdílení ponoru jako obrázek", items: [
+    "Detail ponoru → ⤴ → „Jako obrázek“: obrázek v barvách aplikace se základními údaji, profilem ponoru, plyny a u CC setpointy, CO₂ a scrubberem – rovnou do WhatsAppu, Messengeru… Lokalitu, parťáky a poznámku jde vynechat v Nastavení → Sdílení.",
   ] },
   { version: "1.48.4", date: "2026-12-18", title: "Omylem zapnutý bailout, varování CNS, obsluha počítače, externí O₂ od začátku", items: [
     "Přepnutí CC → OC (bailout) se pozná z logu a po ponoru se reLog zeptá: omylem, nebo skutečný bailout. U omylu pO₂ z čidel, falešné vysoké pO₂ a varování CNS jako False Alarm, upozornění na méně konzervativní deko počítače.",
