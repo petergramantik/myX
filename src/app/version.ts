@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.16";
+export const APP_VERSION = "1.48.17";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.17", date: "2026-12-18", title: "Tlačítka u čidel", items: [
+    "Čidla O₂: tlačítka Vyměnit a Upravit (Vyjmout odebráno – datum vyjmutí jde zadat v Upravit).",
+    "Čidlo CO₂: tlačítka Kalibrace a Poslední ponor vždy vedle sebe.",
+  ] },
   { version: "1.48.16", date: "2026-12-18", title: "Režim Log: profil hned pod panelem", items: [
     "V režimu Log je graf Profil a strop hned pod panelem, nad upozorněními.",
   ] },
