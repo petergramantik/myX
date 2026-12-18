@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.5";
+export const APP_VERSION = "1.48.6";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.6", date: "2026-12-18", title: "Obrázek ponoru: max. TTS", items: [
+    "V obrázku ponoru je místo SurfGF max. TTS (nejdelší čas k hladině během ponoru).",
+  ] },
   { version: "1.48.5", date: "2026-12-18", title: "Sdílení ponoru jako obrázek", items: [
     "Detail ponoru → ⤴ → „Jako obrázek“: obrázek v barvách aplikace se základními údaji, profilem ponoru, plyny a u CC setpointy, CO₂ a scrubberem – rovnou do WhatsAppu, Messengeru… Lokalitu, parťáky a poznámku jde vynechat v Nastavení → Sdílení.",
   ] },

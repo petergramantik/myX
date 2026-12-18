@@ -3,7 +3,6 @@
 import { appUrl } from "../app/appurl";
 import { LOC, tr } from "../app/i18n";
 import { co2State, type Meta } from "../app/model";
-import { surfGfOf } from "../app/noteWarns";
 import { compModel, getState, loadDive, myNum, rigInfo, toast } from "../app/store";
 import { isCC } from "../core/rig";
 import { obUse } from "./Dives";
@@ -79,14 +78,13 @@ export async function drawDiveImage(meta: Meta): Promise<HTMLCanvasElement> {
 
   // velké hodnoty 3 × 2
   y += 34;
-  const sg = surfGfOf(meta, lb.settings);
   const tiles: [string, string][] = [
     [tr("Max. hloubka"), `${nf(meta.h.maxDepth)} m`],
     [tr("Čas"), `${Math.round(meta.h.diveTimeS / 60)} min`],
     [tr("Prům. hloubka"), `${nf(meta.sum.avgDepth)} m`],
     [tr("Voda"), `${nf(meta.sum.tempMin, 0)} °C`],
     [tr("Deko"), meta.sum.decoMin ? `${meta.sum.decoMin} min` : tr("bez deko")],
-    [tr("SurfGF"), sg ? `${sg.gf} %` : "–"],
+    [tr("Max. TTS"), meta.sum.ttsMax ? `${meta.sum.ttsMax} min` : "–"],
   ];
   const tw = (W - 2 * PAD - 2 * 20) / 3, th = 138;
   tiles.forEach(([k, v], i) => {
