@@ -1599,9 +1599,13 @@ export const EN: Record<string, string> = {
 "Zadat baterii": "Enter battery",
 "Řádky se dvěma nebo třemi tlačítky se už nezalamují pod sebe (i při větším písmu v telefonu) a mají kratší popisky: Moje poloha | Souřadnice, Omylem | Skutečný | Ponor ›, Vyměnit | Upravit u baterií, Zadat čidlo | Jen kalibrace, Načíst znovu | Zrušit…": "Rows with two or three buttons no longer wrap (even with a larger phone font) and have shorter labels: My location | Coordinates, By mistake | Real | Dive ›, Replace | Edit for batteries, Enter cell | Calibration only, Reload | Cancel…",
 "Z ponoru č.": "From dive no.",
+"Filtry": "Filters",
+"Seznam ponorů: nahoře hledání a přepínač zobrazení, pod ním hodnocení, výběr a nové tlačítko Filtry – rozbalí plyny, tagy, parťáky a řazení. Počet aktivních filtrů je vidět na tlačítku.": "Dive list: search and view toggle on top, below them rating, selection and a new Filters button – it expands gases, tags, buddies and sorting. The number of active filters shows on the button.",
+"Kde jsem na Přehledu: nová ikona umístění.": "Where am I on the Overview: new location icon.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Seznam ponorů: hledání nahoře, Filtry": "Dive list: search on top, Filters",
 "Tlačítka vždy vedle sebe": "Buttons always side by side",
 "Tlačítka u čidel": "Sensor buttons",
 "Režim Log: profil hned pod panelem": "Log mode: profile right below the panel",

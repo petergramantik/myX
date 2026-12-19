@@ -1,11 +1,15 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.21";
+export const APP_VERSION = "1.49-dev.22";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.19", date: "2026-12-19", title: "Seznam ponorů: hledání nahoře, Filtry", items: [
+    "Seznam ponorů: nahoře hledání a přepínač zobrazení, pod ním hodnocení, výběr a nové tlačítko Filtry – rozbalí plyny, tagy, parťáky a řazení. Počet aktivních filtrů je vidět na tlačítku.",
+    "Kde jsem na Přehledu: nová ikona umístění.",
   ] },
   { version: "1.48.18", date: "2026-12-19", title: "Tlačítka vždy vedle sebe", items: [
     "Řádky se dvěma nebo třemi tlačítky se už nezalamují pod sebe (i při větším písmu v telefonu) a mají kratší popisky: Moje poloha | Souřadnice, Omylem | Skutečný | Ponor ›, Vyměnit | Upravit u baterií, Zadat čidlo | Jen kalibrace, Načíst znovu | Zrušit…",
