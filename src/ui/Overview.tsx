@@ -4,6 +4,7 @@ import { manualFills, scrubMetas } from "../app/scrub";
 import { isCC } from "../core/rig";
 import { useEffect, useRef, useState } from "react";
 import { alerts, scrubberInfo } from "../core/analysis";
+import { PinIcon } from "./NoteEditor";
 import { compName, computerCfg, rigInfo, createDraft, importDb, localNow, locate, nearestSite, toast, upsertSite } from "../app/store";
 import { AlertBox, Card, RATING, Tiles, fmtDate, fmtDateTime, go, hm, num, useStore } from "./common";
 import { CellTiles, useCells } from "./Cells";
@@ -247,9 +248,9 @@ export function OverviewScreen() {
       <Card title="Kde jsem" onTitle={egg.tap} id="where">
         {egg.text && <div className="egg"><span>{egg.text}</span><button className="egg-x" aria-label="Zavřít" onClick={egg.close}>✕</button></div>}
         {st.pos ? (
-          here ? <p>📍 <a onClick={() => go({ t: "site", id: here.id })}>{here.name}</a> <small className="muted">({num(near!.km * 1000, 0)} m)</small></p> : (
+          here ? <p className="where"><span className="lp-pin"><PinIcon size={18} /></span><span><a onClick={() => go({ t: "site", id: here.id })}>{here.name}</a> <small className="muted">({num(near!.km * 1000, 0)} m)</small></span></p> : (
             <>
-              <p className="muted">{near ? <>Nejbližší známá lokalita: <a onClick={() => go({ t: "site", id: near.site.id })}>{near.site.name}</a> ({num(near.km, 1)} km)</> : "Zatím nemáš lokality s polohou."}</p>
+              <p className="muted where"><span className="lp-pin dim"><PinIcon size={18} /></span><span>{near ? <>Nejbližší známá lokalita: <a onClick={() => go({ t: "site", id: near.site.id })}>{near.site.name}</a> ({num(near.km, 1)} km)</> : "Zatím nemáš lokality s polohou."}</span></p>
               <NewSiteHere lat={st.pos.lat} lon={st.pos.lon} />
             </>
           )

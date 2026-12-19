@@ -707,3 +707,9 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 /* dvě tlačítka vždy vedle sebe, každé na polovinu */
 .row.two { flex-wrap: nowrap; } .row.two > .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bak-bar .row { flex-wrap: nowrap; }
+/* seznam ponorů: hledání + zobrazení, hodnocení + výběr + Filtry */
+.search-row { align-items: stretch; margin-bottom: 8px; } .search-row .search, .search-row .search input { margin: 0; } .search-row > :first-child { flex: 1; min-width: 0; margin: 0; }
+.adv-tg { flex: none; padding: 0 12px; white-space: nowrap; font-size: 14px; } .adv-tg.act { border-color: var(--accent, #4fc3f7); color: var(--accent, #4fc3f7); }
+.adv-filters { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.adv-filters .buddyfilter, .adv-filters .sort-row { margin: 0; }
+.where { display: flex; align-items: center; gap: 10px; } .lp-pin.dim { opacity: .7; }

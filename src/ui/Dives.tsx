@@ -30,7 +30,7 @@ import { ChartDefs, LineChart, TissueMap, ZoomCtx } from "./Chart";
 
 const C = ["#4fc3f7", "#ffb74d", "#81c784", "#ce93d8", "#fff176", "#ef5350"];
 
-const DL0 = { q: "", rate: "", tagF: [] as TagCat[], gasF: [] as string[], onlyCommon: true, bsel: [] as string[], noBuddy: false, pickMode: false, picked: [] as string[], sort: "date" as "date" | "depth-" | "depth+" | "dur-" | "dur+" | "site" };
+const DL0 = { q: "", rate: "", tagF: [] as TagCat[], gasF: [] as string[], onlyCommon: true, bsel: [] as string[], noBuddy: false, pickMode: false, picked: [] as string[], adv: false, sort: "date" as "date" | "depth-" | "depth+" | "dur-" | "dur+" | "site" };
 const dlMemo: typeof DL0 & { ctx: string | null; y: number } = { ...DL0, ctx: null, y: 0 };
 
 /** Seznam mých ponorů rovnou ve výběru ke sdílení (z DB → Můj log). */
@@ -56,6 +56,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
   const [noBuddy, setNoBuddy] = mem("noBuddy");
   const [moreB, setMoreB] = useState(false);
   const [pickMode, setPickMode] = mem("pickMode");
+  const [adv, setAdv] = mem("adv");
   const [sort, setSort0] = useState<typeof DL0.sort>(() => { try { return (localStorage.getItem("myx-sort") as typeof DL0.sort) || "date"; } catch { return "date"; } });
   const setSort = (v: typeof DL0.sort) => { setSort0(v); try { localStorage.setItem("myx-sort", v); } catch { /* */ } };
   const [picked, setPicked] = mem("picked");
@@ -113,46 +114,55 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
   const bcount = new Map<string, number>();
   for (const m of st.metas) for (const b of lb.notes[m.id]?.buddyIds || []) if (lb.buddies[b]) bcount.set(b, (bcount.get(b) || 0) + 1);
   const blist = [...bcount].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  // počet aktivních pokročilých filtrů (plyny, tagy, parťáci, řazení) – ukazuje se na tlačítku Filtry
+  const advN = gasF.length + tagF.length + bsel.length + (noBuddy ? 1 : 0) + (!compact && sort !== "date" ? 1 : 0);
   const withSel = (ids: string[]) => st.metas.filter((m) => ids.every((b) => lb.notes[m.id]?.buddyIds.includes(b))).length;
   const drafts = st.guest ? [] : Object.values(lb.drafts).filter((d) => match(d, d.created)).sort((a, b) => b.created - a.created);
   return (
     <div className="screen">
       {site && <p className="muted">Filtr: {lb.sites[site]?.name} · <a onClick={() => go({ t: "dives" })}>zrušit</a></p>}
-      {!st.guest && blist.length > 0 && (
-        <div className="chips buddyfilter">
-          {(moreB ? blist : blist.slice(0, 8)).map((b) => {
-            const on = bsel.includes(b), next = on ? bsel.filter((x) => x !== b) : [...bsel, b], n = withSel(next);
-            return <button key={b} className={"chip" + (on ? " on" : "")} disabled={!on && !n} onClick={() => { setBsel(next); setNoBuddy(false); }}>{lb.buddies[b].name} ({on ? withSel(bsel) : n})</button>;
-          })}
-          {blist.length > 8 && <button className="chip" onClick={() => setMoreB(!moreB)}>{moreB ? "méně" : "další…"}</button>}
-          <button className={"chip" + (noBuddy ? " on" : "")} onClick={() => { setNoBuddy(!noBuddy); setBsel([]); }}>Bez parťáka</button>
-        </div>
-      )}
-      <ClearInput className="search" placeholder="Hledat lokalitu, parťáka, poznámku, datum…" value={q} onChange={setQ} />
+      <div className="filter-row search-row">
+        <ClearInput className="search" placeholder="Hledat lokalitu, parťáka, poznámku, datum…" value={q} onChange={setQ} />
+        <button className="btn view-tg" title={compact ? "Kompaktní zobrazení" : "Plné zobrazení"} onClick={() => { setCompact(!compact); try { localStorage.setItem("myx-compact", compact ? "0" : "1"); } catch { /* */ } }}>{compact ? "≡" : "☰"}</button>
+      </div>
       {st.guest ? (
         <div className="seg filter">
           <button className={onlyCommon ? "on" : ""} onClick={() => setOnlyCommon(true)}>Jen společné ({st.metas.filter(common).length})</button>
           <button className={!onlyCommon ? "on" : ""} onClick={() => setOnlyCommon(false)}>Všechny ({st.metas.length})</button>
           <button className={pickMode ? "on" : ""} onClick={() => (pickMode ? endPick() : setPickMode(true))}>Vybrat</button>
         </div>
-      ) : (<>
+      ) : (
         <div className="filter-row">
           <div className="seg filter">
             {[["", "Vše"], ["up", "👍"], ["down", "👎"], ["problem", "❗"]].map(([k, l]) => <button key={k} className={rate === k ? "on" : ""} onClick={() => { setRate(k); if (!k) { setQ(""); setTagF([]); setGasF([]); setBsel([]); setNoBuddy(false); dlMemo.y = 0; } }}>{l}</button>)}
           </div>
           <button className={"btn view-tg pick-tg" + (pickMode ? " on" : "")} title="Vybrat ponory ke sdílení" onClick={() => (pickMode ? endPick() : setPickMode(true))}>☑</button>
-          <button className="btn view-tg" title={compact ? "Kompaktní zobrazení" : "Plné zobrazení"} onClick={() => { setCompact(!compact); try { localStorage.setItem("myx-compact", compact ? "0" : "1"); } catch { /* */ } }}>{compact ? "≡" : "☰"}</button>
+          <button className={"btn adv-tg" + (adv ? " on" : "") + (advN ? " act" : "")} onClick={() => setAdv(!adv)}>Filtry{advN ? ` (${advN})` : ""} {adv ? "▴" : "▾"}</button>
         </div>
-        {!compact && (gasAll.length > 0 || tagAll.length > 0) && <div className="cat-filter">
+      )}
+      {adv && <div className="adv-filters">
+        {gasAll.length > 0 && <div className="cat-filter">
           <span className="cf-group">{gasAll.map((g) => <span key={g} className="cf-col"><button className={"gchip cf " + GAS_CLS[g] + (gasF.includes(g) ? " on" : "")} onClick={() => { const n = gasF.includes(g) ? gasF.filter((x) => x !== g) : [...gasF, g]; setGasF(n.length === gasAll.length ? [] : n); }}>{g}</button>{gasF.includes(g) && <small>{vm.filter((m) => gasCats(m).includes(g)).length}</small>}</span>)}</span>
+        </div>}
+        {tagAll.length > 0 && <div className="cat-filter">
           <span className="cf-group">{tagAll.map((c) => { const y = vm.filter((m) => diveTagsOfMeta(st.metas, m, lb.settings.th).some((t) => t.cat === c)).length; return <span key={c} className="cf-col"><button className={"tag cf" + (tagF.includes(c) ? " on" : "")} onClick={() => tog(tagF, c, setTagF)}>{c === "ČIDLO" ? "ČIDLA" : c}</button>{tagF.includes(c) && <small>{tagF.length > 1 ? `${rows.length}/${y}` : y}</small>}</span>; })}</span>
         </div>}
-      </>)}
-      {!compact && <div className="seg filter sort-row">
-        <button className={sort === "date" ? "on" : ""} onClick={() => setSort("date")}>Datum</button>
-        <button className={sort.startsWith("depth") ? "on" : ""} onClick={() => setSort(sort === "depth-" ? "depth+" : "depth-")}>Hloubka {sort === "depth+" ? "↑" : "↓"}</button>
-        <button className={sort.startsWith("dur") ? "on" : ""} onClick={() => setSort(sort === "dur-" ? "dur+" : "dur-")}>Doba {sort === "dur+" ? "↑" : "↓"}</button>
-        <button className={sort === "site" ? "on" : ""} onClick={() => setSort("site")}>Lokalita</button>
+        {!st.guest && blist.length > 0 && (
+          <div className="chips buddyfilter">
+            {(moreB ? blist : blist.slice(0, 8)).map((b) => {
+              const on = bsel.includes(b), next = on ? bsel.filter((x) => x !== b) : [...bsel, b], n = withSel(next);
+              return <button key={b} className={"chip" + (on ? " on" : "")} disabled={!on && !n} onClick={() => { setBsel(next); setNoBuddy(false); }}>{lb.buddies[b].name} ({on ? withSel(bsel) : n})</button>;
+            })}
+            {blist.length > 8 && <button className="chip" onClick={() => setMoreB(!moreB)}>{moreB ? "méně" : "další…"}</button>}
+            <button className={"chip" + (noBuddy ? " on" : "")} onClick={() => { setNoBuddy(!noBuddy); setBsel([]); }}>Bez parťáka</button>
+          </div>
+        )}
+        {!compact && <div className="seg filter sort-row">
+          <button className={sort === "date" ? "on" : ""} onClick={() => setSort("date")}>Datum</button>
+          <button className={sort.startsWith("depth") ? "on" : ""} onClick={() => setSort(sort === "depth-" ? "depth+" : "depth-")}>Hloubka {sort === "depth+" ? "↑" : "↓"}</button>
+          <button className={sort.startsWith("dur") ? "on" : ""} onClick={() => setSort(sort === "dur-" ? "dur+" : "dur-")}>Doba {sort === "dur+" ? "↑" : "↓"}</button>
+          <button className={sort === "site" ? "on" : ""} onClick={() => setSort("site")}>Lokalita</button>
+        </div>}
       </div>}
       {drafts.map((d) => (
         <div key={d.id} className="dive-row draft" onClick={() => go({ t: "draft", id: d.id })}>

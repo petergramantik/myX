@@ -50,11 +50,12 @@ export function HelpScreen() {
 
       <H title="3. Seznam ponorů">
         <p><b>Filtry se pamatují:</b> po otevření ponoru nebo srovnání a návratu zůstanou filtry i pozice v seznamu; „Vše“ u hodnocení je vynuluje. Hledací pole vyprázdníš křížkem ✕.</p>
-        <p><b>Řazení:</b> v plném zobrazení seznamu ponorů Datum, Hloubka a Doba (druhé klepnutí obrátí směr ↓/↑) a Lokalita (abecedně, uvnitř od nejnovějších; bez lokality na konci). Volba se pamatuje.</p>
-        <p><b>Výběr ponorů:</b> ☑ vpravo u filtrů zapne výběr – klepnutím ponory zaškrtáváš, dole je Vše / Sdílet / ✕.</p>
-        <p><b>Plné / kompaktní zobrazení:</b> přepínač ☰ / ≡ vpravo u filtrů. V kompaktním zobrazení naznačí problém barevný rámeček řádku.</p>
-        <p><b>Filtry:</b> Vše / 👍 / 👎 / ❗ podle hodnocení; pod nimi plyny (AIR, TMX, NX) a problémy (pO₂, CO₂, ČIDLA, TLAK, BAT, SP). Uvnitř skupiny stačí kterýkoli, mezi skupinami platí obojí. Pod zapnutým filtrem je počet ponorů.</p>
-        <p><b>Hledání:</b> lokalita, parťák, poznámka nebo datum. Parťáci jdou filtrovat i štítky, „Bez parťáka“ ukáže ponory bez parťáka.</p>
+        <p><b>Uspořádání:</b> nahoře hledání a vedle něj přepínač zobrazení ☰ / ≡; pod nimi hodnocení Vše / 👍 / 👎 / ❗, výběr ☑ a tlačítko <b>Filtry ▾</b>, které rozbalí plyny, tagy, parťáky a řazení. Na tlačítku je počet aktivních filtrů (včetně jiného řazení než podle data).</p>
+        <p><b>Řazení</b> (ve Filtrech): v plném zobrazení seznamu ponorů Datum, Hloubka a Doba (druhé klepnutí obrátí směr ↓/↑) a Lokalita (abecedně, uvnitř od nejnovějších; bez lokality na konci). Volba se pamatuje.</p>
+        <p><b>Výběr ponorů:</b> ☑ vedle hodnocení zapne výběr – klepnutím ponory zaškrtáváš, dole je Vše / Sdílet / ✕.</p>
+        <p><b>Plné / kompaktní zobrazení:</b> přepínač ☰ / ≡ vpravo u hledání. V kompaktním zobrazení naznačí problém barevný rámeček řádku.</p>
+        <p><b>Filtry:</b> Vše / 👍 / 👎 / ❗ podle hodnocení; ve Filtrech plyny (AIR, TMX, NX) a problémy (pO₂, CO₂, ČIDLA, TLAK, BAT, SP). Uvnitř skupiny stačí kterýkoli, mezi skupinami platí obojí. Pod zapnutým filtrem je počet ponorů.</p>
+        <p><b>Hledání:</b> lokalita, parťák, poznámka nebo datum. Parťáci jdou filtrovat i štítky ve Filtrech, „Bez parťáka“ ukáže ponory bez parťáka.</p>
         <p><b>Tagy problémů</b> (žlutě varování, červeně závažné): BO (bailout by nestačil), GF (SurfGF při vynoření nad hranicí), pO₂ (hypoxie, nízké / vysoké pO₂), CO₂ (vysoké CO₂, souvislost s námahou, chyba čidla), ČIDLO 1 2 3 (problémová O₂ čidla), TLAK (nízký tlak on-board lahve), BAT (baterie), SP (chyby v obsluze setpointu). ⇄ 2 = ponor jde porovnat s buddym (počet potápěčů).</p>
       </H>
 
