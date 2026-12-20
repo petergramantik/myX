@@ -1608,9 +1608,11 @@ export const EN: Record<string, string> = {
 "Napětí baterie Petrelu a prahy varování se u SAFT 3,6 V a Li-ion 3,7 V (Peregrine) četly špatně (např. 0,86 V místo 3,42 V). Opraveno i zpětně u uložených ponorů.": "The Petrel battery voltage and warning thresholds were read wrongly for SAFT 3.6 V and Li-ion 3.7 V (Peregrine), e.g. 0.86 V instead of 3.42 V. Fixed, also for stored dives.",
 "Typy baterií SAFT 3,6 V a Li-ion 3,7 V se zobrazují názvem; místo procent (Petrel u nich zapisuje vždy 100 %) napětí a rezerva nad prahem varování.": "SAFT 3.6 V and Li-ion 3.7 V battery types are shown by name; instead of percent (Petrel always logs 100 % for them) voltage and the reserve above the warning threshold.",
 "V detailu baterie vysvětlivka, proč procenta u SAFT, Li-ion a NiMH nejsou spolehlivá.": "The battery detail explains why percent is not reliable for SAFT, Li-ion and NiMH.",
+"Přehled → Poslední ponor: u lokality nová ikona umístění (stejná jako v Kde jsem).": "Overview → Last dive: new location icon at the site (same as in Where am I).",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Poslední ponor s ikonou umístění": "Last dive with the location icon",
 "Oprava napětí 3,6 V a 3,7 V baterií": "Fix for 3.6 V and 3.7 V battery voltage",
 "Seznam ponorů: hledání nahoře, Filtry": "Dive list: search on top, Filters",
 "Tlačítka vždy vedle sebe": "Buttons always side by side",

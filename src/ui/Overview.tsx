@@ -214,7 +214,7 @@ export function OverviewScreen() {
         <Card title="Poslední ponor" right={<a onClick={() => go({ t: "dive", id: last.id })}>Detail ›</a>}>
           <p className="muted last-date">č. {st.metas.length} · {fmtDate(last.start)} {lastNote?.rating ? RATING[lastNote.rating].icon : ""}</p>
           {lastNote?.siteId && lb.sites[lastNote.siteId]
-            ? <p className="last-site link" onClick={() => go({ t: "site", id: lastNote.siteId! })}>📍 {lb.sites[lastNote.siteId].name}</p>
+            ? <p className="last-site link where" onClick={() => go({ t: "site", id: lastNote.siteId! })}><span className="lp-pin"><PinIcon size={18} /></span><span>{lb.sites[lastNote.siteId].name}</span></p>
             : <p className="last-site muted link" onClick={() => go({ t: "dive", id: last.id })}>lokalita nezadaná ›</p>}
           <Tiles hide={isCC(last.h) ? [] : ["Diluent", "O₂", "Max. CO₂"]} items={[
             ["Hloubka", <>{num(last.h.maxDepth)} m<small className="sub">prům. {num(last.sum.avgDepth)} m</small></>],
