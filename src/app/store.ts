@@ -187,7 +187,7 @@ async function metaOf(raw: RawDive): Promise<Meta> {
 }
 
 /**
- * Jednorázový převod: externí lahve zadané u ponoru (karty Diluent / O₂) → lahve v sekci Před a po ponoru;
+ * Jednorázový převod: externí lahve zadané u ponoru (karty Diluent / O₂) → lahve v sekci Lahve a spotřeba;
  * ruční spotřeba (l) se zruší – vypíšou se ponory, kde byla, aby šly doplnit tlaky.
  */
 async function migrateGasNotes() {
@@ -209,7 +209,7 @@ async function migrateGasNotes() {
   }
   if (!changed) return;
   await saveLb(lb);
-  if (manual.length) setTimeout(() => toast(`Ruční spotřeba plynu se už nepoužívá – byla u ponorů ${manual.slice(0, 10).join(", ")}${manual.length > 10 ? "…" : ""}. Případně doplň lahve v Před a po ponoru.`), 5000);
+  if (manual.length) setTimeout(() => toast(`Ruční spotřeba plynu se už nepoužívá – byla u ponorů ${manual.slice(0, 10).join(", ")}${manual.length > 10 ? "…" : ""}. Případně doplň lahve v Lahve a spotřeba.`), 5000);
 }
 
 // ---------- start

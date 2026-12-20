@@ -713,3 +713,29 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .adv-filters { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .adv-filters .buddyfilter, .adv-filters .sort-row { margin: 0; }
 .where { display: flex; align-items: center; gap: 10px; } .lp-pin.dim { opacity: .7; }
+/* Lahve a spotřeba */
+.prep .card-h { display: flex; align-items: center; gap: 8px; } .prep .card-h h2 { flex: 1; }
+.prep .chip { font-size: 11px; border-radius: 9px; padding: 1px 7px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.prep .chip.warn { color: var(--warn); border-color: #6b5226; }
+.gchip.ar { color: #b39ddb; border-color: #b39ddb; }
+.pt { border-top: 1px solid var(--line); padding: 8px 0; }
+.pt-h { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.pt-n { font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-tg { color: var(--muted); font-size: 12px; width: 14px; text-align: right; }
+.pt-v { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.prep .pt-v input.bar-in { width: 62px; text-align: right; margin: 0; padding: 5px 6px; }
+.pt-v .pv.ro { min-width: 40px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.pt-v .arr { color: var(--muted); }
+.pt-v .ok-btn { padding: 4px 8px; }
+.pt-use { margin-left: auto; text-align: right; font-size: 13px; line-height: 1.2; } .pt-use b { font-size: 14px; } .pt-use small { display: block; color: var(--muted); font-size: 11px; }
+.pt-mini { font-size: 12px; color: var(--muted); margin-top: 3px; } .pt-mini .btn { margin-left: 6px; }
+.pt.miss .pt-n { color: var(--warn); }
+.pt-edit { margin-top: 8px; padding: 8px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+.pt-edit .pt-row { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; } .pt-edit select { flex: 1; min-width: 0; }
+.pt-checks label { margin-right: 10px; } .pt-del { margin-left: auto; }
+.gas-sum { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); margin: 10px -14px -12px; }
+.gas-sum > div { padding: 9px 12px; border-right: 1px solid var(--line); min-width: 0; } .gas-sum > div:last-child { border-right: 0; }
+.gas-sum small { display: block; color: var(--muted); font-size: 11px; } .gas-sum b { font-size: 16px; display: block; } .gas-sum i { font-style: normal; color: var(--muted); font-size: 11px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gas-sum-x { margin: 14px 0 0; }
+.prep-x .prep-row .seg { flex: none; }
+.pt-edit select.pt-role { flex: 0 0 92px; width: 92px; }

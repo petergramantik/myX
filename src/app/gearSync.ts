@@ -1,5 +1,5 @@
 // Výstroj ↔ ponory: tlak lahve = poslední událost v čase z historie – kontroly (ruční zadání, potvrzení, plnění) a ponory
-// (tlak před a po z „Před a po ponoru“, u on-board lahví z logu). Starší ponor tak přepíše tlak jen tehdy, když lahev
+// (tlak před a po z „Lahve a spotřeba“, u on-board lahví z logu). Starší ponor tak přepíše tlak jen tehdy, když lahev
 // později nebyla použita ani kontrolována; oprava nebo smazání ponoru se promítne samo. Chybějící tlak po ponoru → „Ověřit“.
 // On-board lahve rebreatheru (RB O2 n / RB DIL n) se po ponoru rozpoznají podle směsi diluentu z logu a tlaku na začátku.
 import { LOC } from "./i18n";
@@ -16,10 +16,20 @@ export const RB_PREFIX: Record<RbRole, string> = { o2: "RB O2", dil: "RB DIL" };
 /** Událost lahve v historii (odvozená z kontrol a ponorů). */
 export interface TankEvent { at: number; kind: "check" | "fill" | "start" | "end"; bar: number | null; diveId?: string; src?: "log" | "typed"; mix?: string; why?: string }
 
-/** Tlak on-board lahve v ponoru: z logu (otevřená lahev), jinak zadaný v „Před a po ponoru“. */
+/** Tlak on-board lahve v ponoru: z logu (otevřená lahev), jinak zadaný v „Lahve a spotřeba“. */
+/** On-board lahev zavřená od začátku: podle průběhu tlaku (closedFromStart), nebo když tlak klesl na mezitlak
+ *  a zadaný tlak po ponoru je vyšší než první tlak v logu (lahev nemohla mít před ponorem méně než po něm →
+ *  tlak v logu byl jen zbytek v hadicích). */
+export function obShut(m: Meta, prep: Logbook["notes"][string]["prep"], role: RbRole): boolean {
+  if (role === "o2" ? m.sum.o2Closed : m.sum.dilClosed) return true;
+  const ls = role === "o2" ? m.sum.o2Start : m.sum.dilStart, le = role === "o2" ? m.sum.o2End : m.sum.dilEnd;
+  const te = role === "o2" ? prep?.o2End : prep?.dilEnd;
+  return ls != null && ls >= CLOSED && (le == null || le < CLOSED) && te != null && te >= ls - 5;
+}
+
 export function onboardPress(m: Meta, prep: Logbook["notes"][string]["prep"], role: RbRole): { start: number | null; end: number | null; src: "log" | "typed" | null; closed: boolean } {
   // lahev zavřená už od začátku: tlak v logu je jen tlak v hadicích – jako by log tlak lahve neměl
-  const shut = role === "o2" ? m.sum.o2Closed : m.sum.dilClosed;
+  const shut = obShut(m, prep, role);
   const ls = shut ? null : role === "o2" ? m.sum.o2Start : m.sum.dilStart, le = shut ? null : role === "o2" ? m.sum.o2End : m.sum.dilEnd;
   const ts = role === "o2" ? prep?.o2 : prep?.dil, te = role === "o2" ? prep?.o2End : prep?.dilEnd;
   const sOk = ls != null && ls >= CLOSED, eOk = sOk && le != null && le >= CLOSED;

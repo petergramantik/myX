@@ -183,7 +183,7 @@ const hasGap = (p: (number | null)[]) => pressGaps(p).some((v, i) => v == null &
 function GasCompare({ D, N, C, S, mine, mineId }: { D: Dive[]; N: string[]; C: string[]; S: ReturnType<typeof diveStats>[]; mine: number; mineId: string }) {
   const st = useStore();
   const meta = mine >= 0 ? st.metas.find((m) => m.id === mineId) : undefined;
-  // můj ponor: skutečná spotřeba včetně off-board lahví ze sekce Před a po ponoru
+  // můj ponor: skutečná spotřeba včetně off-board lahví ze sekce Lahve a spotřeba
   const real = (g: "o2" | "dil") => (meta ? gasUseOf(g, meta, st.lb.notes[mineId], st.lb.settings.cyl?.[g] ?? 3) : null);
   const hex = (d: Dive) => d.h.serial.toString(16).toUpperCase();
   const volOf = (k: number, g: "o2" | "dil"): number | null => k === mine ? (st.lb.settings.cyl?.[g] ?? 3) : st.lb.settings.cylOf?.[hex(D[k])]?.[g] ?? null;
@@ -215,7 +215,7 @@ function GasCompare({ D, N, C, S, mine, mineId }: { D: Dive[]; N: string[]; C: s
           <label className="volrow"><span>Diluent</span><input className="num-s" inputMode="decimal" defaultValue={volOf(k, "dil") ?? ""} placeholder="l" onBlur={(e) => setVol(k, "dil", e.target.value)} /><span>l</span></label>
         </div>
       ))}
-      <p className="note">Spotřeba z poklesu tlaku on-board lahví v logu (bez úseků s externím plynem). Litry = bary × objem lahve; tvůj objem je z Výstroje (on-board lahve), u parťáka ho zadej – zapamatuje se pro jeho počítač. U tvého ponoru se započítají i off-board lahve z „Před a po ponoru“ (skutečná spotřeba). Spotřeba O₂ v l/min nezávisí na hloubce, porovnává zátěž (metabolismus). „sestup“ = diluent doplněný při sestupu.</p>
+      <p className="note">Spotřeba z poklesu tlaku on-board lahví v logu (bez úseků s externím plynem). Litry = bary × objem lahve; tvůj objem je z Výstroje (on-board lahve), u parťáka ho zadej – zapamatuje se pro jeho počítač. U tvého ponoru se započítají i off-board lahve z „Lahve a spotřeba“ (skutečná spotřeba). Spotřeba O₂ v l/min nezávisí na hloubce, porovnává zátěž (metabolismus). „sestup“ = diluent doplněný při sestupu.</p>
     </Card>
   );
 }

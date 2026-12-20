@@ -7,7 +7,7 @@ import { ask } from "../app/dialog";
 import { PrepCard } from "./Prep";
 import { Card, Picker, RatingPicker, go, num, useStore } from "./common";
 
-export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { /** „Před a po ponoru“ se vykresluje jinde (detail ponoru: pod grafem profilu) */ noPrep?: boolean; note: DiveNote; onChange: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; real?: { dil: number | null; o2: number | null }; cc?: boolean; diveId?: string }) {
+export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { /** „Lahve a spotřeba“ se vykresluje jinde (detail ponoru: pod grafem profilu) */ noPrep?: boolean; note: DiveNote; onChange: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; real?: { dil: number | null; o2: number | null }; cc?: boolean; diveId?: string }) {
   return (
     <>
       <BLPanel note={note} onChange={onChange} pos={pos} />

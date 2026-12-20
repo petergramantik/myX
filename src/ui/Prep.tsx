@@ -1,10 +1,10 @@
-// Před a po ponoru: „Před ponorem“ – lahve (on-board z Výstroje, externí) s tlakem potvrzeným z Výstroje nebo naměřeným,
+// Lahve a spotřeba: „Před ponorem“ – lahve (on-board z Výstroje, externí) s tlakem potvrzeným z Výstroje nebo naměřeným,
 // hydratace a kalibrace; „Po ponoru“ – tlaky lahví, které počítač neměří (zavřená on-board, externí), a „jenom oblek“.
 // Tlaky se převezmou do Výstroje přes historii lahve (gearSync).
 import { addO2Cal } from "../app/cal";
 import { LOC } from "../app/i18n";
 import { useState } from "react";
-import { gasDisp } from "../app/gas";
+import { gasColorOf, gasDisp } from "../app/gas";
 import { HYD_LABEL, gearVol, prepSuitOnly, tankMix, tankVol, uid, type Logbook, type Prep, type PrepTank } from "../app/model";
 import { tankLabel } from "./Gear";
 import { ownMetas, rbAssign, saveSettings, saveTank, tankCheck } from "../app/store";
@@ -63,17 +63,31 @@ function laterNote(lb: Logbook, id: string | undefined, diveId?: string): string
   return `Ve Výstroji se nepřepíše – ${e.kind === "fill" ? `${d} plnění na ${e.bar} bar` : e.kind === "check" ? `${d} kontrola ${e.bar} bar` : `použita v ponoru ${d}`}`;
 }
 
-/** Tlak před ponorem: vlastní zadání, nebo potvrzení tlaku z Výstroje. */
+/** Tlak před ponorem: potvrzený z Výstroje (✓, klepnutím upravit), jinak pole s nabídkou tlaku z Výstroje. */
 function StartBar({ value, mg, onSave }: { value?: number; mg?: number; onSave: (v?: number) => void }) {
+  const [edit, setEdit] = useState(false);
+  if (value != null && value === mg && !edit) return <span className="pv ro" onClick={() => setEdit(true)}>{value} <span className="c-ok">✓</span></span>;
   return (<>
-    <BarInput key={value ?? "x"} value={value} placeholder={mg != null ? String(mg) : "bar"} onSave={onSave} />
-    {mg != null && value == null && <button className="btn small" onClick={() => onSave(mg)}>✓ {mg} bar</button>}
-    {mg != null && value != null && (value === mg ? <span className="small c-ok">✓ jako ve Výstroji</span> : <span className="small muted">Výstroj {mg} bar – nový tlak se uloží jako kontrola</span>)}
+    <BarInput key={value ?? "x"} value={value} placeholder={mg != null ? String(mg) : "?"} onSave={(v) => { setEdit(false); onSave(v); }} />
+    {mg != null && value == null && <button className="btn small ok-btn" onClick={() => onSave(mg)}>✓</button>}
   </>);
 }
 
-/** Před ponorem – externí lahev: lahev z Výstroje (nebo vlastní), role, tlak, oblek. */
-function TankPre({ t, set, del, t0 }: { t: PrepTank; set: (p: Partial<PrepTank>) => void; del: () => void; t0?: number }) {
+/** Barevný štítek plynu podle našich barev (AIR, NX, TMX, O₂, argon). */
+export function GasChip({ gas }: { gas: string }) {
+  const c = gasColorOf(gas) || "var(--muted)";
+  return <span className="gchip" style={{ color: c, borderColor: c }}>{gasDisp(gas) || "plyn?"}</span>;
+}
+
+/** Úbytek lahve: bary a litry. */
+function Use({ a, b, vol, suit }: { a?: number | null; b?: number | null; vol?: number | null; suit?: boolean }) {
+  if (a == null || b == null) return <span className="pt-use" />;
+  const d = a - b;
+  return <span className="pt-use"><b>{d > 0 ? `${d} bar` : d === 0 ? "0" : `+${-d}`}</b><small>{d > 0 && vol ? `${num(d * vol, 0)} l` : d < 0 ? "ohřátí" : ""}{d > 0 && vol && suit ? <> · oblek</> : null}</small></span>;
+}
+
+/** Úpravy externí lahve (po klepnutí): lahev z Výstroje nebo vlastní, plyn, role, oblek, beze změny, odebrání. */
+function TankEdit({ t, set, del, t0, post }: { t: PrepTank; set: (p: Partial<PrepTank>) => void; del: () => void; t0?: number; post: boolean }) {
   const known = TANKS.includes(t.name);
   const v = tankVol(t);
   const gk = gasKnown(t.gas);
@@ -83,10 +97,9 @@ function TankPre({ t, set, del, t0 }: { t: PrepTank; set: (p: Partial<PrepTank>)
   const st = useStore();
   const gear = Object.values(st.lb.tanks || {}).filter((g) => !g.onboard).sort((a, b) => tankLabel(a).localeCompare(tankLabel(b), "cs", { numeric: true }));
   const g = t.gearId ? st.lb.tanks?.[t.gearId] : undefined;
-  const mg = g ? barBefore(st.lb, g.id, t0) : undefined;
   const argon = /^\s*argon\s*$/i.test(t.gas), isO2 = tankMix(t.gas) === "100/0";
   return (
-    <div className="prep-tank">
+    <div className="pt-edit">
       <div className="pt-row pt-full">
         <select className="pt-gear" value={t.gearId || ""} onChange={(e) => {
           const x = st.lb.tanks?.[e.target.value];
@@ -95,7 +108,9 @@ function TankPre({ t, set, del, t0 }: { t: PrepTank; set: (p: Partial<PrepTank>)
         }}>
           <option value="">{gear.length ? "lahev mimo Výstroj" : "lahev (Výstroj je prázdná)"}</option>{gear.map((x) => <option key={x.id} value={x.id}>{tankLabel(x)} · {gasDisp(x.mix)}{optBar(st.lb, x.id, t0)}</option>)}
         </select>
-        <button className="btn small" aria-label="Odebrat" onClick={del}>✕</button>
+        <select className="pt-role" value={t.role} onChange={(e) => set({ role: e.target.value as PrepTank["role"] })}>
+          <option value="bo">BO</option><option value="deco">Deko</option><option value="o2">O₂</option><option value="dil">Dil</option><option value="suit">Oblek</option><option value="other">Jiná</option>
+        </select>
       </div>
       {!g && <div className="pt-row">
         <select value={known ? t.name : "Jiná"} onChange={(e) => { const x = e.target.value; if (x === "Jiná") { set({ name: "Jiná", vol: undefined }); setEditVol(true); } else { set({ name: x, vol: undefined }); setEditVol(false); } }}>
@@ -111,39 +126,45 @@ function TankPre({ t, set, del, t0 }: { t: PrepTank; set: (p: Partial<PrepTank>)
           <input className="tank-vol" inputMode="numeric" placeholder="He %" value={he} onChange={(e) => setHe(e.target.value)} />
           <button className="btn small" onClick={() => { const a = Math.round(+o2), h = Math.round(+he || 0); if (a > 0 && a <= 100 && h >= 0 && a + h <= 100) { set({ gas: gasName(a, h) }); setEditGas(false); } }}>OK</button></>}
       </div>}
-      {!g && (!known || !gk) && !editVol && !editGas && (
-        <div className="pt-info small muted" onClick={() => { if (!known) setEditVol(true); if (!gk) setEditGas(true); }}>{!known ? `Jiná ${v ? num(v, 1) + " l" : "?"}` : t.name}{!gk ? ` · ${t.gas || "plyn?"}` : ""} <span className="link">upravit</span></div>
-      )}
-      <div className="pt-row">
-        <span className="muted small">tlak</span><StartBar value={t.bar} mg={mg} onSave={(b) => set({ bar: b })} />
-        <select className="pt-role" value={t.role} onChange={(e) => set({ role: e.target.value as PrepTank["role"] })}>
-          <option value="bo">BO</option><option value="deco">Deko</option><option value="o2">O₂</option><option value="dil">Dil</option><option value="suit">Oblek</option><option value="other">Jiná</option>
-        </select>
+      <div className="pt-row pt-checks">
+        {!isO2 && !argon && t.role !== "suit" && <label className="small inline same"><input type="checkbox" checked={!!t.suit} onChange={(e) => set({ suit: e.target.checked, ...(e.target.checked ? {} : { suitOnly: undefined }) })} />plní i oblek</label>}
+        {post && t.suit && <label className="small inline same"><input type="checkbox" checked={!!t.suitOnly} onChange={(e) => set({ suitOnly: e.target.checked || undefined })} />jen oblek</label>}
+        {post && <label className="small inline same"><input type="checkbox" checked={!!t.same} onChange={(e) => set({ same: e.target.checked, end: e.target.checked ? t.bar : undefined })} />beze změny</label>}
+        <button className="btn small pt-del" aria-label="Odebrat" onClick={del}>✕ odebrat</button>
       </div>
-      {!isO2 && !argon && t.role !== "suit" && <label className="small inline same"><input type="checkbox" checked={!!t.suit} onChange={(e) => set({ suit: e.target.checked, ...(e.target.checked ? {} : { suitOnly: undefined }) })} />oblek (lahev plní i oblek)</label>}
-      {g?.check && <div className="small c-warn">Ve Výstroji: ověřit tlak ({g.check.text}).</div>}
     </div>
   );
 }
 
-/** Po ponoru – externí lahev: tlak po, beze změny, jenom oblek. */
-function TankPost({ t, set, diveId }: { t: PrepTank; set: (p: Partial<PrepTank>) => void; diveId?: string }) {
-  const v = tankVol(t);
-  const end = t.same ? t.bar : t.end;
-  const used = t.bar != null && end != null ? t.bar - end : null;
+/** Externí lahev: jeden řádek – název, plyn, role, před → po, úbytek; klepnutím úpravy. */
+function TankRow({ t, set, del, t0, diveId }: { t: PrepTank; set: (p: Partial<PrepTank>) => void; del: () => void; t0?: number; diveId?: string }) {
   const st = useStore();
+  const [open, setOpen] = useState(!t.gas);
   const g = t.gearId ? st.lb.tanks?.[t.gearId] : undefined;
+  const mg = g ? barBefore(st.lb, g.id, t0) : undefined;
+  const end = t.same ? t.bar : t.end;
   const suitOnly = prepSuitOnly(t);
+  const later = laterNote(st.lb, t.gearId, diveId);
+  const miss = t.bar == null || (!!diveId && end == null);
   return (
-    <div className="prep-tank post">
-      <div className="pt-row"><b className="small">{g ? tankLabel(g) : t.name}</b><span className="small muted">{ROLE[t.role]} · {gasDisp(t.gas)} · před {t.bar ?? "–"} bar</span></div>
-      <div className="pt-row">
-        <span className="muted small">po</span>{t.same ? <span className="small">= {t.bar ?? "–"}</span> : <BarInput value={t.end} placeholder="bar" onSave={(b) => set({ end: b })} />}
-        <label className="small inline same"><input type="checkbox" checked={!!t.same} onChange={(e) => set({ same: e.target.checked, end: e.target.checked ? t.bar : undefined })} />beze změny</label>
-        <span className="muted small">{used != null && v ? `${used} bar · ${num(used * v, 0)} l${suitOnly ? " oblek" : ""}` : ""}</span>
+    <div className={"pt" + (open ? " open" : "") + (miss ? " miss" : "")}>
+      <div className="pt-h" onClick={() => setOpen(!open)}>
+        <span className="pt-n">{g ? tankLabel(g) : t.name}</span>
+        <GasChip gas={t.gas} />
+        {!(t.role === "o2" && tankMix(t.gas) === "100/0") && <span className="chip">{suitOnly && t.role !== "suit" ? "Oblek" : ROLE[t.role]}</span>}
+        {t.suit && !suitOnly && <span className="chip">+ oblek</span>}
+        <span className="pt-tg">{open ? "▴" : "▾"}</span>
       </div>
-      {(() => { const n = laterNote(st.lb, t.gearId, diveId); return n && <div className="small muted later">{n}</div>; })()}
-      {t.suit && <label className="small inline same"><input type="checkbox" checked={!!t.suitOnly} onChange={(e) => set({ suitOnly: e.target.checked || undefined })} />jenom oblek (celý úbytek = plnění obleku)</label>}
+      <div className="pt-v">
+        <StartBar value={t.bar} mg={mg} onSave={(b) => set({ bar: b, ...(t.same ? { end: b } : {}) })} />
+        {diveId && <><span className="arr">→</span>{t.same ? <span className="pv ro">= {t.bar ?? "?"}</span> : <BarInput key={"e" + (t.end ?? "x")} value={t.end} placeholder="?" onSave={(b) => set({ end: b })} />}</>}
+        <span className="muted small">bar</span>
+        {diveId && (miss ? <span className="chip warn pt-use">doplň</span> : <Use a={t.bar} b={end} vol={tankVol(t)} suit={suitOnly} />)}
+      </div>
+      {mg != null && t.bar != null && t.bar !== mg && <div className="pt-mini">{`Výstroj ${mg} → uloží se ${t.bar}`}</div>}
+      {later && <div className="pt-mini">{later}</div>}
+      {g?.check && <div className="pt-mini c-warn">Ve Výstroji: ověřit tlak ({g.check.text}).</div>}
+      {open && <TankEdit t={t} set={set} del={del} t0={t0} post={!!diveId} />}
     </div>
   );
 }
@@ -155,17 +176,14 @@ function summary(p?: Prep): string {
   const parts: string[] = [];
   if (p.o2 != null) parts.push(`O₂ ${p.o2} bar`);
   if (p.dil != null) parts.push(`diluent ${p.dil} bar`);
-  if (p.tanks?.length) parts.push(`${p.tanks.length} ${p.tanks.length === 1 ? "off-board lahev" : p.tanks.length < 5 ? "off-board lahve" : "off-board lahví"}`);
-  if (p.hyd) parts.push(`hydratace ${HYD_LABEL[p.hyd].toLowerCase()}`);
-  const cal = [p.o2Cal && "O₂", p.co2Cal && "CO₂"].filter(Boolean);
-  if (cal.length) parts.push(`kalibrace ${cal.join(" + ")}`);
+  if (p.tanks?.length) parts.push(`${p.tanks.length} ${p.tanks.length === 1 ? "externí lahev" : p.tanks.length < 5 ? "externí lahve" : "externích lahví"}`);
   return parts.join(" · ") || "nevyplněno";
 }
 
-export function PrepCard({ prep, onChange, real, closed, cc = true, diveId }: { prep?: Prep; onChange: (p: Prep) => void; real?: { dil: number | null; o2: number | null }; closed?: { dil: boolean; o2: boolean }; cc?: boolean; /** u ponoru: přiřazení on-board lahví z Výstroje */ diveId?: string }) {
+export function PrepCard({ prep, onChange, real, closed, cc = true, diveId, foot }: { prep?: Prep; onChange: (p: Prep) => void; real?: { dil: number | null; o2: number | null }; closed?: { dil: boolean; o2: boolean }; cc?: boolean; /** u ponoru: přiřazení on-board lahví z Výstroje */ diveId?: string; /** souhrn spotřeby (detail ponoru) */ foot?: React.ReactNode }) {
   const st = useStore();
   const [open, setOpen] = useState(false);
-  const [gas, setGas] = useState(gasDisp(st.lb.settings.co2Cal?.gas || "AIR"));
+  const [rbOpen, setRbOpen] = useState<"o2" | "dil" | null>(null);
   const p: Prep = prep || {};
   const upd = (patch: Partial<Prep>) => onChange({ ...p, ...patch });
   const tanks = p.tanks || [];
@@ -173,19 +191,18 @@ export function PrepCard({ prep, onChange, real, closed, cc = true, diveId }: { 
   // lahve z poslední přípravy (bailouty se obvykle nemění)
   const lastTanks = [...Object.values(st.lb.notes), ...Object.values(st.lb.drafts)].filter((n) => n.prep?.tanks?.length && n.prep !== prep)
     .sort((a, b) => (b.updated || 0) - (a.updated || 0))[0]?.prep?.tanks;
-  const worst = [p.o2, p.dil, ...tanks.map((t) => t.bar)].some((b) => b != null && b < 50) ? "c-bad" : [p.o2, p.dil, ...tanks.map((t) => t.bar)].some((b) => b != null && b < 100) ? "c-warn" : "";
   const meta = diveId ? st.metas.find((m) => m.id === diveId) : undefined;
   const t0 = meta ? meta.start * 1000 : undefined;
+  const post = !!meta;
 
   // on-board lahev z Výstroje: u ponoru přiřazení (automatické / ruční), v rozpracovaném ponoru výběr v přípravě
   const rbList = (key: "o2" | "dil") => Object.values(st.lb.tanks || {}).filter((t) => t.onboard === key).sort((a, b) => (a.name || "").localeCompare(b.name || "", "cs", { numeric: true }));
   const rbCur = (key: "o2" | "dil") => (meta ? st.lb.notes[meta.id]?.rb?.[key] : p[key === "o2" ? "o2Tank" : "dilTank"] ? { id: p[key === "o2" ? "o2Tank" : "dilTank"]!, auto: false } : undefined);
   const rbSel = (key: "o2" | "dil") => {
     const list = rbList(key);
-    if (!list.length) return null;
+    if (!list.length) return <p className="small muted">On-board lahve přidáš ve Výstroji.</p>;
     const cur = rbCur(key);
-    const why = meta && !cur ? rbMatch(st.lb, meta, key).why : "";
-    return (<>
+    return (
       <select className="pt-gear" value={cur?.id || ""} onChange={async (e) => {
         const id = e.target.value || null;
         if (!meta) { upd({ [key === "o2" ? "o2Tank" : "dilTank"]: id || undefined }); return; }
@@ -196,93 +213,112 @@ export function PrepCard({ prep, onChange, real, closed, cc = true, diveId }: { 
       }}>
         <option value="">{cur ? "nepřiřazeno" : "Která lahev?"}</option>{list.map((t) => <option key={t.id} value={t.id}>{t.name} · {gasDisp(t.mix)}{optBar(st.lb, t.id, t0)}</option>)}
       </select>
-    </>);
-  };
-  const obPre = (key: "o2" | "dil", label: string) => {
-    const cur = rbCur(key), mg = cur ? barBefore(st.lb, cur.id, t0) : undefined;
-    const r = real?.[key], typed = p[key], confKey = key === "o2" ? "o2Conf" : "dilConf";
-    const why = meta && !cur && rbList(key).length ? rbMatch(st.lb, meta, key).why : "";
-    const rr = r != null ? Math.round(r) : null, diff = rr != null && mg != null && Math.abs(rr - mg) > 15;
-    return (
-      <div className="prep-ob">
-        <div className="prep-row"><span className="prep-l">{label}</span>{cur?.auto ? <span className="small muted">auto</span> : why ? <span className="small c-warn">{why}</span> : null}</div>
-        <div className="pt-row pt-full">{rbSel(key)}</div>
-        {rr != null && rr >= CLOSED
-          ? <div className="prep-row"><span className="prep-l small muted">tlak</span><span><b>{rr} bar</b> <span className="small muted">z logu{mg != null ? ` · Výstroj ${mg} bar` : cur && st.lb.tanks?.[cur.id]?.bar != null ? ` · Výstroj nyní ${st.lb.tanks[cur.id]!.bar} bar` : ""}</span></span></div>
-          : <div className="prep-row"><span className="prep-l small muted">tlak</span><StartBar value={typed} mg={mg} onSave={(v) => upd({ [key]: v })} /></div>}
-        {closed?.[key] && <div className="small muted">Lahev byla zavřená už od začátku – tlak v logu je tlak v hadicích, ne v lahvi.</div>}
-        {rr != null && rr >= CLOSED && diff && (p[confKey] === rr
-          ? <div className="small c-ok">✓ {rr} bar potvrzeno (rozdíl proti Výstroji {rr - mg! > 0 ? "+" : ""}{rr - mg!} bar)</div>
-          : <div className="small c-warn">Liší se od Výstroje o {rr - mg! > 0 ? "+" : ""}{rr - mg!} bar (plnění, vysílač, nebo jiná lahev?) <button className="btn small" onClick={async () => { upd({ [confKey]: rr }); if (cur && t0 != null) await tankCheck(cur.id, rr, false, undefined, t0 - 60000); }}>Potvrdit {rr} bar</button></div>)}
-      </div>
     );
   };
-  const obPost = (key: "o2" | "dil", label: string) => {
+  /** On-board lahev: tlak před (z logu, nebo potvrzený / zadaný), po (z logu, nebo zadaný), úbytek. */
+  const obInfo = (key: "o2" | "dil") => {
+    const cur = rbCur(key), tk = cur ? st.lb.tanks?.[cur.id] : undefined, mg = cur ? barBefore(st.lb, cur.id, t0) : undefined;
+    const r = real?.[key], rr = r != null && r >= CLOSED ? Math.round(r) : null;
     const ob = meta ? onboardPress(meta, p, key) : null;
     const endKey = key === "o2" ? "o2End" : "dilEnd";
+    const start = rr ?? p[key], end = ob?.src === "log" ? ob.end : p[endKey];
+    const miss = (rr == null && p[key] == null) || (post && ob?.src !== "log" && p[endKey] == null);
+    return { cur, tk, mg, rr, ob, endKey, start, end, miss };
+  };
+  const obRow = (key: "o2" | "dil", label: string) => {
+    const { cur, tk, mg, rr, ob, endKey, start, end, miss } = obInfo(key);
+    const why = meta && !cur && rbList(key).length ? rbMatch(st.lb, meta, key).why : "";
+    const confKey = key === "o2" ? "o2Conf" : "dilConf";
+    const diff = rr != null && mg != null && Math.abs(rr - mg) > 15;
+    const mix = key === "o2" ? "O₂" : meta ? (() => { const m = diveDilMix(meta); if (!m) return tk ? gasDisp(tk.mix) : ""; const [o, h] = m.split("/").map(Number); return gasName(o, h); })() : tk ? gasDisp(tk.mix) : "";
+    const vol = tk ? gearVol(tk) : st.lb.settings.cyl?.[key] ?? 3;
+    const shut = !!closed?.[key] || !!ob?.closed;
+    const later = laterNote(st.lb, cur?.id, meta?.id);
     return (
-      <div className="prep-row">
-        <span className="prep-l">{label}</span>
-        {ob?.src === "log" ? <span className="small">{ob.start} → <b>{ob.end} bar</b> <span className="muted">z logu</span></span>
-          : <><BarInput value={p[endKey]} placeholder="bar" onSave={(v) => upd({ [endKey]: v })} />
-            <span className="small muted">{!meta ? "po nahrání logu se při otevřené lahvi doplní z počítače" : ob?.closed ? "lahev byla zavřená – zadej tlak" : "počítač tlak nezná – zadej tlak"}</span></>}
-        {(() => { const n = laterNote(st.lb, rbCur(key)?.id, meta?.id); return n && <div className="small muted later">{n}</div>; })()}
+      <div className={"pt" + (rbOpen === key ? " open" : "") + (miss ? " miss" : "")}>
+        <div className="pt-h" onClick={() => setRbOpen(rbOpen === key ? null : key)}>
+          <span className="pt-n">{label} · {tk ? tk.name : <span className="muted">lahev?</span>}</span>
+          {mix && <GasChip gas={mix} />}
+          {shut && <span className="chip">zavřená</span>}
+          {cur?.auto && <span className="chip">auto</span>}
+          <span className="pt-tg">{rbOpen === key ? "▴" : "▾"}</span>
+        </div>
+        <div className="pt-v">
+          {rr != null ? <span className="pv ro">{rr}</span> : <StartBar value={p[key]} mg={mg} onSave={(v) => upd({ [key]: v })} />}
+          {post && <><span className="arr">→</span>{ob?.src === "log" ? <span className="pv ro">{ob.end}</span> : <BarInput key={"e" + (p[endKey] ?? "x")} value={p[endKey]} placeholder="?" onSave={(v) => upd({ [endKey]: v })} />}</>}
+          <span className="muted small">bar</span>
+          {post && (miss ? <span className="chip warn pt-use">doplň</span> : <Use a={start} b={end} vol={vol} />)}
+        </div>
+        {rr != null && <div className="pt-mini">{ob?.src === "log" ? "před i po z logu" : "před z logu"}{mg != null && !diff ? <> · {`Výstroj ${mg}`}</> : null}</div>}
+        {shut && rr == null && post && <div className="pt-mini">zavřená – počítač měřil jen tlak v hadicích, zadej tlaky lahve</div>}
+        {diff && (p[confKey] === rr
+          ? <div className="pt-mini c-ok">{`✓ ${rr} bar potvrzeno (Výstroj ${mg})`}</div>
+          : <div className="pt-mini c-warn">{`Výstroj ${mg} ≠ log ${rr}`} <button className="btn small" onClick={async () => { upd({ [confKey]: rr }); if (cur && t0 != null) await tankCheck(cur.id, rr!, false, undefined, t0 - 60000); }}>Potvrdit {rr}</button></div>)}
+        {why && <div className="pt-mini c-warn">{why}</div>}
+        {later && <div className="pt-mini">{later}</div>}
+        {rbOpen === key && <div className="pt-edit"><div className="pt-row pt-full">{rbSel(key)}</div></div>}
       </div>
     );
   };
+  // chybějící údaje: tlaky před (a u ponoru po) u všech lahví
+  const missN = (cc ? (["o2", "dil"] as const).filter((k) => obInfo(k).miss).length : 0)
+    + tanks.filter((t) => t.bar == null || (post && (t.same ? t.bar : t.end) == null)).length;
 
-  return (
+  return (<>
     <section className="card prep">
       <div className="card-h" onClick={() => setOpen(!open)}>
-        <h2>{open ? "▾" : "▸"} Před a po ponoru</h2>
+        <h2>{open ? "▾" : "▸"} Lahve a spotřeba</h2>
+        {missN > 0 && <span className="chip warn">chybí {missN}</span>}
       </div>
-      {!open && <p className={"small " + (worst || "muted")} onClick={() => setOpen(true)}>{summary(prep)}</p>}
+      {!open && <p className="small muted" onClick={() => setOpen(true)}>{summary(prep)}</p>}
       {open && <>
-        <div className="prep-sec">
-          <h3 className="prep-h">Před ponorem</h3>
-          {cc && <>
-            <h4 className="subh">On-board lahve</h4>
-            {obPre("o2", "O₂")}
-            {obPre("dil", "Diluent")}
-          </>}
-          <h4 className="subh">Externí lahve</h4>
-          {tanks.map((t) => <TankPre key={t.id} t={t} t0={t0} set={(x) => setTank(t.id, x)} del={() => upd({ tanks: tanks.filter((x) => x.id !== t.id) })} />)}
-          <div className="row two">
-            <button className="btn small" onClick={() => upd({ tanks: [...tanks, { id: uid(), role: tanks.length ? "deco" : "bo", name: "S80", gas: tanks.length ? "O₂" : "AIR" }] })}>＋ Přidat lahev</button>
-            {!tanks.length && lastTanks && <button className="btn small" onClick={() => upd({ tanks: lastTanks.map((t) => ({ ...t, id: uid(), bar: undefined, end: undefined, same: undefined, suitOnly: undefined })) })}>Lahve jako minule</button>}
-          </div>
-          <p className="note">Tlak předvyplní Výstroj – potvrď ✓, nebo zadej naměřený (nový tlak se ve Výstroji uloží jako kontrola). U lahve, která plní i oblek, zaškrtni „oblek“.</p>
-          <h4 className="subh">Hydratace</h4>
-          <div className="seg hyd">
-            {(["low", "mid", "good"] as const).map((k) => <button key={k} className={p.hyd === k ? "on" : ""} onClick={() => upd({ hyd: p.hyd === k ? undefined : k })}>{HYD_LABEL[k]}</button>)}
-          </div>
-          <p className="note">Jen informace k ponoru (nic se z ní nepočítá) – při případné nehodě může být důležitá.</p>
-          {cc && <>
-            <h4 className="subh">Kalibrace čidel</h4>
-            <div className="prep-row">
-              <span className="prep-l">Čidla O₂</span>
-              {p.o2Cal ? <span>✓ potvrzeno {fmtAt(p.o2Cal)} <button className="btn small" onClick={() => upd({ o2Cal: undefined })}>✕</button></span>
-                : <button className="btn small" onClick={async () => { upd({ o2Cal: Date.now() }); await addO2Cal(todayIso(), "O₂"); }}>Potvrdit kalibraci</button>}
-            </div>
-            <div className="prep-row">
-              <span className="prep-l">Čidlo CO₂</span>
-              {p.co2Cal ? <span>✓ {p.co2Cal.gas} · {fmtAt(p.co2Cal.at)} <button className="btn small" onClick={() => upd({ co2Cal: undefined })}>✕</button></span>
-                : <>
-                  <select value={CAL_GASES.includes(gas) ? gas : "jiný"} onChange={(e) => setGas(e.target.value === "jiný" ? "" : e.target.value)}>
-                    {CAL_GASES.map((g) => <option key={g}>{g}</option>)}<option>jiný</option>
-                  </select>
-                  {!CAL_GASES.includes(gas) && <input className="tank-gas" value={gas} placeholder="1 % CO₂" onChange={(e) => setGas(e.target.value)} />}
-                  <button className="btn small" onClick={async () => { const g = gas || "jiný"; upd({ co2Cal: { at: Date.now(), gas: g } }); await saveSettings({ co2Cal: { date: todayIso(), gas: g } }); }}>Potvrdit</button>
-                </>}
-            </div>
-          </>}
+        {cc && <>
+          <h4 className="subh">On-board · počítač</h4>
+          {obRow("o2", "O₂")}
+          {obRow("dil", "Dil")}
+        </>}
+        <h4 className="subh">Externí</h4>
+        {tanks.map((t) => <TankRow key={t.id} t={t} t0={t0} diveId={meta?.id} set={(x) => setTank(t.id, x)} del={() => upd({ tanks: tanks.filter((x) => x.id !== t.id) })} />)}
+        <div className="row two">
+          <button className="btn small" onClick={() => upd({ tanks: [...tanks, { id: uid(), role: tanks.length ? "deco" : "bo", name: "S80", gas: tanks.length ? "O₂" : "AIR" }] })}>＋ Přidat lahev</button>
+          {!tanks.length && lastTanks && <button className="btn small" onClick={() => upd({ tanks: lastTanks.map((t) => ({ ...t, id: uid(), bar: undefined, end: undefined, same: undefined, suitOnly: undefined })) })}>Lahve jako minule</button>}
         </div>
-        <div className="prep-sec">
-          <h3 className="prep-h">Po ponoru</h3>
-          {cc && <>{obPost("o2", "O₂")}{obPost("dil", "Diluent")}</>}
-          {tanks.map((t) => <TankPost key={t.id} t={t} diveId={meta?.id} set={(x) => setTank(t.id, x)} />)}
-          {!tanks.length && !cc && <p className="muted small">Žádné lahve – přidej je v části Před ponorem.</p>}
-          <p className="note">Doplň tlak u lahví, které počítač neměří (zavřená on-board lahev, externí lahve). Tlaky po ponoru se převezmou do Výstroje – u staršího ponoru jen u lahví, které od té doby nebyly použity ani kontrolovány.</p>
+      </>}
+      {foot}
+    </section>
+    <PrepExtra p={p} upd={upd} cc={cc} />
+  </>);
+}
+
+/** Příprava: hydratace a kalibrace čidel. */
+function PrepExtra({ p, upd, cc }: { p: Prep; upd: (x: Partial<Prep>) => void; cc: boolean }) {
+  const st = useStore();
+  const [gas, setGas] = useState(gasDisp(st.lb.settings.co2Cal?.gas || "AIR"));
+  return (
+    <section className="card prep prep-x">
+      <h2>Příprava</h2>
+      <div className="prep-row">
+        <span className="prep-l">Hydratace</span>
+        <div className="seg hyd">
+          {(["low", "mid", "good"] as const).map((k) => <button key={k} className={p.hyd === k ? "on" : ""} onClick={() => upd({ hyd: p.hyd === k ? undefined : k })}>{HYD_LABEL[k]}</button>)}
+        </div>
+      </div>
+      {cc && <>
+        <div className="prep-row">
+          <span className="prep-l">Čidla O₂</span>
+          {p.o2Cal ? <span className="small">{`✓ kalibrace ${fmtAt(p.o2Cal)}`} <button className="btn small" onClick={() => upd({ o2Cal: undefined })}>✕</button></span>
+            : <button className="btn small" onClick={async () => { upd({ o2Cal: Date.now() }); await addO2Cal(todayIso(), "O₂"); }}>Potvrdit kalibraci</button>}
+        </div>
+        <div className="prep-row">
+          <span className="prep-l">Čidlo CO₂</span>
+          {p.co2Cal ? <span className="small">✓ {p.co2Cal.gas} · {fmtAt(p.co2Cal.at)} <button className="btn small" onClick={() => upd({ co2Cal: undefined })}>✕</button></span>
+            : <>
+              <select value={CAL_GASES.includes(gas) ? gas : "jiný"} onChange={(e) => setGas(e.target.value === "jiný" ? "" : e.target.value)}>
+                {CAL_GASES.map((g) => <option key={g}>{g}</option>)}<option>jiný</option>
+              </select>
+              {!CAL_GASES.includes(gas) && <input className="tank-gas" value={gas} placeholder="1 % CO₂" onChange={(e) => setGas(e.target.value)} />}
+              <button className="btn small" onClick={async () => { const g = gas || "jiný"; upd({ co2Cal: { at: Date.now(), gas: g } }); await saveSettings({ co2Cal: { date: todayIso(), gas: g } }); }}>Potvrdit</button>
+            </>}
         </div>
       </>}
     </section>

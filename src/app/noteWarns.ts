@@ -1,21 +1,28 @@
-// Upozornění ponoru, která závisí na údajích uživatele (lahve v „Před a po ponoru“, nastavení): bailout a SurfGF při vynoření.
+// Upozornění ponoru, která závisí na údajích uživatele (lahve v „Lahve a spotřeba“, nastavení): bailout a SurfGF při vynoření.
 import { tankMix, tankVol, type DiveNote, type Meta, type Settings } from "./model";
 import { NO_GAS, bailoutPlan, gasLabelOf, gasMaxDepth, type BoPlan } from "../core/bailout";
 
 export const BO_SAC = 20, BO_AIR_MAX = 40, BO_TTS_MUL = 1.5, SURF_GF_LIM = 70;
 export const boOpts = (m: Meta, set: Settings) => ({ sac: set.boSac || BO_SAC, airMax: set.boAirMax || BO_AIR_MAX, ttsMul: set.boTtsMul || BO_TTS_MUL, surfP: m.h.surfP, sal: m.h.salinity });
 
-/** BO a deko lahve z „Před a po ponoru“ (tlak před × objem) podle směsi; null = nezadané nebo neúplné. */
+/** BO a deko lahve z „Lahve a spotřeba“ (tlak před × objem) podle směsi; null = nezadané nebo neúplné.
+ *  Externí O₂ a diluent se počítají také (O₂ od 6 m podle MOD) – s tlakem po ponoru (část se spotřebovala do smyčky),
+ *  jinak před ponorem; bez tlaku se vynechají. Jen jako doplněk k BO/deko lahvím. */
 export function boTanks(note?: DiveNote): { mix: string; liters: number }[] | null {
-  const ts = (note?.prep?.tanks || []).filter((t) => t.role === "bo" || t.role === "deco");
-  if (!ts.length) return [];
+  const all = note?.prep?.tanks || [];
+  const ts = all.filter((t) => t.role === "bo" || t.role === "deco");
+  const ext = all.filter((t) => t.role === "o2" || t.role === "dil").map((t) => {
+    const mix = t.role === "o2" ? tankMix(t.gas) || "100/0" : tankMix(t.gas), p = t.end ?? t.bar, v = tankVol(t);
+    return mix && p != null && v ? { mix, liters: Math.round(p * v) } : null;
+  }).filter((x): x is { mix: string; liters: number } => !!x);
+  if (!ts.length) return []; // bez BO lahví se bailout nehodnotí (externí O₂/diluent jen doplňují)
   const out = ts.map((t) => ({ mix: tankMix(t.gas), l: t.bar != null && tankVol(t) ? t.bar * tankVol(t)! : null }));
   if (out.some((x) => x.l == null || !x.mix)) return null;
-  return out.map((x) => ({ mix: x.mix!, liters: Math.round(x.l!) }));
+  return [...out.map((x) => ({ mix: x.mix!, liters: Math.round(x.l!) })), ...ext];
 }
 
 /** Bailout: plán podle plynů a souhrn pro dlaždici. */
-export function bailoutOf(m: Meta, note: DiveNote | undefined, set: Settings): { plan: BoPlan | null; need: number; have: number | null; t: number; tanks: number; reserve: number | null; short: { gas: string; need: number; have: number; short: number } | null } | null {
+export function bailoutOf(m: Meta, note: DiveNote | undefined, set: Settings): { plan: BoPlan | null; need: number; have: number | null; t: number; tanks: number; reserve: number | null; short: { gas: string; need: number; have: number; short: number; depth?: number } | null } | null {
   if (!m.sum.boP?.t.length) return null;
   const tanks = boTanks(note);
   const plan = bailoutPlan(m.sum.boP, tanks || [], boOpts(m, set));
@@ -24,7 +31,7 @@ export function bailoutOf(m: Meta, note: DiveNote | undefined, set: Settings): {
   const nTanks = (note?.prep?.tanks || []).filter((t) => t.role === "bo" || t.role === "deco").length;
   if (!tanks || !tanks.length) return { plan: tanks ? null : plan, need: w.total, have: null, t: w.t, tanks: nTanks, reserve: null, short: null };
   const have = tanks.reduce((a, b) => a + b.liters, 0);
-  const short = w.short > 0 && w.gas ? { gas: w.gas, need: w.need, have: w.have, short: w.short } : null;
+  const short = w.short > 0 && w.gas ? { gas: w.gas, need: w.need, have: w.have, short: w.short, depth: w.depth } : null;
   return { plan, need: w.total, have, t: w.t, tanks: nTanks, reserve: Math.round(((have - w.total) / w.total) * 100), short };
 }
 
@@ -52,7 +59,7 @@ export function noteWarns(m: Meta, note: DiveNote | undefined, set: Settings): {
       out.push({ level: "warn", title: `Chybí bailout pod ${lim} m`, text: `V ${mmss(bo.t)} (${z} m) by bylo potřeba asi ${bo.short.need} l plynu, který tam jde dýchat – ${why}.` });
     } else {
       const g = `${gasLabelOf(bo.short.gas)}:`;
-      out.push({ level: "warn", title: "Bailout by nestačil", text: `${g} v ${mmss(bo.t)} by bylo potřeba asi ${bo.short.need} l, s sebou ${bo.short.have} l – chybělo ${bo.short.short} l (spotřeba ${set.boSac || BO_SAC} l/min, deko × ${set.boTtsMul || BO_TTS_MUL}).` });
+      out.push({ level: "warn", title: "Bailout by nestačil", text: `${g} při problému v ${mmss(bo.t)} by došel v ${bo.short.depth ?? "?"} m i po využití ostatních lahví – potřeba asi ${bo.short.need} l, s sebou ${bo.short.have} l, chybělo ${bo.short.short} l (spotřeba ${set.boSac || BO_SAC} l/min, deko × ${set.boTtsMul || BO_TTS_MUL}).` });
     }
   }
   const sg = surfGfOf(m, set);
