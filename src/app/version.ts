@@ -1,11 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.23";
+export const APP_VERSION = "1.49-dev.24";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.21", date: "2026-12-20", title: "Poslední ponor s ikonou umístění", items: [
+    "Přehled → Poslední ponor: u lokality nová ikona umístění (stejná jako v Kde jsem).",
   ] },
   { version: "1.48.20", date: "2026-12-20", title: "Oprava napětí 3,6 V a 3,7 V baterií", items: [
     "Napětí baterie Petrelu a prahy varování se u SAFT 3,6 V a Li-ion 3,7 V (Peregrine) četly špatně (např. 0,86 V místo 3,42 V). Opraveno i zpětně u uložených ponorů.",
