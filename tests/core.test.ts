@@ -594,11 +594,23 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(p2.gases.includes("21/35") && p2.gases.includes("50/0") && (p2.worst?.short ?? 0) <= 0 && p2.need["50/0"][2]! > 0, "Bailout: rozdělení TMX hluboko / EAN50 mělko, bez nedostatku");
   const p3 = B.bailoutPlan(prof, [{ mix: "21/35", liters: 300 }, { mix: "50/0", liters: 2000 }], { ...o, ttsMul: 1.5 });
   ok(p3.worst?.gas === "21/35" && p3.worst.short > 0, `Bailout: málo TMX → nedostatek TMX (${p3.worst?.short} l)`);
+  // přelévání (ponor 20. 12. 2026): vzduch na celou deko nestačí, ale TMX 18/45 se dá dýchat dál → bez nedostatku
+  const pd = { t: [0, 60, 120], z: [0, 70, 37], tts: [0, 45, 46], stop: [0, 21, 21] };
+  const p4 = B.bailoutPlan(pd, [{ mix: "18/45", liters: 2220 }, { mix: "21/0", liters: 1500 }], { ...o, ttsMul: 1.5 });
+  ok((p4.worst?.short ?? 0) <= 0 && p4.need["21/0"][2]! <= 1500 && p4.need["18/45"][2]! > 0, `Bailout: přelévání AIR → TMX bez nedostatku (AIR ${p4.need["21/0"][2]} l, TMX ${p4.need["18/45"][2]} l)`);
+  const p5 = B.bailoutPlan(pd, [{ mix: "18/45", liters: 500 }, { mix: "21/0", liters: 500 }], { ...o, ttsMul: 1.5 });
+  ok((p5.worst?.short ?? 0) > 0 && p5.worst!.depth != null, `Bailout: málo obou → nedostatek s hloubkou (${p5.worst?.gas} v ${p5.worst?.depth} m)`);
+  ok(B.boOrder(["21/0", "21/35", "50/0", "100/0"], 30, 40).join() === "21/35,21/0" && B.boOrder(["21/0", "18/45", "100/0"], 6, 40).join() === "100/0,21/0,18/45", "Bailout: pořadí – dýchatelné, víc O₂, při stejném O₂ méně N₂");
   // termíny revizí a servisů
   const M = await import("../src/app/model");
   ok(M.nextDue("2022-03-01", undefined, 5) === "2027-03-01" && M.nextDue("2022-03-01", "2026-01-01", 5) === "2026-01-01" && M.dueState("2000-01-01") === "over" && M.dueState(undefined) === "none", "Výstroj: příští termín a stav");
   // lahev z Výstroje: tlak po ponoru, zavřená on-board lahev se nepřepíše
   const G = await import("../src/app/gearSync");
+  { // A134: on-board O₂ zavřená – log začíná zbytkem v hadicích (113 bar → mezitlak), zadaný tlak po ponoru 175 bar
+    const m = { sum: { o2Start: 113, o2End: 8, dilStart: 8, dilEnd: 9 } } as unknown as Parameters<typeof G.obShut>[0];
+    const op = G.onboardPress(m, { o2: 220, o2End: 175 }, "o2");
+    ok(G.obShut(m, { o2End: 175 }, "o2") && !G.obShut(m, { o2End: 100 }, "o2") && op.start === 220 && op.end === 175 && op.src === "typed", "On-board: zavřená lahev podle tlaku po ponoru, log se nepoužije");
+  }
   const lb = M.emptyLogbook();
   lb.tanks = { a: { id: "a", kind: "S80", vol: 11.1, mix: "vzduch", bar: 200, updated: 0 }, b: { id: "b", kind: "3 l", vol: 3, mix: "TMX 21/35", bar: 180, onboard: "dil", updated: 0 } };
   lb.notes.d1 = { buddyIds: [], note: "", updated: 1, prep: { tanks: [{ id: "x", role: "bo", name: "S80", gas: "vzduch", gearId: "a", bar: 200, end: 150 }] } };

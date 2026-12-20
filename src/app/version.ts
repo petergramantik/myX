@@ -1,11 +1,16 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49-dev.24";
+export const APP_VERSION = "1.49-dev.25";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
   { version: "1.49-dev.1", date: "2026-12-17", title: "Synchronizace i s číslem ponoru z Cloudu (dev)", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
+  ] },
+  { version: "1.48.22", date: "2026-12-20", title: "Lahve a spotřeba, bailout s přeléváním", items: [
+    "Před a po ponoru → Lahve a spotřeba: každá lahev jeden řádek (plyn barevně, role, před → po, úbytek), chybějící tlaky „doplň“ a jejich počet v záhlaví, úpravy po klepnutí na lahev, souhrn spotřeby pod lahvemi. Hydratace a kalibrace v samostatném panelu Příprava.",
+    "Bailout: když plyn dojde, pokračuje se dalším dýchatelným (dřív falešné „Bailout by nestačil“, např. vzduch na deko + TMX). Pořadí: dýchatelný, víc O₂, při stejném O₂ méně N₂. Započítá se i externí O₂ (od 6 m) a diluent s tlakem po ponoru.",
+    "Zavřená on-board lahev: když je tlak po ponoru vyšší než první tlak v logu, tlak z logu (zbytek v hadicích) se nepoužije.",
   ] },
   { version: "1.48.21", date: "2026-12-20", title: "Poslední ponor s ikonou umístění", items: [
     "Přehled → Poslední ponor: u lokality nová ikona umístění (stejná jako v Kde jsem).",

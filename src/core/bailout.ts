@@ -1,6 +1,8 @@
 // Bailout po ponoru (odhad P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku ponoru,
 // rozdělené podle plynů. Každý plyn se dýchá jen tam, kde to jde (vzduch do nastavené hloubky, EAN a O₂ podle MOD při
-// pO₂ 1,6, trimix v celé hloubce); v každém úseku výstupu se použije dostupný plyn s nejvyšším podílem O₂.
+// pO₂ 1,6, trimix v celé hloubce). Úseky výstupu od nejhlubšího; v každém se dýchá nejvhodnější dýchatelný plyn
+// (vyšší O₂ = méně inertů = rychlejší deko; při stejném O₂ méně N₂) a když dojde, pokračuje se dalším dýchatelným
+// (přelévání). Nedostatek = část úseku, pro kterou už žádný dýchatelný plyn nezbyl.
 import type { Dive } from "./shearwater";
 
 /** Profil pro výpočet: čas (s), hloubka (m), TTS (min), hloubka první zastávky (m). */
@@ -49,35 +51,54 @@ function slices(z: number, tts: number, stop: number, mul: number): { d: number;
 }
 
 export interface BoPlan {
-  gases: string[]; need: Record<string, (number | null)[]>; total: (number | null)[]; have: Record<string, number>;
-  /** nejhorší okamžik: největší nedostatek některého plynu, jinak největší celková potřeba */
-  worst: { i: number; t: number; gas: string | null; need: number; have: number; short: number; total: number } | null;
+  gases: string[];
+  /** spotřeba z každého plynu v každém okamžiku (včetně nepokrytého zbytku, který by na plyn připadl) */
+  need: Record<string, (number | null)[]>; total: (number | null)[]; have: Record<string, number>;
+  /** nejhorší okamžik: největší nedostatek (gas = plyn, který by v té hloubce chyběl, depth = kde dojde), jinak největší celková potřeba */
+  worst: { i: number; t: number; gas: string | null; need: number; have: number; short: number; total: number; depth?: number } | null;
+}
+
+/** Pořadí plynů pro dýchání v hloubce d: dýchatelné, vyšší O₂, při stejném O₂ méně N₂. */
+export function boOrder(mixes: string[], d: number, airMax: number): string[] {
+  return mixes.filter((m) => gasMaxDepth(m, airMax) + 0.5 >= d)
+    .sort((a, b) => { const x = mixOf(a), y = mixOf(b); return y.o - x.o || (100 - x.o - x.h) - (100 - y.o - y.h); });
 }
 
 export function bailoutPlan(p: BoProfile, tanks: BoTank[], o: BoOpts): BoPlan {
   const P = (d: number) => (o.surfP || 1013) / 1000 + d * 0.0981 * (o.sal || 1000) / 1000;
   const have: Record<string, number> = {};
   for (const t of tanks) have[t.mix] = (have[t.mix] || 0) + t.liters;
-  const avail = Object.keys(have).map((m) => ({ m, max: gasMaxDepth(m, o.airMax), o2: mixOf(m).o }));
-  const pick = (d: number) => avail.filter((g) => g.max + 0.5 >= d).sort((a, b) => b.o2 - a.o2)[0]?.m ?? NO_GAS;
+  const mixes = Object.keys(have);
   const need: Record<string, (number | null)[]> = {};
   const total: (number | null)[] = [];
   let worst: BoPlan["worst"] = null;
   p.t.forEach((t, i) => {
     const z = p.z[i];
     if (z < 3) { total.push(null); for (const k of Object.keys(need)) need[k][i] = null; return; }
-    const by: Record<string, number> = {};
-    for (const s of slices(z, p.tts[i], p.stop[i], o.ttsMul)) { const g = pick(s.d); by[g] = (by[g] || 0) + o.sac * s.min * P(s.d); }
+    const left: Record<string, number> = { ...have }, by: Record<string, number> = {}, miss: Record<string, number> = {};
     let tot = 0;
+    const at: Record<string, number> = {};
+    for (const s of slices(z, p.tts[i], p.stop[i], o.ttsMul).sort((a, b) => b.d - a.d)) {
+      let l = o.sac * s.min * P(s.d);
+      tot += l;
+      const order = boOrder(mixes, s.d, o.airMax);
+      for (const g of order) { const u = Math.min(l, left[g]); if (u > 0) { left[g] -= u; by[g] = (by[g] || 0) + u; l -= u; } }
+      if (l > 0.5) {
+        // nepokrytý zbytek připadne nejvhodnějšímu plynu (došel), nebo „bez plynu“ (žádný tu nejde dýchat)
+        const g = order[0] ?? NO_GAS;
+        miss[g] = (miss[g] || 0) + l; by[g] = (by[g] || 0) + l;
+        at[g] ??= Math.round(s.d);
+      }
+    }
     for (const [g, l] of Object.entries(by)) {
       need[g] ??= p.t.map(() => null);
-      need[g][i] = Math.round(l); tot += l;
+      need[g][i] = Math.round(l);
     }
     total.push(Math.round(tot));
     let cand = { gas: null as string | null, need: 0, have: 0, short: 0 };
-    for (const [g, l] of Object.entries(by)) { const h = g === NO_GAS ? 0 : have[g] || 0, sh = l - h; if (sh > cand.short) cand = { gas: g, need: Math.round(l), have: Math.round(h), short: Math.round(sh) }; }
+    for (const [g, l] of Object.entries(miss)) if (l > cand.short) cand = { gas: g, need: Math.round(by[g]), have: Math.round(g === NO_GAS ? 0 : have[g] || 0), short: Math.round(l) };
     const better = !worst || (cand.short > 0 ? cand.short > worst.short : worst.short <= 0 && tot > worst.total);
-    if (better) worst = { i, t, ...cand, total: Math.round(tot) };
+    if (better) worst = { i, t, ...cand, total: Math.round(tot), ...(cand.short > 0 && cand.gas ? { depth: at[cand.gas] } : {}) };
   });
   const gases = Object.keys(need).sort((a, b) => (a === NO_GAS ? 1 : b === NO_GAS ? -1 : mixOf(a).o - mixOf(b).o));
   return { gases, need, total, have, worst };

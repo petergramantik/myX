@@ -32,7 +32,7 @@ export function useWarnings() {
   const sch = scrubMetas(st.metas).metas.map((m) => m.h);
   const sc = sch.length ? scrubberInfo(sch, localNow(), th, st.guest ? null : manualFills(st.lb.settings)) : null;
   for (const a of sc?.alerts || []) add("scrub", "Scrubber", a.level, `${a.title}: ${a.text}`, { t: "scrub" });
-  // poslední ponor: bailout a SurfGF při vynoření (podle údajů v „Před a po ponoru“ a nastavení)
+  // poslední ponor: bailout a SurfGF při vynoření (podle údajů v „Lahve a spotřeba“ a nastavení)
   const lastDive = st.metas[st.metas.length - 1];
   if (lastDive && !st.guest) for (const w of noteWarns(lastDive, st.lb.notes[lastDive.id], st.lb.settings).filter((w) => !isHiddenW(w.title, st.lb.notes[lastDive.id]?.hideW)))
     add("lastdive", "Poslední ponor", w.level, `${w.title} (${fmtDate(lastDive.start)}): ${w.text}`, { t: "dive", id: lastDive.id });

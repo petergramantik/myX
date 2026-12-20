@@ -4,7 +4,7 @@ import { operationTimeline } from "../core/opsline";
 import { scrubBatches } from "../core/scrubber";
 import { DEC, LOC } from "../app/i18n";
 import { gasDisp } from "../app/gas";
-import { onboardPress } from "../app/gearSync";
+import { obShut, onboardPress } from "../app/gearSync";
 import { prepSuitOnly } from "../app/model";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dive } from "../core/shearwater";
@@ -591,7 +591,7 @@ export function obUse(gas: "dil" | "o2", meta: Meta, note: DiveNote | undefined)
 /** Spotřeba plynu ponoru: on-board lahev (z průběhu tlaku, nebo zadaná) + externí lahve. */
 export function gasUseOf(gas: "dil" | "o2", meta: Meta, note: DiveNote | undefined, vol: number, rate?: { lo: number; hi: number; n: number } | null) {
   const u = gas === "dil" ? meta.sum.dilUse : meta.sum.o2Use;
-  // externí (off-board) lahve se zadávají jen v sekci Před a po ponoru
+  // externí (off-board) lahve se zadávají jen v sekci Lahve a spotřeba
   const ext = prepExt(gas, meta, note);
   const extL = ext.reduce((a, e) => a + (e.start != null && e.end != null ? Math.max(0, e.start - e.end) * e.vol : 0), 0);
   const ob = obUse(gas, meta, note);
@@ -642,7 +642,25 @@ function UseVal({ gas, meta, note }: { gas: "dil" | "o2"; meta: Meta; note?: Div
     return <span className="use">{bars.length ? bars.join(" + ") : fmtL(g.total)}<small>{full ? "skutečná · " : ""}{fmtL(g.total)} · {num(g.total / g.min, 1)} l/min</small></span>;
   }
   if (gas === "o2") return <span className="use">~{Math.round(g.metab[0])}–{Math.round(g.metab[1])} l<small>{g.u.noisy ? "tlak nespolehlivý · " : ""}{g.personal ? "osobní odhad" : "odhad z doby"}</small></span>;
-  return <span className="use">–<small>{g.u.noisy ? "tlak nespolehlivý" : "zadej lahev v Před a po ponoru"}</small></span>;
+  return <span className="use">–<small>{g.u.noisy ? "tlak nespolehlivý" : "zadej lahev v Lahve a spotřeba"}</small></span>;
+}
+
+/** Souhrn spotřeby pod lahvemi (Lahve a spotřeba): diluent, O₂, oblek – litry a l/min, bez údajů odhad. */
+function GasSum({ meta, note }: { meta: Meta; note?: DiveNote }) {
+  const st = useStore();
+  const cyl = st.lb.settings.cyl || { dil: 3, o2: 3 };
+  const rate = personalO2Rate(st.metas, st.lb.notes, cyl.o2);
+  const cell = (gas: "dil" | "o2", name: string) => {
+    const g = gasUseOf(gas, meta, note, cyl[gas], gas === "o2" ? rate : null);
+    return <div><small>{name}</small>{g.total != null ? <><b>{fmtL(g.total)}</b><i>{num(g.total / g.min, 1)} l/min</i></>
+      : gas === "o2" ? <><b>~{Math.round(g.metab[0])}–{Math.round(g.metab[1])} l</b><i>{g.personal ? "osobní odhad" : "odhad z doby"}</i></> : <><b>–</b><i>{g.u.noisy ? "tlak nespolehlivý" : "doplň tlaky"}</i></>}</div>;
+  };
+  const su = suitUseOf(note);
+  const ext = (["dil", "o2"] as const).flatMap((k) => (k === "dil" ? meta.sum.dilUse : meta.sum.o2Use).ext.map(([a, b]) => `${k === "dil" ? "diluent" : "O₂"} ${a === b ? tpt(a * 60) : `${tpt(a * 60)}–${tpt(b * 60)}`}`));
+  return (<>
+    <div className="gas-sum">{cell("dil", "Diluent")}{cell("o2", "O₂")}<div><small>Oblek</small>{su ? <><b>{fmtL(su.l)}</b><i>{su.tanks.map((x) => gasDisp(x.gas)).join(" + ")}</i></> : <><b>–</b><i>{" "}</i></>}</div></div>
+    {ext.length > 0 && <p className="small c-warn gas-sum-x">Externí plyn nebo zavřená lahev nejspíš: {ext.join(", ")}</p>}
+  </>);
 }
 
 function GasUseCard({ meta, note }: { id: string; meta: Meta; note?: DiveNote }) {
@@ -659,9 +677,9 @@ function GasUseCard({ meta, note }: { id: string; meta: Meta; note?: DiveNote })
         <div className="pcell-h"><b>{name}</b><span className="muted">on-board lahev {num(cyl[gas], 1)} l</span></div>
         <div className="use-big">{bars.length ? bars.join(" + ") : "–"}</div>
         <small>{g.total != null ? `${fmtL(g.total)} · ${num(g.total / g.min, 1)} l/min` : gas === "o2" ? `odhad ${Math.round(g.metab[0])}–${Math.round(g.metab[1])} l (${g.personal ? "osobní" : "z doby ponoru"})` : "litry spočítám po zadání lahve"}</small>
-        {g.ob?.src === "typed" ? <small className="muted">On-board lahev {g.ob.start} → {g.ob.end} bar · zadáno v Před a po ponoru (počítač měřil jen mezitlak)</small>
+        {g.ob?.src === "typed" ? <small className="muted">On-board lahev {g.ob.start} → {g.ob.end} bar · zadáno v Lahve a spotřeba (počítač měřil jen mezitlak)</small>
           : u.ok ? <small className="muted">On-board lahev {num(u.start ?? 0, 0)} → {num(u.end ?? 0, 0)} bar · z logu{u.noisy ? " · rozkmitaný tlak, spotřeba nespolehlivá" : ""}</small>
-          : <small className="muted">On-board lahev off – snímač ukazuje jen mezitlak (zavřená lahev nebo plyn z externí lahve).{!g.ext.length ? " Tlak po ponoru nebo externí lahev zadej v sekci Před a po ponoru." : ""}</small>}
+          : <small className="muted">On-board lahev off – snímač ukazuje jen mezitlak (zavřená lahev nebo plyn z externí lahve).{!g.ext.length ? " Tlak po ponoru nebo externí lahev zadej v sekci Lahve a spotřeba." : ""}</small>}
         {u.ext.length > 0 && <small className="c-warn">Externí plyn nebo zavřená lahev nejspíš: {u.ext.map(([a, b]) => (a === b ? tpt(a * 60) : `${tpt(a * 60)}–${tpt(b * 60)}`)).join(", ")}</small>}
       </div>
     );
@@ -672,12 +690,12 @@ function GasUseCard({ meta, note }: { id: string; meta: Meta; note?: DiveNote })
       {row("dil", "Diluent")}
       {row("o2", "O₂")}
       {(() => { const su = suitUseOf(note); return su && <div className="pcell ptile"><div className="pcell-h"><b>Oblek</b><span className="muted">{su.tanks.map((x) => `${gasDisp(x.gas)} ${x.name}`).join(", ")}</span></div><div className="use-big">{fmtL(su.l)}</div><small className="muted">lahve „jenom oblek“ – celý úbytek je plnění obleku</small></div>; })()}
-      <p className="note">Spotřeba z on-board lahve = součet poklesů tlaku (malé nárůsty z ohřátí se odečtou, větší nárůst nebo mezitlak = externí plyn). Externí a doplňkové lahve zadáváš v sekci Před a po ponoru. Objemy on-board lahví nastavíš ve Výstroji.</p>
+      <p className="note">Spotřeba z on-board lahve = součet poklesů tlaku (malé nárůsty z ohřátí se odečtou, větší nárůst nebo mezitlak = externí plyn). Externí a doplňkové lahve zadáváš v sekci Lahve a spotřeba. Objemy on-board lahví nastavíš ve Výstroji.</p>
     </Card>
   );
 }
 
-/** Všechny lahve ponoru (on-board + off-board z „Před a po ponoru“) a skutečná spotřeba O₂ a diluentu, když jsou všechny vyplněné. */
+/** Všechny lahve ponoru (on-board + off-board z „Lahve a spotřeba“) a skutečná spotřeba O₂ a diluentu, když jsou všechny vyplněné. */
 function AllTanks({ meta, note, cyl, rate }: { meta: Meta; note?: DiveNote; cyl: { dil: number; o2: number }; rate: { lo: number; hi: number; n: number } | null }) {
   const tanks = note?.prep?.tanks || [];
   if (!tanks.length && !note?.prep) return null;
@@ -787,9 +805,9 @@ function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<Return
       <h2>Bailout</h2>
       <LineChart t={d.s.t} focusT={focusT} extra={extra}
         series={series.length ? series : [{ label: "Potřeba", color: "#ffb74d", values: pad(plan.total), unit: "l", width: 2 }]} />
-      {w && <p className="small">{bo.short ? <span className="c-warn">Nejhůř v {dur(w.t)}: {gasLabelOf(bo.short.gas)} – potřeba {bo.short.need} l, s sebou {bo.short.have} l, chybí {bo.short.short} l.</span>
+      {w && <p className="small">{bo.short ? <span className="c-warn">Nejhůř v {dur(w.t)}: {`${gasLabelOf(bo.short.gas)} dojde v ${bo.short.depth ?? "?"} m`} – potřeba {bo.short.need} l, s sebou {bo.short.have} l, chybí {bo.short.short} l.</span>
         : <>Nejhůř v {dur(w.t)}: celkem {w.total} l{bo.have != null ? `, s sebou ${bo.have} l` : " – bailout lahve nezadány"}.</>}</p>}
-      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup 9 m/min a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách, spotřeba {o.sac} l/min. Potřeba se dělí podle plynů: každý úsek výstupu dostane dostupný plyn s nejvyšším podílem O₂ – AIR do {o.airMax} m, EAN a O₂ podle MOD při pO₂ 1,6, trimix v celé hloubce; červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou potřeba, čárkovaně co máš s sebou (BO a deko lahve z „Před a po ponoru“, tlak před × objem). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.</p></Desc>
+      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup 9 m/min a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách, spotřeba {o.sac} l/min. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, EAN a O₂ podle MOD při pO₂ 1,6, trimix v celé hloubce; červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou spotřeba z každého plynu, čárkovaně co máš s sebou (BO a deko lahve z „Lahve a spotřeba“, tlak před × objem; externí O₂ a diluent s tlakem po ponoru). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.</p></Desc>
     </section>
   );
 }
@@ -873,14 +891,14 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
           ["Hustota plynu", <span className="use">{num(meta.sum.densMax, 1)} g/l<small>max · hranice 5,2 / 6,2</small></span>],
           ["Proplach", <span className="use">{meta.sum.vents}×<small>{meta.sum.dilDesc != null ? `sestup ${num(meta.sum.dilDesc, 0)} bar` : "sestup –"}</small></span>],
           ...(sg ? [["SurfGF", <span className="use"><span className={sg.over ? "c-warn" : ""}>{sg.gf} %</span><small>při vynoření · hranice {sg.lim} %{sg.shallowMin != null ? ` · mělko ${sg.shallowMin} min` : ""}</small></span>] as [string, React.ReactNode]] : []),
-          ...(bo && !st.guest ? [["Bailout", bo.have == null ? <span className="use">–<small>{bo.tanks ? "doplň tlak a lahev v Před a po ponoru" : "bailout nezadán"}</small></span>
+          ...(bo && !st.guest ? [["Bailout", bo.have == null ? <span className="use">–<small>{bo.tanks ? "doplň tlak a lahev v Lahve a spotřeba" : "bailout nezadán"}</small></span>
             : bo.short ? <span className="use"><span className="c-warn">chybí {bo.short.short} l</span><small>{gasLabelOf(bo.short.gas)} · potřeba {bo.short.need} l, s sebou {bo.short.have} l</small></span>
             : <span className="use"><span>{bo.reserve! >= 0 ? "+" : ""}{bo.reserve} %</span><small>potřeba {bo.need} l · s sebou {bo.have} l</small></span>, () => showInChart({ chart: "bailout", from: bo.t, to: bo.t })] as [string, React.ReactNode, () => void]] : []),
         ])} />
       </Card>
       {view === "tech" && (d ? <ProfileCard d={d} /> : <p className="muted center">Dekóduji…</p>)}
-      {!st.guest && <PrepCard prep={note.prep} real={{ dil: meta.sum.dilClosed ? null : meta.sum.dilStart, o2: meta.sum.o2Closed ? null : meta.sum.o2Start }} closed={{ dil: !!meta.sum.dilClosed, o2: !!meta.sum.o2Closed }} cc={isCC(meta.h)} diveId={id} onChange={(prep) => setNote(id, { prep })} />}
-      {isCC(meta.h) ? <GasUseCard id={id} meta={meta} note={note} /> : <SupplyGasCard id={id} meta={meta} note={note} />}
+      {!st.guest && <PrepCard prep={note.prep} real={{ dil: obShut(meta, note.prep, "dil") ? null : meta.sum.dilStart, o2: obShut(meta, note.prep, "o2") ? null : meta.sum.o2Start }} closed={{ dil: obShut(meta, note.prep, "dil"), o2: obShut(meta, note.prep, "o2") }} foot={isCC(meta.h) ? <GasSum meta={meta} note={note} /> : undefined} cc={isCC(meta.h)} diveId={id} onChange={(prep) => setNote(id, { prep })} />}
+      {isCC(meta.h) ? st.guest && <GasUseCard id={id} meta={meta} note={note} /> : <SupplyGasCard id={id} meta={meta} note={note} />}
       {!st.guest && <SuggestCard meta={meta} />}
       {view === "tech" && bl}
       <BuddyDivesCard meta={meta} />
@@ -1018,7 +1036,8 @@ function LogPage({ meta, note }: { meta: Meta; note: DiveNote }) {
   const sps = [...new Set(s.sp.map((c) => c.to))].sort((a, b) => a - b);
   const pp = note.prep;
   const pr = (a: number | null | undefined, b: number | null | undefined) => (a != null ? `${a}→${b ?? "?"} bar` : "");
-  const dilP = s.dilClosed ? pr(pp?.dil, pp?.dilEnd) : pr(s.dilStart, s.dilEnd), o2P = s.o2Closed ? pr(pp?.o2, pp?.o2End) : pr(s.o2Start, s.o2End);
+  const dilSh = obShut(meta, pp, "dil"), o2Sh = obShut(meta, pp, "o2");
+  const dilP = dilSh ? pr(pp?.dil, pp?.dilEnd) : pr(s.dilStart, s.dilEnd), o2P = o2Sh ? pr(pp?.o2, pp?.o2End) : pr(s.o2Start, s.o2End);
   const dil = s.gases.find((g) => !/^(99|100)\//.test(g.mix))?.mix;
   const bo = (pp?.tanks || []).filter((t) => t.role === "bo" || t.role === "deco");
   return <>
@@ -1040,8 +1059,8 @@ function LogPage({ meta, note }: { meta: Meta; note: DiveNote }) {
       <div className="lp-gas">
         <span><b>{ri.rig ?? h.mode}</b>{cc && sps.length ? <small>SP {sps.map(fmtSp).join("/")}</small> : null}</span>
         {cc ? <>
-          {(dil || dilP) && <span><b>Dil</b>{dil ? gasLabel(dil).label : ""} {(dilP || s.dilClosed) && <small>{dilP || "externí lahev"}</small>}</span>}
-          {(o2P || s.o2Closed) && <span><b>O₂</b><small>{o2P || "externí lahev"}</small></span>}
+          {(dil || dilP) && <span><b>Dil</b>{dil ? gasLabel(dil).label : ""} {(dilP || dilSh) && <small>{dilP || "externí lahev"}</small>}</span>}
+          {(o2P || o2Sh) && <span><b>O₂</b><small>{o2P || "externí lahev"}</small></span>}
         </> : s.gases.map((g) => <span key={g.mix}><b>{gasLabel(g.mix).label}</b><small>{Math.round(g.s / 60)} min</small></span>)}
         {bo.map((t) => <span key={t.id}><b>{t.role === "bo" ? "BO" : "Deko"}</b>{t.gas}{t.name ? <small> · {t.name}</small> : null}</span>)}
         {cc && h.scrubLeftStartMin != null && <span><b>Scrubber</b><small>{hm(h.scrubLeftStartMin).replace(" min", "")} → {hm(h.scrubLeftEndMin).replace(" min", "")}</small></span>}
