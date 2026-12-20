@@ -45,13 +45,22 @@ export function useBatteries() {
   return { petrel, petrelAlerts, head, model, last, th, swapped, guest: !!st.guest };
 }
 
-/** Procenta baterie Petrelu: u NiMH je v logu vždy 100 %, proto odhad z napětí mezi kritickým prahem a plnou baterií. */
-export function petrelPct(h: Header): { pct: number; est: boolean } {
+/** Procenta baterie Petrelu: u NiMH je v logu vždy 100 %, proto odhad z napětí mezi kritickým prahem a plnou baterií.
+ *  U SAFT 3,6 V / Li-ion 3,7 V (také vždy 100 %) procenta nedávají smysl – flat: zobrazit napětí a rezervu nad prahem varování. */
+export function petrelPct(h: Header): { pct: number; est: boolean; flat?: boolean; reserve?: number } {
+  if (h.batTypeCode === 4 || h.batTypeCode === 5) return { pct: h.batPctEnd, est: false, flat: true, reserve: Math.round((h.batVEnd - h.batWarn) * 100) / 100 };
   if (h.batTypeCode === 3) {
     const full = 1.4, lo = h.batCrit || 1.15;
     return { pct: Math.round(Math.max(0, Math.min(1, (h.batVEnd - lo) / (full - lo))) * 100), est: true };
   }
   return { pct: h.batPctEnd, est: false };
+}
+
+/** Vysvětlivka k typům baterií, u kterých Petrel zapisuje vždy 100 %. */
+function BatTypeNote({ code }: { code: number }) {
+  if (code === 4 || code === 5) return <p className="note">{`Procenta: Petrel u ${code === 4 ? "SAFT 3,6 V" : "Li-ion 3,7 V"} baterie zapisuje vždy 100 %. Napětí drží téměř stejné až do konce života a pak rychle klesne, proto se sleduje napětí a rezerva nad prahem varování. Když se rezerva začne mezi ponory zmenšovat, je čas na výměnu.`}</p>;
+  if (code === 3) return <p className="note">Procenta: Petrel u NiMH baterie zapisuje vždy 100 %. Procenta proto aplikace jen odhaduje z napětí mezi kritickým prahem a plně nabitým článkem (označeno „odhad“, v řádku „~“).</p>;
+  return null;
 }
 
 export function BatteryTiles() {
@@ -110,7 +119,7 @@ function BatPanel({ b }: { b: ReturnType<typeof useBatteries> }) {
   return (
     <section className={"panel " + lvl}>
       <button className="panel-h" onClick={toggle}>
-        <span className="ph-main">{lvl === "ok" ? "✓ " : lvl === "none" ? "" : "⚠ "}<span className={"c-" + pLvl}>{compName(h.serial)} {pp.est ? "~" : ""}{pp.pct} %</span>{isCC(h) ? b.head.map((x) => <span key={x.pos}> · <span className={"c-" + hLvl(x)}>Hlava {x.pos} {headTxt(x)}</span></span>) : null}</span>
+        <span className="ph-main">{lvl === "ok" ? "✓ " : lvl === "none" ? "" : "⚠ "}<span className={"c-" + pLvl}>{compName(h.serial)} {pp.flat ? `${h.batVEnd.toFixed(2).replace(".", DEC)} V` : `${pp.est ? "~" : ""}${pp.pct} %`}</span>{isCC(h) ? b.head.map((x) => <span key={x.pos}> · <span className={"c-" + hLvl(x)}>Hlava {x.pos} {headTxt(x)}</span></span>) : null}</span>
         <span className="ph-sub">{lvl === "ok" ? "Baterie v pořádku" : lvl === "none" ? "Baterie v hlavě nezadané" : "Baterie – upozornění"}</span>
         <span className="ph-arrow">{open ? "▴" : "▾"}</span>
       </button>
@@ -119,7 +128,8 @@ function BatPanel({ b }: { b: ReturnType<typeof useBatteries> }) {
           <div className={"pcell ptile " + (bad ? "bad" : b.petrelAlerts.length ? "warn" : "ok")}>
             <div className="pcell-h"><b className={"c-" + (bad ? "bad" : b.petrelAlerts.length ? "warn" : "ok")}>{compName(h.serial)}</b><span className={"pill " + (bad ? "bad" : b.petrelAlerts.length ? "warn" : "ok")}>{bad ? "Vyměnit" : b.petrelAlerts.length ? "Varování" : "V pořádku"}</span></div>
             <div className="kvline"><span>Typ</span><b>{h.batType}</b><span>Trend</span><b>{trend > 0.005 ? "↗" : trend < -0.005 ? "↘" : "→"} {trend >= 0 ? "+" : ""}{Math.round(trend * 1000)} mV</b></div>
-            <small>{h.batVStart.toFixed(2).replace(".", DEC)} → {h.batVEnd.toFixed(2).replace(".", DEC)} V v posledním ponoru · {pp.est ? `odhad z napětí ${pp.pct} % (NiMH procenta Petrel neukládá)` : `${pp.pct} % podle Petrelu`}</small>
+            <small>{h.batVStart.toFixed(2).replace(".", DEC)} → {h.batVEnd.toFixed(2).replace(".", DEC)} V v posledním ponoru · {pp.flat ? `rezerva ${pp.reserve!.toFixed(2).replace(".", DEC)} V nad prahem varování ${h.batWarn.toFixed(2).replace(".", DEC)} V` : pp.est ? `odhad z napětí ${pp.pct} % (NiMH procenta Petrel neukládá)` : `${pp.pct} % podle Petrelu`}</small>
+            <BatTypeNote code={h.batTypeCode} />
             {b.petrelAlerts.length ? b.petrelAlerts.map((a, i) => <div key={i} className={"reason " + a.level}>{a.text}</div>) : <div className="reason ok">✓ v pořádku{b.swapped ? " · výměna baterie zadaná ručně, platí do dalšího ponoru" : ""}</div>}
             {!b.guest && (b.petrelAlerts.length > 0 || b.swapped) && <button className="btn small" onClick={() => setBatSwap(h.serial, !b.swapped)}>{b.swapped ? "Zrušit „Baterii jsem vyměnil“" : "Baterii jsem vyměnil"}</button>}
           </div>
@@ -147,6 +157,7 @@ export function BatteriesScreen({ pos }: { pos?: number }) {
         <Card title={compName(b.last.h.serial)}>
           {b.petrelAlerts.map((a, i) => <AlertBox key={i} a={a} />)}
           <p>{b.last.h.batType} · práh varování {b.last.h.batWarn.toFixed(2)} V · kritický {b.last.h.batCrit.toFixed(2)} V</p>
+          <BatTypeNote code={b.last.h.batTypeCode} />
           <LineChart t={ms.map((m) => st.metas.indexOf(m) + 1)} height={170} xFmt={(v) => String(Math.round(v))}
             xTitle={(v) => `Ponor ${v} (${fmtDate(st.metas[v - 1].start)}, ${st.metas[v - 1].h.batType})`}
             series={[{ label: "Na začátku", color: "#4fc3f7", values: ms.map((m) => m.h.batVStart), unit: "V", width: 2 }, { label: "Minimum v ponoru", color: "#ffb74d", values: ms.map((m) => m.sum.batVMin), unit: "V" }]} />
