@@ -47,6 +47,23 @@ ok(d.h.scrubTotalMin === 420 && d.h.scrubLeftEndMin === 415, "scrubber");
 const s = summarize(d);
 ok(s.avgDepth > 10 && s.ppo2Max === 1.4, "souhrn");
 ok(injections(d).length >= 3, "odhad vstřiků");
+ok(d.h.batVStart === 1.5 && d.h.batVEnd === 1.48 && d.h.batWarn === 1.38 && d.h.batCrit === 1.35 && d.s.bv[0] === 1.49, "baterie 1,5 V (horní bajt 0)");
+{
+  // SAFT 3,6 V: napětí a prahy jsou u16 v setinách V (3,42 V = 1 × 256 + 86) – log Petrelu 2 z 19. 12. 2026
+  const r2 = recs.map((r) => {
+    const c = r.slice();
+    if (c[0] === 0x14) { c.set(be16(342), 5); c[9] = 4; c.set(be16(318), 11); c.set(be16(304), 13); }
+    if (c[0] === 0x24) c.set(be16(341), 5);
+    if (c[0] === 0x01) c.set(be16(340), 17);
+    return c;
+  });
+  const raw3 = new Uint8Array(r2.length * 32); r2.forEach((r, i) => raw3.set(r, i * 32));
+  const g3 = gzipSync(raw3), b3 = new Uint8Array(4 + g3.length + 64);
+  b3.set([raw3.length & 255, (raw3.length >> 8) & 255, (raw3.length >> 16) & 255, 0], 0); b3.set(g3, 4);
+  const d3 = await decodeDive({ id: "saft", blob: b3 });
+  ok(d3.h.batVStart === 3.42 && d3.h.batVEnd === 3.41 && d3.h.batWarn === 3.18 && d3.h.batCrit === 3.04 && d3.s.bv[0] === 3.4 && d3.h.batType === "SAFT 3,6 V", "baterie SAFT 3,6 V (u16)");
+  ok(!alerts([d3.h], START + 86400, DEFAULT_THRESHOLDS).some((a) => a.kind === "battery"), "SAFT 3,42 V nad prahem 3,18 V → bez upozornění");
+}
 const al = alerts([{ ...d.h, batVStart: 1.39, batVEnd: 1.36 }], START + 20 * 86400, DEFAULT_THRESHOLDS);
 ok(al.some((a) => a.title === "Slabá baterie"), "upozornění na baterii");
 

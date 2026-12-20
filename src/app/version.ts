@@ -1,9 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.48.19";
+export const APP_VERSION = "1.48.20";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.48.20", date: "2026-12-20", title: "Oprava napětí 3,6 V a 3,7 V baterií", items: [
+    "Napětí baterie Petrelu a prahy varování se u SAFT 3,6 V a Li-ion 3,7 V (Peregrine) četly špatně (např. 0,86 V místo 3,42 V). Opraveno i zpětně u uložených ponorů.",
+    "Typy baterií SAFT 3,6 V a Li-ion 3,7 V se zobrazují názvem; místo procent (Petrel u nich zapisuje vždy 100 %) napětí a rezerva nad prahem varování.",
+    "V detailu baterie vysvětlivka, proč procenta u SAFT, Li-ion a NiMH nejsou spolehlivá.",
+  ] },
   { version: "1.48.19", date: "2026-12-19", title: "Seznam ponorů: hledání nahoře, Filtry", items: [
     "Seznam ponorů: nahoře hledání a přepínač zobrazení, pod ním hodnocení, výběr a nové tlačítko Filtry – rozbalí plyny, tagy, parťáky a řazení. Počet aktivních filtrů je vidět na tlačítku.",
     "Kde jsem na Přehledu: nová ikona umístění.",

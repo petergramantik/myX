@@ -105,7 +105,10 @@ export function aiRoles(O6: Uint8Array | undefined, t1: (number | null)[], t2: (
   // bez jmen (výchozí T1/T2, starší firmware) roli spolehlivě poznat nejde (ověřeno na starších logech) – nevyužít
   return null;
 }
-export const BAT_TYPES: Record<number, string> = { 1: "Alkalická 1,5 V", 2: "Lithiová 1,5 V", 3: "NiMH 1,2 V" };
+// 4 = SAFT 3,6 V (Petrel 2, LS 14500), 5 = Li-ion 3,7 V (Peregrine) – obojí ověřeno logy (prahy 3,18/3,04 V a 3,6/3,5 V)
+export const BAT_TYPES: Record<number, string> = { 1: "Alkalická 1,5 V", 2: "Lithiová 1,5 V", 3: "NiMH 1,2 V", 4: "SAFT 3,6 V", 5: "Li-ion 3,7 V" };
+/** Typy baterií, u kterých Petrel zapisuje vždy 100 % – procenta nejsou spolehlivá. */
+export const BAT_NO_PCT = new Set([3, 4, 5]);
 const EVN: Record<number, string> = {
   11: "Začátek ponoru", 46: "ID záznamu", 0: "Varování zobrazeno", 1: "Varování potvrzeno / zmizelo", 2: "Varování potvrzeno tlačítkem", 19: "Výběr plynu (P)", 22: "Uložení kurzu (?)",
   9: "Alarm spuštěn (maska)", 10: "Alarm ukončen (maska)",
@@ -186,8 +189,8 @@ export async function decodeDive(raw: { id: string; blob: Uint8Array }, opts: De
     gfLo: O[4], gfHi: O[5], spLo: O[17] / 100, spHi: O[18] / 100,
     ocGases: [0, 1, 2, 3, 4].map(gas).filter(Boolean), ccGases: [5, 6, 7, 8, 9].map(gas).filter(Boolean),
     cnsStart: u16(O, 10), cnsEnd: u16(C, 10), surfP, surfPEnd: u16(C1, 16), salinity,
-    batType: BAT_TYPES[O4[9]] ?? `typ ${O4[9]}`, batTypeCode: O4[9], batVStart: O4[6] / 100, batVEnd: C4[6] / 100,
-    batPctStart: O4[8], batPctEnd: C4[8], batWarn: O4[12] / 100, batCrit: O4[14] / 100,
+    batType: BAT_TYPES[O4[9]] ?? `typ ${O4[9]}`, batTypeCode: O4[9], batVStart: u16(O4, 5) / 100, batVEnd: u16(C4, 5) / 100, // napětí v setinách V jako u16 (3,6 V baterie > 2,55 V)
+    batPctStart: O4[8], batPctEnd: C4[8], batWarn: u16(O4, 11) / 100, batCrit: u16(O4, 13) / 100,
     scrubTotalMin: Math.round(u16(O6, 1) / 60), scrubLeftStartMin: Math.round(u16(O6, 3) / 60), scrubLeftEndMin: Math.round(u16(C6, 3) / 60),
     onTimeH: Math.round(u24(C6, 7) / 360) / 10, logVersion: O4[16], rateS, serial: H[0xff] ? u32(H[0xff], 2) : 0, autoInc: u16(O1, 30),
   };
@@ -209,7 +212,7 @@ export async function decodeDive(raw: { id: string; blob: Uint8Array }, opts: De
       s.t.push(Math.round(n * rateS)); s.depth.push(dep); s.ceil.push(r[24]); s.stop.push(u16(r, 3)); s.stopt.push(r[10]);
       s.tts.push(u16(r, 5)); s.at5.push(r[27]); s.ppo2.push(r[7] / 100); s.mv1.push(r[13]); s.mv2.push(r[15]); s.mv3.push(r[16]);
       s.sp.push(r[19] / 100); s.temp.push((r[14] << 24) >> 24); s.cns.push(r[23]); s.gf99.push(r[25] === 255 ? null : r[25]);
-      s.o2.push(r[8]); s.he.push(r[9]); s.st.push(r[12]); s.bv.push(r[18] / 100); s.bp.push(r[11]);
+      s.o2.push(r[8]); s.he.push(r[9]); s.st.push(r[12]); s.bv.push(u16(r, 17) / 100); s.bp.push(r[11]);
       s.dil.push(null); s.o2p.push(null); s.co2raw.push(null); s.co2.push(null);
       // bezdrátové vysílače tlaku (AI): T1 bajty 28–29, T2 bajty 20–21, 2 psi, ≥ 0xFFF0 = bez spojení
       ai1.push(aiBar(r, 28)); ai2.push(aiBar(r, 20));

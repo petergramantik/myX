@@ -1602,9 +1602,16 @@ export const EN: Record<string, string> = {
 "Filtry": "Filters",
 "Seznam ponorů: nahoře hledání a přepínač zobrazení, pod ním hodnocení, výběr a nové tlačítko Filtry – rozbalí plyny, tagy, parťáky a řazení. Počet aktivních filtrů je vidět na tlačítku.": "Dive list: search and view toggle on top, below them rating, selection and a new Filters button – it expands gases, tags, buddies and sorting. The number of active filters shows on the button.",
 "Kde jsem na Přehledu: nová ikona umístění.": "Where am I on the Overview: new location icon.",
+"SAFT 3,6 V": "SAFT 3.6 V",
+"Procenta: Petrel u NiMH baterie zapisuje vždy 100 %. Procenta proto aplikace jen odhaduje z napětí mezi kritickým prahem a plně nabitým článkem (označeno „odhad“, v řádku „~“).": "Percent: Petrel always logs 100 % for a NiMH battery, so the app only estimates the percent from the voltage between the critical threshold and a fully charged cell (marked “estimate”, “~” in the row).",
+"Li-ion 3,7 V": "Li-ion 3.7 V",
+"Napětí baterie Petrelu a prahy varování se u SAFT 3,6 V a Li-ion 3,7 V (Peregrine) četly špatně (např. 0,86 V místo 3,42 V). Opraveno i zpětně u uložených ponorů.": "The Petrel battery voltage and warning thresholds were read wrongly for SAFT 3.6 V and Li-ion 3.7 V (Peregrine), e.g. 0.86 V instead of 3.42 V. Fixed, also for stored dives.",
+"Typy baterií SAFT 3,6 V a Li-ion 3,7 V se zobrazují názvem; místo procent (Petrel u nich zapisuje vždy 100 %) napětí a rezerva nad prahem varování.": "SAFT 3.6 V and Li-ion 3.7 V battery types are shown by name; instead of percent (Petrel always logs 100 % for them) voltage and the reserve above the warning threshold.",
+"V detailu baterie vysvětlivka, proč procenta u SAFT, Li-ion a NiMH nejsou spolehlivá.": "The battery detail explains why percent is not reliable for SAFT, Li-ion and NiMH.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Oprava napětí 3,6 V a 3,7 V baterií": "Fix for 3.6 V and 3.7 V battery voltage",
 "Seznam ponorů: hledání nahoře, Filtry": "Dive list: search on top, Filters",
 "Tlačítka vždy vedle sebe": "Buttons always side by side",
 "Tlačítka u čidel": "Sensor buttons",
@@ -1753,6 +1760,9 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"rezerva {0} V nad prahem varování {1} V": "reserve {0} V above the warning threshold {1} V",
+"Procenta: Petrel u {0} baterie zapisuje vždy 100 %. Napětí drží téměř stejné až do konce života a pak rychle klesne, proto se sleduje napětí a rezerva nad prahem varování. Když se rezerva začne mezi ponory zmenšovat, je čas na výměnu.": "Percent: Petrel always logs 100 % for a {0} battery. The voltage stays almost the same until the end of its life and then drops quickly, so the voltage and the reserve above the warning threshold are tracked. When the reserve starts shrinking between dives, it's time to replace it.",
+
 "Z ponoru č. {0}": "From dive no. {0}",
 "{0}. ponor": "dive {0}",
 "Sloučit lokalitu „{0}“ do „{1}“? Ponory přejdou pod „{2}“ a „{3}“ zůstane jako alias.": "Merge site “{0}” into “{1}”? Dives move to “{2}” and “{3}” stays as an alias.",

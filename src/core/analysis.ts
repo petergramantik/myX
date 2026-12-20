@@ -1,3 +1,4 @@
+import { BAT_NO_PCT } from "./shearwater";
 // Odvozené hodnoty: souhrn ponoru, kalibrace čidel, odhad vstřiků solenoidu, upozornění.
 import { DEC, LOC } from "../app/i18n";
 import { isCC } from "./rig";
@@ -688,7 +689,7 @@ const withSteps = (text: string, steps: string[]) => (steps.length ? `${text}\n�
  *  u lithiové a alkalické skok procent o ≥ 25 b. (napětí lithiové baterie se po odpočinku samo zvedne až o 0,15 V). */
 export function batSwapped(prev: Header, cur: Header): boolean {
   if (prev.batTypeCode !== cur.batTypeCode) return true;
-  if (cur.batTypeCode === 3) return cur.batVStart - prev.batVEnd >= 0.08 && cur.batVStart - prev.batVStart >= 0.05;
+  if (cur.batTypeCode === 3 || cur.batTypeCode === 4 || cur.batTypeCode === 5) return cur.batVStart - prev.batVEnd >= 0.08 && cur.batVStart - prev.batVStart >= 0.05;
   return cur.batPctStart - prev.batPctEnd >= 25;
 }
 
@@ -702,7 +703,7 @@ export function batSinceSwap(sorted: Header[]): Header[] {
 /** Text o výměně baterie mezi předchozím a tímto ponorem, jinak null. */
 export function batSwapInfo(prev: Header | undefined, cur: Header): Alert | null {
   if (!prev || !batSwapped(prev, cur)) return null;
-  const pct = (h: Header, v: number, p: number) => `${v.toFixed(2).replace(".", DEC)} V${h.batTypeCode !== 3 ? ` / ${p} %` : ""}`;
+  const pct = (h: Header, v: number, p: number) => `${v.toFixed(2).replace(".", DEC)} V${!BAT_NO_PCT.has(h.batTypeCode) ? ` / ${p} %` : ""}`;
   return { level: "info", title: "Baterie vyměněna", kind: "battery", text: `${prev.batTypeCode !== cur.batTypeCode ? `${prev.batType} → ${cur.batType}, ` : ""}${pct(prev, prev.batVEnd, prev.batPctEnd)} → ${pct(cur, cur.batVStart, cur.batPctStart)} proti předchozímu ponoru.` };
 }
 
