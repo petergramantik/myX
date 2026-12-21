@@ -220,7 +220,7 @@ export function PrepCard({ prep, onChange, real, closed, cc = true, diveId, foot
     const cur = rbCur(key), tk = cur ? st.lb.tanks?.[cur.id] : undefined, mg = cur ? barBefore(st.lb, cur.id, t0) : undefined;
     const r = real?.[key], rr = r != null && r >= CLOSED ? Math.round(r) : null;
     const ob = meta ? onboardPress(meta, p, key) : null;
-    const endKey = key === "o2" ? "o2End" : "dilEnd";
+    const endKey = (key === "o2" ? "o2End" : "dilEnd") as "o2End" | "dilEnd";
     const start = rr ?? p[key], end = ob?.src === "log" ? ob.end : p[endKey];
     const miss = (rr == null && p[key] == null) || (post && ob?.src !== "log" && p[endKey] == null);
     return { cur, tk, mg, rr, ob, endKey, start, end, miss };

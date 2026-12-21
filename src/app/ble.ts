@@ -1,5 +1,5 @@
 // Stažení ponorů ze Shearwater přes Web Bluetooth (Chrome na Androidu). Protokol v core/swproto.ts.
-import type { RawDive } from "../core/shearwater";
+import type { RawDive } from "../core/dive";
 import { download, downloadDive, setDownloadLog, type DiveState, ID_FIRMWARE, ID_LOGUPLOAD, ID_MODEL, ID_SERIAL, MANIFEST_ADDR, MANIFEST_SIZE, parseManifest, rdbi, SlipReader, slipFrames, SW_MODELS, SW_SERVICE, SW_SERVICE_V2, unwrapResponse, wrapBlob, wrapRequest, type Proto } from "../core/swproto";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

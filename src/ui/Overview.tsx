@@ -317,7 +317,7 @@ function BatteryMini() {
   const h = b.last?.h;
   return (
     <div className="batmini">
-      <div><span>{h ? compName(h.serial) : "Počítač"}</span><br />{h ? `${h.batVStart.toFixed(2).replace(".", DEC)} → ${h.batVEnd.toFixed(2).replace(".", DEC)} V` : "–"}</div>
+      <div><span>{h ? compName(h.serial) : "Počítač"}</span><br />{h?.bat ? `${h.bat.vStart.toFixed(2).replace(".", DEC)} → ${h.bat.vEnd.toFixed(2).replace(".", DEC)} V` : "–"}</div>
       {!b.guest && h && isCC(h) && b.head.map((x) => <div key={x.pos}><span>Hlava {x.pos}</span>{x.cur ? `${num(x.minutes / 60, 1)} h` : "–"}</div>)}
     </div>
   );

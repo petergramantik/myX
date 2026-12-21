@@ -11,7 +11,7 @@ const CO2_FLAG = /^(Alarm CO₂|Vysoké CO₂)/;
 
 /** Ponor (souhrn) → údaje pro náplně scrubberu. */
 export const scrubDiveOfMeta = (m: Meta): ScrubDive => ({
-  id: m.id, start: m.h.start, diveS: m.h.diveTimeS, total: m.h.scrubTotalMin, leftStart: m.h.scrubLeftStartMin, leftEnd: m.h.scrubLeftEndMin,
+  id: m.id, start: m.h.start, diveS: m.h.diveTimeS, total: m.h.scrub?.totalMin ?? 0, leftStart: m.h.scrub?.leftStartMin ?? 0, leftEnd: m.h.scrub?.leftEndMin ?? 0,
   co2Max: m.sum.co2Bad ? null : m.sum.co2Max, co2Flag: !!m.warns?.some((w) => CO2_FLAG.test(w.title)),
   coldMin: m.sum.coldMin, deepMin: m.sum.deepMin,
 });

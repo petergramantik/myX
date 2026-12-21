@@ -1,5 +1,5 @@
 // Spojené ponory: jeden ponor z víc záznamů počítače (bazén se stejným číslem, krátký suchý přechod v jeskyni…).
-import type { Dive } from "./shearwater";
+import { has, type Dive } from "./dive";
 
 export interface SegMeta { id: string; start: number; cnum?: number; h: { serial?: number; diveTimeS: number } }
 
@@ -54,6 +54,11 @@ export function mergeDives(ds: Dive[]): Dive & { segs?: { from: number; to: numb
     tissues.push(...d.tissues.map((x) => ({ ...x, t: x.t + off })));
   }
   const last = ds[ds.length - 1];
-  const h = { ...ds[0].h, maxDepth: Math.max(...ds.map((d) => d.h.maxDepth)), diveTimeS: last.h.start - t0 + last.h.diveTimeS, end: last.h.end };
-  return { ...ds[0], h, s: s as unknown as Dive["s"], events, alarms, buttons, tissues, segs, surf };
+  const f = ds[0].h, l = last.h;
+  // stav na konci (baterie, scrubber, CNS, tlak) z poslední části; schopnosti jen ty, které mají všechny části
+  const h: Dive["h"] = { ...f, maxDepth: Math.max(...ds.map((d) => d.h.maxDepth)), diveTimeS: l.start - t0 + l.diveTimeS, end: l.end, cnsEnd: l.cnsEnd, surfPEnd: l.surfPEnd,
+    ...(f.bat && l.bat ? { bat: { ...f.bat, vEnd: l.bat.vEnd, pctEnd: l.bat.pctEnd } } : {}),
+    ...(f.scrub && l.scrub ? { scrub: { ...f.scrub, leftEndMin: l.scrub.leftEndMin } } : {}) };
+  const caps = Object.fromEntries(Object.keys(ds[0].caps || {}).map((k) => [k, ds.every((d) => has(d, k as keyof Dive["caps"]))])) as unknown as Dive["caps"];
+  return { ...ds[0], h, s: s as unknown as Dive["s"], events, alarms, buttons, tissues, caps, segs, surf };
 }

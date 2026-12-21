@@ -1638,10 +1638,15 @@ export const EN: Record<string, string> = {
 "Nová adresa ›": "New address ›",
 "Aplikace se přestěhovala na relog.divers.tv. Na staré adrese oznámení se zálohou a odkazem; data přeneseš zálohou (Nastavení → Data). Aplikaci na ploše nainstaluj znovu z nové adresy.": "The app moved to relog.divers.tv. The old address shows a notice with a backup and a link; move your data with a backup (Settings → Data). Reinstall the home-screen app from the new address.",
 "Po posledním ponoru překalibrováno – upozornění „podhodnocuje“ (oříznutá nula) je skryté, dokud nerozhodne další ponor.": "Recalibrated after the last dive – the “under-reads” warning (clipped zero) is hidden until the next dive decides.",
+"Jádro aplikace přestavěno: logy se převádějí do společného modelu ponoru, dekódování Shearwater je samostatný adaptér – další výrobci (např. Divesoft) půjdou přidat bez zásahu do analýz.": "App core rebuilt: logs are converted into a common dive model, Shearwater decoding is a separate adapter – other manufacturers (e.g. Divesoft) can be added without touching the analyses.",
+"Analýzy se řídí tím, co log obsahuje: chybí-li v logu údaj (napětí čidel, setpoint, CO₂, tlačítka), příslušná analýza se skryje místo chybného výsledku.": "Analyses follow what the log contains: when a value is missing (cell voltages, setpoint, CO₂, buttons), the related analysis is hidden instead of showing a wrong result.",
+"Spojený ponor (víc záznamů počítače) bere stav baterie, scrubberu a CNS na konci z poslední části.": "A merged dive (several computer records) takes the end battery, scrubber and CNS state from the last part.",
+"Všechny výsledky analýz ověřeny na 339 ponorech proti předchozí verzi – beze změny. Ponory se po spuštění jednou přepočítají.": "All analysis results verified on 339 dives against the previous version – unchanged. Dives are recalculated once on start.",
 "Čidlo CO₂: po rekalibraci se upozornění „podhodnocuje“ (oříznutá nula) skryje, dokud nerozhodne další ponor.": "CO₂ sensor: after recalibration the “under-reads” warning (clipped zero) is hidden until the next dive decides.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Nové jádro: společný model ponoru": "New core: common dive model",
 "Rekalibrace CO₂ skryje „podhodnocuje“": "CO₂ recalibration hides “under-reads”",
 "Offline režim i na nové doméně": "Offline mode on the new domain too",
 "reLog na relog.divers.tv": "reLog at relog.divers.tv",

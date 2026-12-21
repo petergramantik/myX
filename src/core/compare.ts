@@ -2,7 +2,7 @@
 import { LOC } from "../app/i18n";
 import { hasDeco, isCC } from "./rig";
 import { co2Valid } from "./effort";
-import type { Dive } from "./shearwater";
+import type { Dive } from "./dive";
 import { atStop, tpt, dur, setpointChanges, o2Doses, summarize, cellSpread, pressureUse, dilDescent, type SpChange, type CellIssue } from "./analysis";
 import { co2Plausibility, effortOf } from "./effort";
 
@@ -96,7 +96,7 @@ export function diveStats(d: Dive, dev: SpDev = SP_DEV): DiveStats {
     po2All: w ? po2 / w : 0, po2Bottom: wb ? po2b / wb : 0, po2Deco: wd >= 60 ? po2d / wd : null, spErr: w ? err / w : 0, offMin: sd.below + sd.above,
     gf: `${d.h.gfLo}/${d.h.gfHi}`, ttsMax: Math.max(...s.tts), ceilMax: Math.max(...s.ceil), decoMin: s.t.filter((_, i) => inDive(d, i) && atStop(d, i)).length * (d.h.rateS || 5) / 60, cnsEnd: d.h.cnsEnd,
     co2Max: sum.co2Max, co2Avg: co2.length && sum.co2Max != null ? co2.reduce((a, b) => a + b, 0) / co2.length : null, co2Alarms: d.alarms.filter((a) => a.kind === "co2").length,
-    scrubLeftStart: d.h.scrubLeftStartMin, dil: sum.dilUsed.split(",")[0] || "", dosesMan: doses.filter((x) => x.kind === "man").length, dosesSol: doses.filter((x) => x.kind === "sol").length,
+    scrubLeftStart: d.h.scrub?.leftStartMin ?? 0, dil: sum.dilUsed.split(",")[0] || "", dosesMan: doses.filter((x) => x.kind === "man").length, dosesSol: doses.filter((x) => x.kind === "sol").length,
     tempMin: sum.tempMin, btnN: sum.btnN,
     inert: ambI - po2I, ambInt: ambI, po2Int: po2I,
     cc: isCC(d.h), deco: hasDeco(d.h),
@@ -326,7 +326,7 @@ function groupSections0(names: string[], st: DiveStats[]): Section[] {
   const ups = st.map((s) => s.spUp?.t ?? null).filter((x): x is number => x != null);
   const upAvg = ups.length ? ups.reduce((a, b) => a + b, 0) / ups.length : null;
   const mk = (key: string, items: [number, string][], head?: string): Section => {
-    const lv = items.reduce((m, [l]) => Math.max(m, l), 0) as 0 | 1 | 2;
+    const lv = items.reduce<number>((m, [l]) => Math.max(m, l), 0) as 0 | 1 | 2;
     return sec(key, lv, [...(head ? [head] : []), ...items.map(([, t]) => t)]);
   };
   const deco: [number, string][] = [];

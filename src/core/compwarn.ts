@@ -1,4 +1,4 @@
-import type { Dive } from "./shearwater";
+import type { Dive } from "./dive";
 
 /** Jistota významu příznaku: ✓ potvrzeno daty, P pravděpodobně, ? hypotéza. */
 export type Certainty = "✓" | "P" | "?";
@@ -70,7 +70,7 @@ export function computerWarnings(d: Dive): CompWarn[] {
 /** Číslo čidla, které se v čase t nejvíc odchyluje od mediánu (pro „vyřazené čidlo“ bez čísla v logu). */
 export function deviatingCell(d: Dive, t: number): { cell: number; pct: number } | null {
   const s = d.s;
-  let best: { cell: number; pct: number } | null = null;
+  let best = null as { cell: number; pct: number } | null;
   for (let i = 0; i < s.t.length; i++) {
     if (s.t[i] < t - 120 || s.t[i] > t + 10) continue;
     const m = [s.mv1[i], s.mv2[i], s.mv3[i]];

@@ -1,11 +1,10 @@
-import { BAT_NO_PCT } from "./shearwater";
 // Odvozené hodnoty: souhrn ponoru, kalibrace čidel, odhad vstřiků solenoidu, upozornění.
 import { DEC, LOC } from "../app/i18n";
 import { isCC } from "./rig";
 import { computerWarnings, deviatingCell, type CompWarn } from "./compwarn";
 import { co2BadRanges, co2Plausibility, co2Valid, dilVents, effortOf, gasDensity, o2RateWindows, workloadBase, type EffortBase } from "./effort";
 import { boProfile, type BoProfile } from "./bailout";
-import type { Dive, Header } from "./shearwater";
+import { has, type Dive, type Header } from "./dive";
 import { scrubState, type FillSrc, type ScrubDive } from "./scrubber";
 import { ocSegments, ocSegText, type OcSeg } from "./ocswitch";
 
@@ -166,6 +165,7 @@ function offMain(d: Dive): number {
 }
 /** Potvrzení první položky menu (levé → menu, pravé → zpět na hlavní) = ruční přepnutí setpointu na Petrelu. */
 export function menuSelects(d: Dive): number[] {
+  if (!has(d, "buttons")) return [];
   const b = d.buttons, out: number[] = [];
   b.forEach((x, i) => {
     if (x.btn === 1 && x.from === SCR_MENU && x.to === SCR_MAIN && b.slice(Math.max(0, i - 3), i).some((y) => y.btn === 2 && y.from === SCR_MAIN && y.to === SCR_MENU && x.t - y.t < 15)) out.push(x.t);
@@ -177,6 +177,7 @@ export function menuSelects(d: Dive): number[] {
 export interface SpChange { t: number; from: number; to: number; depth: number; manual: boolean }
 /** Přepnutí setpointu ze vzorků; „ručně“, pokud mu 0–25 s předcházelo potvrzení v menu Petrelu. */
 export function setpointChanges(d: Dive): SpChange[] {
+  if (!has(d, "sp")) return [];
   const s = d.s, sel = menuSelects(d), out: SpChange[] = [];
   for (let j = 1; j < s.sp.length; j++) {
     if (s.sp[j] === s.sp[j - 1] || s.t[j] > d.h.diveTimeS) continue;
@@ -459,6 +460,7 @@ export const round = (v: number, d = 0) => Math.round(v * 10 ** d) / 10 ** d;
 
 /** Kalibrace čidel odvozená z průměrného pO₂ (bar/mV): medián poměru přes ponor. */
 export function cellCalibration(d: Dive): [number | null, number | null, number | null] {
+  if (!has(d, "cellsMv")) return [null, null, null]; // log bez mV jednotlivých čidel
   const s = d.s;
   return ([s.mv1, s.mv2, s.mv3] as number[][]).map((mv) => {
     const r: number[] = [];
@@ -507,14 +509,15 @@ const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString(LOC, { ti
 /** Datum náplně scrubberu: nejnovější ponor, kde počítadlo začínalo na plné hodnotě. */
 export function scrubberFill(hs: Header[]): Header | null {
   const sorted = [...hs].sort((a, b) => a.start - b.start);
-  for (let i = sorted.length - 1; i >= 0; i--) if (sorted[i].scrubLeftStartMin >= sorted[i].scrubTotalMin - 1) return sorted[i];
+  for (let i = sorted.length - 1; i >= 0; i--) { const sc = sorted[i].scrub; if (sc && sc.leftStartMin >= sc.totalMin - 1) return sorted[i]; }
   return null;
 }
 
 export interface ScrubberInfo { left: number; total: number; pct: number; fill: number | null; days: number | null; src: FillSrc; resetMissed: boolean; alerts: Alert[] }
 
 /** Hlavička ponoru → údaje pro výpočet náplní scrubberu. */
-export const scrubDiveOf = (h: Header, id = String(h.start)): ScrubDive => ({ id, start: h.start, diveS: h.diveTimeS, total: h.scrubTotalMin, leftStart: h.scrubLeftStartMin, leftEnd: h.scrubLeftEndMin });
+/** Bez časovače v logu (jiný výrobce) total 0 = jen ruční výměny. */
+export const scrubDiveOf = (h: Header, id = String(h.start)): ScrubDive => ({ id, start: h.start, diveS: h.diveTimeS, total: h.scrub?.totalMin ?? 0, leftStart: h.scrub?.leftStartMin ?? 0, leftEnd: h.scrub?.leftEndMin ?? 0 });
 /** Ruční výměny: jedno datum (starší nastavení) nebo seznam. */
 export const manualList = (m?: number | number[] | null): number[] => (m == null ? [] : Array.isArray(m) ? m : [m]);
 
@@ -664,9 +667,8 @@ export function resolutionSteps(d: Dive, from: number, to: number | null, kind: 
   if (acts && kind !== "cell") for (const [arr, g] of [[s.o2p, "O₂"], [s.dil, "diluent"]] as const) for (const v of pressureAnalysis(s.t, arr, d.h.diveTimeS).valve) if (inW(v.t)) out.push({ t: v.t, x: `on-board ${g} ${v.kind === "open" ? "otevřena" : "zavřena – přechod na externí"} (${v.from} → ${v.to} bar)` });
   if (acts) for (let i = 1; i < s.t.length; i++) if (inW(s.t[i]) && s.sp[i - 1] >= 0.3 && s.sp[i] < 0.05 && s.depth[i] > 2) { out.push({ t: s.t[i], x: "přechod na OC (P)" }); break; }
   if (!alarmKind && to != null && to < d.h.diveTimeS && Math.abs(to - acked) > 2) {
-    const i = at(to);
-    const val = kind === "co2" ? `CO₂ ${nf(s.co2[i] ?? 0, 1)} mbar` : kind === "po2high" || kind === "po2low" ? `pO₂ ${nf(s.ppo2[i])} bar` : "";
-    out.push({ t: to, x: `${kind === "press" || kind === "cell" || kind === "other" ? "varování skončilo" : "alarm skončil"}${val ? ` (${val})` : ""}` });
+    // sem se dostanou jen varování (press, cell, other) – alarmy CO₂/pO₂ mají vlastní větev výše
+    out.push({ t: to, x: "varování skončilo" });
   }
   if (kind === "co2" && co2BadRanges(d).some((r) => from >= r.from - 30 && from <= r.to)) out.push({ t: from + 0.5, x: "čidlo CO₂ nejspíš chybné (P)" });
   if (kind === "po2high") {
@@ -688,9 +690,12 @@ const withSteps = (text: string, steps: string[]) => (steps.length ? `${text}\n�
 /** Byla mezi dvěma ponory vyměněna baterie Petrelu? Jiný typ; u NiMH (procenta vždy 100) skok napětí na začátku o ≥ 0,08 V;
  *  u lithiové a alkalické skok procent o ≥ 25 b. (napětí lithiové baterie se po odpočinku samo zvedne až o 0,15 V). */
 export function batSwapped(prev: Header, cur: Header): boolean {
-  if (prev.batTypeCode !== cur.batTypeCode) return true;
-  if (cur.batTypeCode === 3 || cur.batTypeCode === 4 || cur.batTypeCode === 5) return cur.batVStart - prev.batVEnd >= 0.08 && cur.batVStart - prev.batVStart >= 0.05;
-  return cur.batPctStart - prev.batPctEnd >= 25;
+  const p = prev.bat, c = cur.bat;
+  if (!p || !c) return false;
+  if (p.code !== c.code) return true;
+  // procenta nespolehlivá (NiMH, SAFT, Li-ion – počítač zapisuje stále 100 %): podle napětí
+  if (c.noPct) return c.vStart - p.vEnd >= 0.08 && c.vStart - p.vStart >= 0.05;
+  return c.pctStart - p.pctEnd >= 25;
 }
 
 /** Ponory od poslední výměny baterie (seřazené podle času, včetně posledního). */
@@ -703,8 +708,9 @@ export function batSinceSwap(sorted: Header[]): Header[] {
 /** Text o výměně baterie mezi předchozím a tímto ponorem, jinak null. */
 export function batSwapInfo(prev: Header | undefined, cur: Header): Alert | null {
   if (!prev || !batSwapped(prev, cur)) return null;
-  const pct = (h: Header, v: number, p: number) => `${v.toFixed(2).replace(".", DEC)} V${!BAT_NO_PCT.has(h.batTypeCode) ? ` / ${p} %` : ""}`;
-  return { level: "info", title: "Baterie vyměněna", kind: "battery", text: `${prev.batTypeCode !== cur.batTypeCode ? `${prev.batType} → ${cur.batType}, ` : ""}${pct(prev, prev.batVEnd, prev.batPctEnd)} → ${pct(cur, cur.batVStart, cur.batPctStart)} proti předchozímu ponoru.` };
+  const p = prev.bat!, c = cur.bat!;
+  const pct = (b: NonNullable<Header["bat"]>, v: number, x: number) => `${v.toFixed(2).replace(".", DEC)} V${!b.noPct ? ` / ${x} %` : ""}`;
+  return { level: "info", title: "Baterie vyměněna", kind: "battery", text: `${p.code !== c.code ? `${p.type} → ${c.type}, ` : ""}${pct(p, p.vEnd, p.pctEnd)} → ${pct(c, c.vStart, c.pctStart)} proti předchozímu ponoru.` };
 }
 
 export function alerts(hs: Header[], nowLocal: number, th: Thresholds, manualFill?: number | number[] | null, batSwap?: number | null): Alert[] {
@@ -725,15 +731,17 @@ export function alerts(hs: Header[], nowLocal: number, th: Thresholds, manualFil
   }
   // baterie: jen ponory od poslední výměny (skok napětí / procent nahoru nebo jiný typ)
   if (batSwap != null && batSwap > last.start) return out; // ručně „Baterii jsem vyměnil“ po posledním ponoru
+  const lb = last.bat;
+  if (!lb) return out; // log bez baterie počítače
   const since = batSinceSwap(sorted);
-  const vs = since.map((h) => h.batVStart);
-  const warn = last.batWarn;
-  const lith = last.batTypeCode === 2 && last.batPctEnd > 0;
-  if (last.batVEnd <= warn || last.batVStart <= warn + th.batMarginV || (lith && last.batPctEnd <= 25)) {
-    out.push({ kind: "battery", level: last.batVEnd <= last.batCrit ? "bad" : "warn", title: "Slabá baterie", text: `Napětí na začátku ${last.batVStart.toFixed(2)} V, na konci ${last.batVEnd.toFixed(2)} V${lith ? `, ${last.batPctEnd} %` : ""}, práh varování ${warn.toFixed(2)} V (${last.batType}).` });
+  const vs = since.map((h) => h.bat?.vStart ?? NaN).filter((v) => Number.isFinite(v));
+  const warn = lb.warn;
+  const lith = lb.kind === "lith" && lb.pctEnd > 0;
+  if (lb.vEnd <= warn || lb.vStart <= warn + th.batMarginV || (lith && lb.pctEnd <= 25)) {
+    out.push({ kind: "battery", level: lb.vEnd <= lb.crit ? "bad" : "warn", title: "Slabá baterie", text: `Napětí na začátku ${lb.vStart.toFixed(2)} V, na konci ${lb.vEnd.toFixed(2)} V${lith ? `, ${lb.pctEnd} %` : ""}, práh varování ${warn.toFixed(2)} V (${lb.type}).` });
   } else if (lith) {
     // lithiová: napětí je ploché a pak náhle spadne – rozhodují procenta z Petrelu
-    if (last.batPctEnd < 50) out.push({ kind: "battery", level: "warn", title: "Baterie slábne", text: `Petrel hlásí ${last.batPctEnd} % (${last.batVEnd.toFixed(2)} V). U lithiové baterie napětí drží a pak rychle spadne – připrav náhradní.` });
+    if (lb.pctEnd < 50) out.push({ kind: "battery", level: "warn", title: "Baterie slábne", text: `Petrel hlásí ${lb.pctEnd} % (${lb.vEnd.toFixed(2)} V). U lithiové baterie napětí drží a pak rychle spadne – připrav náhradní.` });
   } else if (vs.length >= 3) {
     const n = Math.min(vs.length, 6), w = vs.slice(-n);
     const slope = (w[n - 1] - w[0]) / (n - 1);
@@ -900,11 +908,12 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
   if (ndl.length) out.push({ level: "info", title: `Nízké NDL${ndl.length > 1 ? ` – ${ndl.length}×` : ""}`, text: ndl.map((w) => `${mmss(w.start)} (${ackTxt(w)}${w.how === "ack" ? `, za ${dur(w.end! - w.start)}` : ""})`).join(", ") + "." });
   // baterie Petrelu v tomto ponoru
   const bvs = d.s.bv.filter((v) => v > 0);
-  if (bvs.length && d.h.batWarn > 0) { const bmin = Math.min(...bvs), V = (v: number) => v.toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const lim = bmin < d.h.batCrit ? d.h.batCrit : d.h.batWarn, bi = d.s.bv.findIndex((v) => v > 0 && v < lim), bt = d.s.t[Math.max(0, bi)];
+  const hb = d.h.bat;
+  if (bvs.length && hb && hb.warn > 0) { const bmin = Math.min(...bvs), V = (v: number) => v.toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const lim = bmin < hb.crit ? hb.crit : hb.warn, bi = d.s.bv.findIndex((v) => v > 0 && v < lim), bt = d.s.t[Math.max(0, bi)];
     const blk: AlertBlock[] = [{ head: "", steps: [], from: bt, to: bt + 60, chart: "temp" }], when = bi <= 0 || bt <= 30 ? "pod prahem už od začátku ponoru" : `pod práh poprvé v ${tpt(bt)}`;
-    if (bmin < d.h.batCrit) out.push({ level: "bad", title: "Kritická baterie", text: `Napětí kleslo na ${V(bmin)} V (kritický práh ${V(d.h.batCrit)} V), ${when}.`, blocks: blk });
-    else if (bmin < d.h.batWarn) out.push({ level: "warn", title: "Slabá baterie", text: `Napětí kleslo na ${V(bmin)} V (práh varování ${V(d.h.batWarn)} V), ${when}.`, blocks: blk }); }
+    if (bmin < hb.crit) out.push({ level: "bad", title: "Kritická baterie", text: `Napětí kleslo na ${V(bmin)} V (kritický práh ${V(hb.crit)} V), ${when}.`, blocks: blk });
+    else if (bmin < hb.warn) out.push({ level: "warn", title: "Slabá baterie", text: `Napětí kleslo na ${V(bmin)} V (práh varování ${V(hb.warn)} V), ${when}.`, blocks: blk }); }
   const ph = lowPo2Phases(d);
   if (ph.surface) out.push({ level: "info", title: "Nízké pO₂ u hladiny", text: `Alarm nízkého pO₂ ${ph.surface}× při výstupu k hladině nebo po vynoření – pokles tlaku.` });
   for (const kind of ["co2", "po2high", "po2low"] as const) {
@@ -920,9 +929,10 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
       text: withSteps(`${as.length}× (${as.map((a) => `${mmss(a.start)}–${mmss(alarmEnd(d, a))}`).join(", ")}), celkem ${dur(tot)}.`, steps), blocks });
   }
   // scrubber vyčerpán během ponoru (časovač Petrelu)
-  if (d.h.scrubTotalMin > 0 && d.h.scrubLeftEndMin <= 0) {
-    const at0 = d.h.scrubLeftStartMin * 60;
-    out.push({ level: "bad", title: "Scrubber vyčerpán během ponoru", text: `${at0 <= 0 ? "Časovač scrubberu byl na nule už na začátku ponoru" : `Časovač scrubberu došel na nulu v ${tpt(at0)} (na začátku zbývalo ${hm(d.h.scrubLeftStartMin)})`}. Nezapomněl jsi obnovit stack time?`, blocks: [{ head: "", steps: [], from: Math.max(0, at0 - 60), to: Math.min(d.h.diveTimeS, at0 + 300), chart: "co2" }] });
+  const sct = d.h.scrub;
+  if (sct && sct.totalMin > 0 && sct.leftEndMin <= 0) {
+    const at0 = sct.leftStartMin * 60;
+    out.push({ level: "bad", title: "Scrubber vyčerpán během ponoru", text: `${at0 <= 0 ? "Časovač scrubberu byl na nule už na začátku ponoru" : `Časovač scrubberu došel na nulu v ${tpt(at0)} (na začátku zbývalo ${hm(sct.leftStartMin)})`}. Nezapomněl jsi obnovit stack time?`, blocks: [{ head: "", steps: [], from: Math.max(0, at0 - 60), to: Math.min(d.h.diveTimeS, at0 + 300), chart: "co2" }] });
   }
   // od určité chvíle jen ruční doplňování O₂ bez alarmu solenoidu
   if (cc && !d.alarms.some((a) => a.label.startsWith("Porucha solenoidu"))) {

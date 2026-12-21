@@ -13,7 +13,7 @@ export function partIds(m: Meta): string[] {
 }
 
 const save = (data: Uint8Array, name: string) => {
-  const f = new File([data], name, { type: "application/octet-stream" });
+  const f = new File([data as BlobPart], name, { type: "application/octet-stream" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   toast(`Uloženo: ${name}`);
 };
@@ -33,7 +33,7 @@ export async function shareDb(data: Uint8Array, name: string, what: string) {
   ]);
   if (k === "save") { save(data, db); return; }
   if (k !== "send") return;
-  const f = new File([data], db + ".txt", { type: "text/plain" });
+  const f = new File([data as BlobPart], db + ".txt", { type: "text/plain" });
   try { await navigator.clipboard?.writeText(shareText(what)); } catch { /* schránka nedostupná */ }
   try {
     if (!navigator.canShare?.({ files: [f] })) throw new Error("prohlížeč neumí sdílet soubory");

@@ -1,5 +1,5 @@
 // Testy jádra bez soukromých dat: syntetický záznam ponoru a sloučení logbooků.
-import { decodeDive } from "../src/core/shearwater";
+import { decodeDive } from "../src/core/adapters/shearwater";
 import { summarize, injections, alerts, realStops, gasLabel, pressureUse, setpointChanges, o2Doses, spWarnings, SP_RULES, DEFAULT_THRESHOLDS } from "../src/core/analysis";
 import { applyCloud, hash53, metaMissing, rawMeta, withRemoteMeta } from "../src/app/store";
 import { co2VsBatch, scrubBatches, scrubState } from "../src/core/scrubber";
@@ -43,11 +43,11 @@ ok(d.h.gfLo === 30 && d.h.gfHi === 70 && d.h.spHi === 1.3, "GF a setpoint");
 ok(d.s.t.length === 60 && d.s.t[1] === 5, "vzorky po 5 s");
 ok(Math.abs(d.s.dil[0]! - 206.8) < 0.2, "tlak diluentu z 0xE1 (2 psi)");
 ok(Math.abs(d.s.co2[20]! - 2000 * (0.98 + 20 * 0.0981) / 10000) < 0.002, "ppCO₂ = hodnota × tlak / 10 000");
-ok(d.h.scrubTotalMin === 420 && d.h.scrubLeftEndMin === 415, "scrubber");
+ok(d.h.scrub?.totalMin === 420 && d.h.scrub?.leftEndMin === 415, "scrubber");
 const s = summarize(d);
 ok(s.avgDepth > 10 && s.ppo2Max === 1.4, "souhrn");
 ok(injections(d).length >= 3, "odhad vstřiků");
-ok(d.h.batVStart === 1.5 && d.h.batVEnd === 1.48 && d.h.batWarn === 1.38 && d.h.batCrit === 1.35 && d.s.bv[0] === 1.49, "baterie 1,5 V (horní bajt 0)");
+ok(d.h.bat?.vStart === 1.5 && d.h.bat.vEnd === 1.48 && d.h.bat.warn === 1.38 && d.h.bat.crit === 1.35 && d.s.bv[0] === 1.49 && !d.h.bat.noPct && d.h.vendor === "shearwater" && d.caps.cellsMv, "baterie 1,5 V (horní bajt 0), model ponoru");
 {
   // SAFT 3,6 V: napětí a prahy jsou u16 v setinách V (3,42 V = 1 × 256 + 86) – log Petrelu 2 z 19. 12. 2026
   const r2 = recs.map((r) => {
@@ -61,10 +61,11 @@ ok(d.h.batVStart === 1.5 && d.h.batVEnd === 1.48 && d.h.batWarn === 1.38 && d.h.
   const g3 = gzipSync(raw3), b3 = new Uint8Array(4 + g3.length + 64);
   b3.set([raw3.length & 255, (raw3.length >> 8) & 255, (raw3.length >> 16) & 255, 0], 0); b3.set(g3, 4);
   const d3 = await decodeDive({ id: "saft", blob: b3 });
-  ok(d3.h.batVStart === 3.42 && d3.h.batVEnd === 3.41 && d3.h.batWarn === 3.18 && d3.h.batCrit === 3.04 && d3.s.bv[0] === 3.4 && d3.h.batType === "SAFT 3,6 V", "baterie SAFT 3,6 V (u16)");
+  ok(d3.h.bat?.vStart === 3.42 && d3.h.bat.vEnd === 3.41 && d3.h.bat.warn === 3.18 && d3.h.bat.crit === 3.04 && d3.s.bv[0] === 3.4 && d3.h.bat.type === "SAFT 3,6 V" && d3.h.bat.kind === "saft" && d3.h.bat.noPct, "baterie SAFT 3,6 V (u16)");
   ok(!alerts([d3.h], START + 86400, DEFAULT_THRESHOLDS).some((a) => a.kind === "battery"), "SAFT 3,42 V nad prahem 3,18 V → bez upozornění");
 }
-const al = alerts([{ ...d.h, batVStart: 1.39, batVEnd: 1.36 }], START + 20 * 86400, DEFAULT_THRESHOLDS);
+const al = alerts([{ ...d.h, bat: { ...d.h.bat!, vStart: 1.39, vEnd: 1.36 } }], START + 20 * 86400, DEFAULT_THRESHOLDS);
+ok(!alerts([{ ...d.h, bat: undefined, scrub: undefined }], START + 20 * 86400, DEFAULT_THRESHOLDS).some((a) => a.kind === "battery"), "log bez baterie počítače → bez upozornění na baterii");
 ok(al.some((a) => a.title === "Slabá baterie"), "upozornění na baterii");
 
 const a = emptyLogbook(), b = emptyLogbook();
@@ -356,7 +357,7 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
 
 { // výměna baterie Petrelu
   const { batSwapped, batSinceSwap, batSwapInfo } = await import("../src/core/analysis");
-  const b = (start: number, v0: number, v1: number, p0: number, p1: number, type = 2) => ({ start, batTypeCode: type, batType: type === 2 ? "Lithiová 1,5 V" : "NiMH", batVStart: v0, batVEnd: v1, batPctStart: p0, batPctEnd: p1, batWarn: 1.37, batCrit: 1.3, scrubTotalMin: 180, scrubLeftEndMin: 180 }) as any;
+  const b = (start: number, v0: number, v1: number, p0: number, p1: number, type = 2) => ({ start, bat: { code: type, kind: type === 2 ? "lith" : "nimh", noPct: type !== 2, type: type === 2 ? "Lithiová 1,5 V" : "NiMH", vStart: v0, vEnd: v1, pctStart: p0, pctEnd: p1, warn: 1.37, crit: 1.3 }, scrub: { totalMin: 180, leftStartMin: 0, leftEndMin: 180 } }) as any;
   const hs = [b(1, 1.64, 1.6, 90, 85), b(2, 1.55, 1.5, 75, 70), b(3, 1.48, 1.45, 64, 60), b(4, 1.44, 1.42, 58, 55), b(5, 1.45, 1.44, 50, 48), b(6, 1.50, 1.50, 100, 100)];
   ok(batSwapped(hs[4], hs[5]) && !batSwapped(hs[3], hs[4]), "výměna baterie podle skoku napětí a procent");
   ok(batSinceSwap(hs).length === 1, "ponory od výměny");
@@ -415,12 +416,12 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
 { // Gauge mód (Peregrine, pSCR): bez čidel – žádná varování o pO₂, setpointu, čidlech; odhad smyčky pSCR
   const { diveWarnings, summarize, DEFAULT_THRESHOLDS } = await import("../src/core/analysis");
   const { isCC, hasDeco, defaultRig, pscrLoopPo2, supplyPo2, isSupported, rigsForMode } = await import("../src/core/rig");
-  const { decoderFor } = await import("../src/core/decoders");
+  const { adapterFor: decoderFor } = await import("../src/core/adapters");
   const t = [...Array(241).keys()].map((i) => i * 5);
   const depth = t.map((x) => (x < 60 ? x / 6 : x < 1000 ? 20 : Math.max(0, 20 - (x - 1000) / 10)));
   const P = depth.map((z) => 1.013 + z * 0.0981);
   const z0 = t.map(() => 0), n0 = t.map(() => null);
-  const d = { id: "g", h: { mode: "Gauge", diveTimeS: 1200, surfP: 1013, salinity: 1000, gfLo: 30, gfHi: 70, spLo: 0.7, spHi: 1.3, batWarn: 0, batCrit: 0, scrubTotalMin: 0, maxDepth: 20, rateS: 5 },
+  const d = { id: "g", h: { mode: "Gauge", diveTimeS: 1200, surfP: 1013, salinity: 1000, gfLo: 30, gfHi: 70, spLo: 0.7, spHi: 1.3, vendor: "shearwater", maxDepth: 20, rateS: 5 },
     s: { t, depth, ppo2: P.map((p) => Math.round(0.21 * p * 100) / 100), sp: t.map(() => 0.7), mv1: t.map(() => 55), mv2: t.map(() => 44), mv3: t.map(() => 33), o2: t.map(() => 21), he: z0,
       temp: t.map(() => 10), cns: z0, gf99: z0, ceil: z0, stop: z0, stopt: t.map(() => 99), tts: z0, at5: z0, st: t.map(() => 18), bv: z0, bp: z0, dil: n0, o2p: n0, co2: n0, co2raw: n0 },
     tissues: [], events: [], alarms: [], buttons: [] } as any;
@@ -436,7 +437,7 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
 }
 
 { // tlaky z vysílačů AI: role podle jména v hlavičce (0x16), bez jmen nevyužít
-  const { aiRoles } = await import("../src/core/shearwater");
+  const { aiRoles } = await import("../src/core/adapters/shearwater");
   const t1 = Array.from({ length: 20 }, (_, i) => 200 - i), t2 = Array.from({ length: 20 }, (_, i) => 180 - i * 2);
   const hdr = (a: string, b: string) => { const r = new Uint8Array(32); r[20] = a.charCodeAt(0); r[21] = a.charCodeAt(1); r[23] = b.charCodeAt(0); r[24] = b.charCodeAt(1); return r; };
   const jj = aiRoles(hdr("D1", "O2"), t1, t2), sw = aiRoles(hdr("O2", "D1"), t1, t2), none = aiRoles(hdr("T1", "T2"), t1, t2);
@@ -467,7 +468,7 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   // skutečný ponor z mého logu, pokud je k dispozici (repo dat neobsahuje)
   const f = Bun.file("/home/claude/data/sw.db");
   if (await f.exists()) {
-    const { readShearwaterDb, decodeDive, gunzip } = await import("../src/core/shearwater");
+    const { readShearwaterDb, decodeDive, gunzip } = await import("../src/core/adapters/shearwater");
     const raw = readShearwaterDb(new Uint8Array(await f.arrayBuffer())).at(-1)!;
     const native = await gunzip(raw.blob.subarray(4), raw.blob[0] | (raw.blob[1] << 8) | (raw.blob[2] << 16));
     const comp = lreEnc(xorEnc(native));
@@ -538,7 +539,7 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
 }
 
 { // čas stisku tlačítka po hodině ponoru (hodiny v záznamu jen mm:ss)
-  const { buttonTime } = await import("../src/core/shearwater");
+  const { buttonTime } = await import("../src/core/adapters/shearwater");
   const start = 20 * 60 + 23; // ponor začal v xx:20:23
   ok(buttonTime(39, 50, start, 1235) === 1167 && buttonTime(39, 5, start, 4790) === 4722 && buttonTime(19, 41, start, 35) === -42, "Tlačítka: hodina podle pozice v logu (78′42″ ne 18′42″)");
 }
@@ -552,7 +553,7 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
 { // spotřeba plynu ve srovnání (z tlaku on-board lahví)
   const f = Bun.file("/home/claude/data/sw.db");
   if (await f.exists()) {
-    const { readShearwaterDb, decodeDive } = await import("../src/core/shearwater");
+    const { readShearwaterDb, decodeDive } = await import("../src/core/adapters/shearwater");
     const raws = readShearwaterDb(new Uint8Array(await f.arrayBuffer()));
     const d = await decodeDive(raws.at(-1)!);
     const s1 = diveStats(d);
@@ -736,6 +737,31 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(co2RecalAfter({ date: "2026-12-19", gas: "O₂" }, m) && !co2RecalAfter({ date: "2026-12-17", gas: "O₂" }, m) && co2RecalAfter({ date: "2026-12-18", gas: "O₂" }, m) === true, "CO₂: rekalibrace podle dne (poledne po konci ponoru)");
   const at = (h: number) => { const d = new Date(2026, 11, 18, h); return d.getTime(); };
   ok(co2RecalAfter({ date: "2026-12-18", gas: "O₂", at: at(12) }, m) && !co2RecalAfter({ date: "2026-12-18", gas: "O₂", at: at(8) }, m), "CO₂: rekalibrace podle času zadání (ráno před ponorem ne, odpoledne ano)");
+}
+
+// A85: model, adaptéry, schopnosti (caps), jednotky
+{
+  const U = await import("../src/core/units");
+  ok(Math.abs(U.toDisplay("depth", 30, "imperial") - 98.425) < 0.01 && Math.abs(U.fromDisplay("depth", U.toDisplay("depth", 30, "imperial"), "imperial") - 30) < 1e-9, "jednotky: hloubka m ↔ ft");
+  ok(Math.abs(U.toDisplay("pressure", 200, "imperial") - 2900.75) < 0.1 && U.toDisplay("temp", 10, "imperial") === 50 && U.toDisplay("depth", 12.3) === 12.3, "jednotky: bar → psi, °C → °F, metrika beze změny");
+  ok(U.fmtQty("depth", 42.46, 1) === "42,5 m" && U.fmtQty("depth", null) === "–", "jednotky: formát s desetinnou čárkou");
+  const { adapterFor } = await import("../src/core/adapters");
+  const AN = await import("../src/core/analysis");
+  const { cellsOfDive } = await import("../src/core/cells");
+  const { co2BadRanges, co2Plausibility } = await import("../src/core/effort");
+  const { operationTimeline } = await import("../src/core/opsline");
+  const { has } = await import("../src/core/dive");
+  ok(d.h.vendor === "shearwater" && Object.values(d.caps).every(Boolean) && adapterFor(new Uint8Array(100)) === null, "Shearwater: výrobce, všechny kanály; neznámý soubor nemá adaptér");
+  ok(has({}, "co2") && !has({ caps: { co2: false } as any }, "co2"), "chybějící caps = kanál je (zpětná kompatibilita)");
+  const noCh = { ...d, caps: { ...d.caps, cellsMv: false, sp: false, co2: false, buttons: false } };
+  ok(AN.cellCalibration(noCh).every((x) => x === null) && AN.cellSpread(noCh) === null && cellsOfDive(noCh).mvBar.every((x) => x === null), "bez kanálu mV čidel → kalibrace a rozptyl skryté");
+  ok(AN.setpointChanges(noCh).length === 0 && AN.menuSelects(noCh).length === 0 && operationTimeline(noCh).length === 0, "bez SP / tlačítek → změny SP a obsluha skryté");
+  ok(co2BadRanges(noCh).length === 0 && co2Plausibility(noCh) === null, "bez CO₂ → analýzy CO₂ skryté");
+  const { mergeDives } = await import("../src/core/segments");
+  const a1 = { ...d, h: { ...d.h, bat: { ...d.h.bat!, vEnd: 3.5 }, scrub: { totalMin: 180, leftStartMin: 100, leftEndMin: 90 } } };
+  const a2 = { ...d, h: { ...d.h, start: d.h.start + 1000, end: d.h.end + 1000, cnsEnd: 33, bat: { ...d.h.bat!, vEnd: 3.4 }, scrub: { totalMin: 180, leftStartMin: 90, leftEndMin: 80 } }, caps: { ...d.caps, co2: false } };
+  const m = mergeDives([a1, a2]);
+  ok(m.h.bat!.vEnd === 3.4 && m.h.scrub!.leftStartMin === 100 && m.h.scrub!.leftEndMin === 80 && m.h.cnsEnd === 33 && m.caps.co2 === false && m.caps.sp === true, "spojený ponor: konec z poslední části, caps jen společné");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

@@ -3,7 +3,7 @@
 // pO₂ 1,6, trimix v celé hloubce). Úseky výstupu od nejhlubšího; v každém se dýchá nejvhodnější dýchatelný plyn
 // (vyšší O₂ = méně inertů = rychlejší deko; při stejném O₂ méně N₂) a když dojde, pokračuje se dalším dýchatelným
 // (přelévání). Nedostatek = část úseku, pro kterou už žádný dýchatelný plyn nezbyl.
-import type { Dive } from "./shearwater";
+import type { Dive } from "./dive";
 
 /** Profil pro výpočet: čas (s), hloubka (m), TTS (min), hloubka první zastávky (m). */
 export interface BoProfile { t: number[]; z: number[]; tts: number[]; stop: number[] }

@@ -7,8 +7,8 @@ import { gasDisp } from "../app/gas";
 import { obShut, onboardPress } from "../app/gearSync";
 import { prepSuitOnly } from "../app/model";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Dive } from "../core/shearwater";
-import { BTN_NAMES, pressGaps, GAS_COLOR, dur, tpt, po2HighZones, po2DilZones, po2HiLevel, cellCalibration, pressureAnalysis, cellSpread, diveWarnings, batSwapInfo, gasLabel, gasSegments, o2Doses, realStops, scrName, setpointChanges, summarize, type Alert } from "../core/analysis";
+import type { Dive } from "../core/dive";
+import { type Thresholds, BTN_NAMES, pressGaps, GAS_COLOR, dur, tpt, po2HighZones, po2DilZones, po2HiLevel, cellCalibration, pressureAnalysis, cellSpread, diveWarnings, batSwapInfo, gasLabel, gasSegments, o2Doses, realStops, scrName, setpointChanges, summarize, type Alert } from "../core/analysis";
 import { answerOc, ME, adoptForeign, aliasGuess, compModel, deleteGuestDives, toast, nearestPair, applySuggestion, diveHeads, loadDive, myNum, ownMetas, segInfo, setNote, setSegOverride, suggestionsFor, viewMetas, type Suggest } from "../app/store";
 import { cellDiveWarnings, mergeCellAlerts } from "../core/cells";
 import { computerWarnings } from "../core/compwarn";
@@ -42,8 +42,8 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
   const ctx = `${st.guest?.id || ""}|${site || ""}|${buddy || ""}`;
   if (dlMemo.ctx !== ctx) Object.assign(dlMemo, { ...DL0, ctx, bsel: buddy ? [buddy] : [] });
   const mem = <K extends keyof typeof DL0>(k: K) => {
-    const [v, set0] = useState(dlMemo[k]);
-    return [v, (x: (typeof DL0)[K]) => { dlMemo[k] = x; set0(x); }] as const;
+    const [v, set0] = useState<(typeof DL0)[K]>(dlMemo[k] as (typeof DL0)[K]);
+    return [v, (x: (typeof DL0)[K]) => { (dlMemo as typeof DL0)[k] = x; set0(x); }] as const;
   };
   const [q, setQ] = mem("q");
   const [rate, setRate] = mem("rate");
@@ -364,7 +364,9 @@ function DiveTags({ m }: { m: Meta }) {
 }
 
 /** Tagy ponoru = kategorie oranžových a červených varování ze záhlaví detailu (včetně čidel z historie). */
-function diveTagsOfMeta(metas: Meta[], m: Meta, th: Parameters<typeof cellDiveWarnings>[2]): DiveTag[] {
+/** Řádek tabulky KV (název, hodnota, jistota J/P/H). */
+type Row = [string, React.ReactNode, string?];
+function diveTagsOfMeta(metas: Meta[], m: Meta, th: Parameters<typeof cellDiveWarnings>[2] & Partial<Thresholds>): DiveTag[] {
   const idx = metas.findIndex((x) => x.id === m.id);
   const cw = idx >= 0 && isCC(m.h) ? cellDiveWarnings(metas, idx, th) : []; // čidla jen u CC ponorů
   const hi = po2HiLevel(m.sum, th);
@@ -846,7 +848,7 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
     const days = fill != null ? Math.floor((meta.h.start - fill) / 86400) : null;
     const cd = days != null && days >= (th.scrubDays ?? 14) ? "hot" : "";
     const co2 = warns.some((w) => /^Alarm CO₂/.test(w.title)) ? "bad" : warns.some((w) => w.title.startsWith("Souvislost CO₂") && w.level !== "info") ? "hot" : "";
-    const cb = c(meta.h.scrubLeftStartMin), ca = c(meta.h.scrubLeftEndMin);
+    const cb = c(meta.h.scrub?.leftStartMin ?? 0), ca = c(meta.h.scrub?.leftEndMin ?? 0);
     const all = [cb, ca, cd, co2];
     const cls = all.includes("bad") ? "bad" : all.includes("hot") ? "hot" : "";
     const open = () => { const als = [...document.querySelectorAll(".alert")] as HTMLElement[], tt = (x: HTMLElement) => x.querySelector("b")?.textContent || "";
@@ -884,8 +886,8 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
           ["Max. CO₂", meta.sum.co2Max != null ? <span className="use">{num(meta.sum.co2Max, 2)} mbar{d && co2BadRanges(d).length ? <small>čidlo?</small> : null}</span> : "–"],
           ["GF / CNS", <Pair l={`${meta.h.gfLo}/${meta.h.gfHi}`} ll="GF" r={`${meta.h.cnsEnd} %`} rl="CNS" />],
           ["Diluent", <UseTile gas="dil" meta={meta} note={note} />], ["O₂", <UseTile gas="o2" meta={meta} note={note} />],
-          ["Baterie", <Pair l={`${meta.h.batVStart.toFixed(2).replace(".", DEC)} V`} ll="start" r={`${meta.h.batVEnd.toFixed(2).replace(".", DEC)} V`} rl="end" />],
-          ["Scrubber", <span className="use scr-v"><span><span className={scr.cb}>{hm(meta.h.scrubLeftStartMin).replace(" min", "")}</span> → <span className={scr.ca}>{hm(meta.h.scrubLeftEndMin).replace(" min", "")}</span></span><small>{scr.days != null ? <>stáří <span className={scr.cd}>{scr.days} d</span></> : "\u00a0"}</small></span>, scr.cls ? scr.open : undefined],
+          ...(meta.h.bat ? [["Baterie", <Pair l={`${meta.h.bat.vStart.toFixed(2).replace(".", DEC)} V`} ll="start" r={`${meta.h.bat.vEnd.toFixed(2).replace(".", DEC)} V`} rl="end" />] as [string, React.ReactNode]] : []),
+          ["Scrubber", <span className="use scr-v"><span><span className={scr.cb}>{hm(meta.h.scrub?.leftStartMin ?? 0).replace(" min", "")}</span> → <span className={scr.ca}>{hm(meta.h.scrub?.leftEndMin ?? 0).replace(" min", "")}</span></span><small>{scr.days != null ? <>stáří <span className={scr.cd}>{scr.days} d</span></> : "\u00a0"}</small></span>, scr.cls ? scr.open : undefined],
           ["Dávkování O₂", <Pair l={meta.sum.dose.sol} ll="solenoid" r={meta.sum.dose.man} rl="ručně" />],
           ["Setpoint", <SpTile meta={meta} />],
           ["Hustota plynu", <span className="use">{num(meta.sum.densMax, 1)} g/l<small>max · hranice 5,2 / 6,2</small></span>],
@@ -1063,7 +1065,7 @@ function LogPage({ meta, note }: { meta: Meta; note: DiveNote }) {
           {(o2P || o2Sh) && <span><b>O₂</b><small>{o2P || "externí lahev"}</small></span>}
         </> : s.gases.map((g) => <span key={g.mix}><b>{gasLabel(g.mix).label}</b><small>{Math.round(g.s / 60)} min</small></span>)}
         {bo.map((t) => <span key={t.id}><b>{t.role === "bo" ? "BO" : "Deko"}</b>{t.gas}{t.name ? <small> · {t.name}</small> : null}</span>)}
-        {cc && h.scrubLeftStartMin != null && <span><b>Scrubber</b><small>{hm(h.scrubLeftStartMin).replace(" min", "")} → {hm(h.scrubLeftEndMin).replace(" min", "")}</small></span>}
+        {cc && h.scrub && <span><b>Scrubber</b><small>{hm(h.scrub.leftStartMin).replace(" min", "")} → {hm(h.scrub.leftEndMin).replace(" min", "")}</small></span>}
       </div>
     </div>
   </>;
@@ -1275,11 +1277,11 @@ function ValuesTab({ d }: { d: Dive }) {
         ["Max. ppCO₂", sm.co2Max != null ? `${sm.co2Max} mbar` : "–", "P"],
         ["Teplota min / max", `${sm.tempMin} / ${sm.tempMax} °C`, "J"],
         ["Atmosférický tlak", `${h.surfP} → ${h.surfPEnd} mbar`, "J"], ["Salinita", `${h.salinity} kg/m³`, "J"],
-        ["Baterie", h.batType, "P"], ["Napětí začátek / min / konec", `${h.batVStart.toFixed(2)} / ${sm.batVMin.toFixed(2)} / ${h.batVEnd.toFixed(2)} V`, "P"],
-        ["Baterie %", `${h.batPctStart} → ${h.batPctEnd} %`, "P"], ["Prahy varování / kritický", `${h.batWarn} / ${h.batCrit} V`, "H"],
-        ["Scrubber celkem", hm(h.scrubTotalMin), "P"], ["Scrubber zbývá na začátku / na konci", `${hm(h.scrubLeftStartMin)} / ${hm(h.scrubLeftEndMin)}`, "P"],
+        ...(h.bat ? [["Baterie", h.bat.type, "P"], ["Napětí začátek / min / konec", `${h.bat.vStart.toFixed(2)} / ${sm.batVMin.toFixed(2)} / ${h.bat.vEnd.toFixed(2)} V`, "P"],
+          ["Baterie %", `${h.bat.pctStart} → ${h.bat.pctEnd} %`, "P"], ["Prahy varování / kritický", `${h.bat.warn} / ${h.bat.crit} V`, "H"]] as Row[] : []),
+        ...(h.scrub ? [["Scrubber celkem", hm(h.scrub.totalMin), "P"], ["Scrubber zbývá na začátku / na konci", `${hm(h.scrub.leftStartMin)} / ${hm(h.scrub.leftEndMin)}`, "P"]] as Row[] : []),
         ["Diluent začátek / konec", `${num(sm.dilStart, 0)} / ${num(sm.dilEnd, 0)} bar`, "J"], ["O₂ začátek / konec", `${num(sm.o2Start, 0)} / ${num(sm.o2End, 0)} bar`, "J"],
-        ["Doba zapnutí počítače", `${h.onTimeH} h`, "P"], ["Verze logu", h.logVersion, "P"], ["Vzorkování", `${h.rateS} s`, "J"],
+        ...(h.sw ? [["Doba zapnutí počítače", `${h.sw.onTimeH} h`, "P"], ["Verze logu", h.sw.logVersion, "P"]] as Row[] : []), ["Vzorkování", `${h.rateS} s`, "J"],
         ["Sériové číslo", h.serial.toString(16).toUpperCase(), "J"], ["Vzorků / snímků tkání", `${d.s.t.length} / ${d.tissues.length}`],
       ]} />
     </Card>

@@ -1,6 +1,6 @@
 // Přepnutí CC → OC (bailout) během CC ponoru: úseky z logu a úprava ponoru, když potápěč potvrdí, že šlo o omyl.
 // Stavový příznak vzorku bit 0x10 = počítač v režimu OC (ověřeno: ponor 18. 12. 2026 + tlačítko Switch CC>OC, Radek #76, #88).
-import type { Dive } from "./shearwater";
+import type { Dive } from "./dive";
 
 export const OC_BIT = 0x10;
 /** Obrazovka „Switch CC>OC / OC>CC“ v záznamu tlačítek (pravé tlačítko na ní = přepnutí). */

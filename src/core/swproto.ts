@@ -188,7 +188,7 @@ export async function downloadDive(tx: Transfer, proto: Proto, addr: number, st:
 
 /** Obal ponoru jako v Shearwater Cloud: 4 B délka (LE) + gzip nativních dat. */
 export async function wrapBlob(native: Uint8Array): Promise<Uint8Array> {
-  const gz = new Uint8Array(await new Response(new Blob([native]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  const gz = new Uint8Array(await new Response(new Blob([native as BlobPart]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
   const out = new Uint8Array(4 + gz.length);
   out.set([native.length & 0xff, (native.length >> 8) & 0xff, (native.length >> 16) & 0xff, (native.length >>> 24) & 0xff]);
   out.set(gz, 4);

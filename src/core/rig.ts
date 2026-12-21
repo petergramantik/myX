@@ -1,6 +1,6 @@
 // Typ dýchacího přístroje a schopnosti ponoru: co z logu dává smysl ukázat a vyhodnotit.
 // Mód počítače je v logu (CC, OC, Gauge…), typ přístroje (eCCR, pSCR…) zadává uživatel u počítače nebo u ponoru.
-import type { Dive, Header } from "./shearwater";
+import type { Dive, Header } from "./dive";
 
 export type Rig = "eCCR" | "pSCR" | "OC" | "aSCR" | "mCCR" | "Freedive";
 /** Aktivní = umíme vyhodnotit (potkali jsme log); ostatní jsou vidět, ale zašedlé. */

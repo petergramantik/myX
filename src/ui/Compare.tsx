@@ -1,7 +1,7 @@
 // Porovnání mého ponoru s ponorem buddyho z cizího logu: grafy přes sebe, tabulka rozdílů a závěr.
 import { LOC } from "../app/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Dive } from "../core/shearwater";
+import type { Dive } from "../core/dive";
 import { pressGaps, setpointChanges } from "../core/analysis";
 import { computerDiff, conclusionSections, deeperWindow, diveStats, groupSections, multiRows, profileLag, type MultiRow } from "../core/compare";
 import { buddyDivesFor, openBuddyDive, guestIndexLoad, nearestPair, suggestionsFor, loadDive, loadGuestDive, logName, ownerName, saveSettings, toast } from "../app/store";

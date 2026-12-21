@@ -1,6 +1,6 @@
 // Datový model logbooku a sloučení dvou verzí (telefon × Worker) po položkách podle času změny.
 import type { Rig } from "../core/rig";
-import type { Header } from "../core/shearwater";
+import type { Header } from "../core/dive";
 import type { Summary, Thresholds } from "../core/analysis";
 import { DEFAULT_THRESHOLDS } from "../core/analysis";
 import { DEFAULT_CELL_TH, type CellDive, type CellThresholds } from "../core/cells";
@@ -151,7 +151,7 @@ export interface Computer { id: string; model: string; buddyId?: string; primary
   /** model rebreatheru (určuje baterie v hlavě) */ ccr?: CcrModel;
   /** změny u jednotlivých ponorů */ dives?: Record<string, { rig?: Rig; supplyO2?: number }>; updated: number }
 
-export const META_V = 36;
+export const META_V = 37;
 
 /** Model rebreatheru – kolik baterií má hlava, jakého typu a co napájí. */
 export type CcrModel = "xccr" | "flex2" | "fx" | "jj" | "tp" | "other";

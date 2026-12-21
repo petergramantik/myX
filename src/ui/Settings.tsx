@@ -272,7 +272,7 @@ export function GuestCard() {
     setGroups(ix.map((g) => {
       const logs = g.log.logs || [g.log], st0 = g.metas.map((m) => m.start);
       const counts: Record<string, number> = {}, types: Record<string, string> = {}, modes: Record<string, string> = {}, ai: Record<string, boolean> = {};
-      for (const l of logs) { const ms = raw.find((x) => x.log.id === l.id)?.metas || []; counts[l.id] = ms.length || l.count; const tb = typeBreakdown(ms); types[l.id] = tb.text; modes[l.id] = majorityMode(ms); ai[l.id] = ms.some((m) => m.h.aiUnnamed); }
+      for (const l of logs) { const ms = raw.find((x) => x.log.id === l.id)?.metas || []; counts[l.id] = ms.length || l.count; const tb = typeBreakdown(ms); types[l.id] = tb.text; modes[l.id] = majorityMode(ms); ai[l.id] = ms.some((m) => m.h.sw?.aiUnnamed); }
       return { log: g.log, logs, counts, types, modes, ai, from: Math.min(...st0), to: Math.max(...st0), common: mine.filter((m) => nearestPair(g.metas, m).length).length, alts: g.alts.length };
     }));
   };
@@ -419,7 +419,7 @@ function majorityMode(ms: { h: { mode: string } }[]): string {
   return [...by].sort((a, b) => b[1] - a[1])[0]?.[0] || "CCR";
 }
 /** Má počítač ponory s nepojmenovanými vysílači tlaku? */
-const aiUnnamed = (serial: number) => [...ownMetas(), ...ownHidden()].some((m) => m.h.serial === serial && m.h.aiUnnamed);
+const aiUnnamed = (serial: number) => [...ownMetas(), ...ownHidden()].some((m) => m.h.serial === serial && m.h.sw?.aiUnnamed);
 function aiLabel(serial: number): string {
   const v = computerCfg(serial)?.aiDil;
   return v ? `diluent ${v}, O₂ ${v === "T1" ? "T2" : "T1"}` : "nenastaveno";

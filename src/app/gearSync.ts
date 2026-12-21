@@ -3,7 +3,7 @@
 // později nebyla použita ani kontrolována; oprava nebo smazání ponoru se promítne samo. Chybějící tlak po ponoru → „Ověřit“.
 // On-board lahve rebreatheru (RB O2 n / RB DIL n) se po ponoru rozpoznají podle směsi diluentu z logu a tlaku na začátku.
 import { LOC } from "./i18n";
-import { tankMix, uid, type GearTank, type Logbook, type Meta } from "./model";
+import { tankMix, uid, type DiveNote, type GearTank, type Logbook, type Meta } from "./model";
 
 /** Pod touto hodnotou počítač měří jen mezitlak (lahev zavřená). */
 const CLOSED = 20;
@@ -136,14 +136,14 @@ export function gearOnboardApply(lb: Logbook, last: Meta, cc: boolean): boolean 
       const t: GearTank = { id, kind: vol === 3 ? "3 l" : vol === 2.5 ? "2,5 l" : "Jiná", vol, name: rbNextName(lb, role), mix: role === "o2" ? "O₂" : gasName(diveDilMix(last)), onboard: role, updated: Date.now() };
       lb.tanks[id] = t; ch = true;
       // první založení: tlak z tohoto ponoru
-      lb.notes[last.id] = { buddyIds: [], note: "", ...lb.notes[last.id], rb: { ...lb.notes[last.id]?.rb, [role]: { id, auto: true } }, updated: Date.now() };
+      lb.notes[last.id] = { buddyIds: [], note: "", ...(lb.notes[last.id] as DiveNote | undefined), rb: { ...lb.notes[last.id]?.rb, [role]: { id, auto: true } }, updated: Date.now() };
       continue;
     }
     const cur = lb.notes[last.id]?.rb?.[role];
     if (cur) continue; // už přiřazeno (automaticky nebo ručně)
     const r = rbMatch(lb, last, role);
     if (!r.id) continue;
-    lb.notes[last.id] = { buddyIds: [], note: "", ...lb.notes[last.id], rb: { ...lb.notes[last.id]?.rb, [role]: { id: r.id, auto: true } }, updated: Date.now() };
+    lb.notes[last.id] = { buddyIds: [], note: "", ...(lb.notes[last.id] as DiveNote | undefined), rb: { ...lb.notes[last.id]?.rb, [role]: { id: r.id, auto: true } }, updated: Date.now() };
     ch = true;
   }
   return ch;

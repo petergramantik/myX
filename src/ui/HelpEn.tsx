@@ -13,7 +13,7 @@ function H({ title, children, open }: { title: string; children: ReactNode; open
 export function HelpScreenEn() {
   return (
     <div className="screen" data-noi18n>
-      <p className="muted">reLog is a logbook for rebreather diving. It reads logs from Shearwater computers (Petrel 2, Petrel 3) and evaluates cells, CO₂, setpoint, gases and computer operation from them.</p>
+      <p className="muted">reLog is a logbook for rebreather diving. It reads logs from Shearwater computers (Petrel 2, Petrel 3) and evaluates cells, CO₂, setpoint, gases and computer operation from them. Analyses follow what the log contains – when a value is missing from the log (e.g. individual cell voltages), the related analysis is not shown.</p>
 
       <H title="1. How to get a log into reLog" open>
         <p><b>Shearwater Cloud export (mobile):</b> Profile → Options → Export (*.db). This creates a file with all dives.</p>

@@ -1,6 +1,6 @@
 // Zátěž a dechová práce: odhad metabolické spotřeby O₂, hustota plynu, nadbytečný diluent a souvislosti s CO₂.
 import { LOC } from "../app/i18n";
-import type { Dive } from "./shearwater";
+import { has, type Dive } from "./dive";
 import { o2Doses, tpt } from "./analysis";
 
 const amb = (d: Dive, i: number) => (d.h.surfP || 1013) / 1000 + d.s.depth[i] * ((d.h.salinity || 1000) / 1000) * 0.0981;
@@ -22,6 +22,7 @@ export function gasDensity(d: Dive): (number | null)[] {
 export const CO2_BAD = 100;
 /** Úseky, kdy čidlo CO₂ ukazovalo nesmysl (nad 100 mbar aspoň minutu, včetně náběhu nad 20 mbar kolem). */
 export function co2BadRanges(d: Dive): { from: number; to: number; max: number }[] {
+  if (!has(d, "co2")) return [];
   const s = d.s, n = s.t.length, out: { from: number; to: number; max: number }[] = [];
   let i = 0;
   while (i < n) {
@@ -219,6 +220,7 @@ export function effortLevel(w: number | null, personal: number | null): "klidně
  * je nula nejspíš „oříznutá“ (posunutá nula / nízká citlivost) a malé skutečné hodnoty nevidí.
  */
 export function co2Plausibility(d: Dive): { ok: boolean; zeroPct: number } | null {
+  if (!has(d, "co2")) return null;
   const s = d.s;
   const deep = s.t.map((_, i) => i).filter((i) => s.co2raw[i] != null && s.depth[i] >= 20 && s.t[i] <= d.h.diveTimeS);
   const any = s.co2raw.some((v) => v != null && v > 0);

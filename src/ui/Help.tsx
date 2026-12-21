@@ -16,7 +16,7 @@ export function HelpScreen() {
   if (LANG === "en") return <HelpScreenEn />;
   return (
     <div className="screen">
-      <p className="muted">reLog je logbook pro potápění s rebreatherem. Čte logy z počítačů Shearwater (Petrel 2, Petrel 3) a vyhodnocuje z nich čidla, CO₂, setpoint, plyny i ovládání počítače.</p>
+      <p className="muted">reLog je logbook pro potápění s rebreatherem. Čte logy z počítačů Shearwater (Petrel 2, Petrel 3) a vyhodnocuje z nich čidla, CO₂, setpoint, plyny i ovládání počítače. Analýzy se řídí tím, co log obsahuje – když v logu nějaký údaj chybí (např. napětí jednotlivých čidel), příslušná analýza se nezobrazí.</p>
 
       <H title="1. Jak dostat log do reLogu" open>
         <p><b>Export ze Shearwater Cloudu (mobil):</b> Profil → Možnosti → Export (*.db). Vznikne soubor se všemi ponory.</p>

@@ -1,16 +1,10 @@
-// Dekódování binárního logu Shearwater Petrel 2 (formát PNF: 32bajtové záznamy).
-// Uspořádání podle libdivecomputer, zbytek odvozen porovnáním s aplikací Shearwater Cloud.
-import { SqliteFile } from "./sqlite";
-
-export interface RawDive {
-  id: string;          // log_id z databáze Shearwater Cloud
-  vendor?: string;     // dekodér (výrobce), chybí = Shearwater
-  num: number;         // číslo ponoru v počítači
-  start: number;       // místní čas počítače jako „UTC“ sekundy
-  blob: Uint8Array;    // původní data_bytes_1 (4 B délka + gzip)
-  fn?: string;         // název souboru v Shearwater Cloud, např. „Petrel 3[B94F4935]#138 …“
-  cnum?: number;       // číslo ponoru v Shearwater Cloud (uživatel ho může přepsat – stejné číslo = jeden ponor)
-}
+// Adaptér Shearwater: dekódování binárního logu (formát PNF: 32bajtové záznamy – Petrel 2/3, Perdix, Peregrine…)
+// do společného modelu ponoru (../dive.ts). Uspořádání podle libdivecomputer, zbytek odvozen porovnáním s aplikací
+// Shearwater Cloud. Vše specifické pro Shearwater (bity alarmů, kódy baterií, záznam tlačítek) zůstává tady.
+import { PSI_BAR } from "../units";
+import { SqliteFile } from "../sqlite";
+import { emptySamples, type Alarm, type BatKind, type Button, type Caps, type DecodeOpts, type Dive, type DiveEvent, type Header, type RawDive, type Samples, type Tissue } from "../dive";
+export type { Alarm, Button, DecodeOpts, Dive, DiveEvent, Header, RawDive, Samples, Tissue } from "../dive";
 
 /** Údaje zapsané v Shearwater Cloud (lokalita, buddy, poznámka) podle log_id. */
 export interface CloudDetail { site: string; buddies: string[]; notes: string }
@@ -45,34 +39,6 @@ export function buttonTime(mm: number, ss: number, startClock: number, tSample: 
   return tt;
 }
 
-/** Stisk tlačítka na počítači (záznam 0x51): čas od začátku ponoru podle hodin v záznamu. */
-export interface Button { t: number; btn: number; from: number; to: number; clock: string }
-
-export interface Tissue { t: number; n2: number[]; he: number[] }
-export interface DiveEvent { t: number; kind: string; label: string; payload: string }
-
-export interface Samples {
-  t: number[]; depth: number[]; ceil: number[]; stop: number[]; stopt: number[]; tts: number[]; at5: number[];
-  ppo2: number[]; mv1: number[]; mv2: number[]; mv3: number[]; sp: number[]; temp: number[]; cns: number[];
-  gf99: (number | null)[]; o2: number[]; he: number[]; st: number[]; bv: number[]; bp: number[];
-  dil: (number | null)[]; o2p: (number | null)[]; co2raw: (number | null)[]; co2: (number | null)[];
-}
-
-export interface Header {
-  num: number; start: number; end: number; diveTimeS: number; maxDepth: number; siMin: number | null;
-  mode: string; gfLo: number; gfHi: number; spLo: number; spHi: number;
-  ocGases: string[]; ccGases: string[]; cnsStart: number; cnsEnd: number;
-  surfP: number; surfPEnd: number; salinity: number;
-  batType: string; batTypeCode: number; batVStart: number; batVEnd: number; batPctStart: number; batPctEnd: number;
-  batWarn: number; batCrit: number;
-  scrubTotalMin: number; scrubLeftStartMin: number; scrubLeftEndMin: number;
-  onTimeH: number; logVersion: number; rateS: number; serial: number; autoInc: number;
-  /** tlaky z vysílačů AI bez pojmenování (T1/T2) – roli určuje uživatel u počítače */ aiUnnamed?: boolean;
-}
-
-/** Alarm z počítače: začátek (událost 9) a konec (událost 10), čas v sekundách od začátku ponoru. */
-export interface Alarm { kind: "co2" | "po2low" | "po2high" | "other"; label: string; start: number; end: number }
-export interface Dive { id: string; h: Header; s: Samples; tissues: Tissue[]; events: DiveEvent[]; alarms: Alarm[]; buttons: Button[]; /** přepnutí na OC (bailout) a odpověď potápěče – doplňuje aplikace */ oc?: import("./ocswitch").OcInfo }
 /** Bity alarmů: událost 9 nese masku spuštěných v bajtech 8–11, událost 10 masku ukončených v bajtech 12–15 (stejné rozložení). */
 const ALARM_BITS: { kind: Alarm["kind"]; label: string; byte: number; bit: number }[] = [
   { kind: "co2", label: "Alarm CO₂", byte: 2, bit: 0x20 },
@@ -86,7 +52,7 @@ const ALARM_BITS: { kind: Alarm["kind"]; label: string; byte: number; bit: numbe
 const u16 = (b: Uint8Array, i: number) => (b[i] << 8) | b[i + 1];
 const u24 = (b: Uint8Array, i: number) => (b[i] << 16) | (b[i + 1] << 8) | b[i + 2];
 const u32 = (b: Uint8Array, i: number) => ((b[i] << 24) >>> 0) + ((b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]);
-const PSI2 = 2 / 14.5038;
+const PSI2 = 2 * PSI_BAR; // vysílače a DiveCAN tlak: jednotka 2 psi
 /** Mód počítače v hlavičce (0x14, bajt 1) – podle libdivecomputer; 5 = CC/BO 2. sada. */
 const MODES: Record<number, string> = { 0: "CCR", 1: "OC", 2: "Gauge", 3: "pO₂ displej", 4: "SCR", 5: "CCR", 6: "OC", 7: "Freedive" };
 /** Tlak z vysílače AI ve vzorku (bar), null = vysílač není spárovaný / bez spojení. */
@@ -107,8 +73,11 @@ export function aiRoles(O6: Uint8Array | undefined, t1: (number | null)[], t2: (
 }
 // 4 = SAFT 3,6 V (Petrel 2, LS 14500), 5 = Li-ion 3,7 V (Peregrine) – obojí ověřeno logy (prahy 3,18/3,04 V a 3,6/3,5 V)
 export const BAT_TYPES: Record<number, string> = { 1: "Alkalická 1,5 V", 2: "Lithiová 1,5 V", 3: "NiMH 1,2 V", 4: "SAFT 3,6 V", 5: "Li-ion 3,7 V" };
+const BAT_KIND: Record<number, BatKind> = { 1: "alk", 2: "lith", 3: "nimh", 4: "saft", 5: "liion" };
 /** Typy baterií, u kterých Petrel zapisuje vždy 100 % – procenta nejsou spolehlivá. */
-export const BAT_NO_PCT = new Set([3, 4, 5]);
+const BAT_NO_PCT = new Set([3, 4, 5]);
+/** Co log Shearwater obsahuje (formát má všechny kanály; chybějící data jsou null/0). */
+const CAPS: Caps = { cellsMv: true, sp: true, deco: true, gf99: true, cns: true, temp: true, tankP: true, co2: true, tissues: true, buttons: true, alarms: true, batSamples: true };
 const EVN: Record<number, string> = {
   11: "Začátek ponoru", 46: "ID záznamu", 0: "Varování zobrazeno", 1: "Varování potvrzeno / zmizelo", 2: "Varování potvrzeno tlačítkem", 19: "Výběr plynu (P)", 22: "Uložení kurzu (?)",
   9: "Alarm spuštěn (maska)", 10: "Alarm ukončen (maska)",
@@ -165,8 +134,6 @@ export function readShearwaterDb(buf: Uint8Array): RawDive[] {
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(" ");
 
-/** Volby dekódování: který nepojmenovaný vysílač je diluent (podle sériového čísla počítače). */
-export interface DecodeOpts { aiDil?: (serial: number) => "T1" | "T2" | undefined }
 export async function decodeDive(raw: { id: string; blob: Uint8Array }, opts: DecodeOpts = {}): Promise<Dive> {
   const d = await gunzip(raw.blob.subarray(4), rawLen(raw.blob));
   const R: Uint8Array[] = [];
@@ -184,17 +151,19 @@ export async function decodeDive(raw: { id: string; blob: Uint8Array }, opts: De
   const si = u16(O, 6);
   const surfP = u16(O1, 16), salinity = u16(O3, 3) || 1000;
   const h: Header = {
+    vendor: "shearwater",
     num: u16(O, 2), start, end, diveTimeS: u24(C, 6), maxDepth: u16(C, 4) / 10, siMin: si === 65535 ? null : si,
     mode: MODES[O4[1]] ?? `mód ${O4[1]}`,
     gfLo: O[4], gfHi: O[5], spLo: O[17] / 100, spHi: O[18] / 100,
     ocGases: [0, 1, 2, 3, 4].map(gas).filter(Boolean), ccGases: [5, 6, 7, 8, 9].map(gas).filter(Boolean),
-    cnsStart: u16(O, 10), cnsEnd: u16(C, 10), surfP, surfPEnd: u16(C1, 16), salinity,
-    batType: BAT_TYPES[O4[9]] ?? `typ ${O4[9]}`, batTypeCode: O4[9], batVStart: u16(O4, 5) / 100, batVEnd: u16(C4, 5) / 100, // napětí v setinách V jako u16 (3,6 V baterie > 2,55 V)
-    batPctStart: O4[8], batPctEnd: C4[8], batWarn: u16(O4, 11) / 100, batCrit: u16(O4, 13) / 100,
-    scrubTotalMin: Math.round(u16(O6, 1) / 60), scrubLeftStartMin: Math.round(u16(O6, 3) / 60), scrubLeftEndMin: Math.round(u16(C6, 3) / 60),
-    onTimeH: Math.round(u24(C6, 7) / 360) / 10, logVersion: O4[16], rateS, serial: H[0xff] ? u32(H[0xff], 2) : 0, autoInc: u16(O1, 30),
+    cnsStart: u16(O, 10), cnsEnd: u16(C, 10), surfP, surfPEnd: u16(C1, 16), salinity, rateS, serial: H[0xff] ? u32(H[0xff], 2) : 0,
+    // napětí v setinách V jako u16 (3,6 V baterie > 2,55 V)
+    bat: { type: BAT_TYPES[O4[9]] ?? `typ ${O4[9]}`, kind: BAT_KIND[O4[9]] ?? "other", code: O4[9], vStart: u16(O4, 5) / 100, vEnd: u16(C4, 5) / 100,
+      pctStart: O4[8], pctEnd: C4[8], warn: u16(O4, 11) / 100, crit: u16(O4, 13) / 100, noPct: BAT_NO_PCT.has(O4[9]) },
+    scrub: { totalMin: Math.round(u16(O6, 1) / 60), leftStartMin: Math.round(u16(O6, 3) / 60), leftEndMin: Math.round(u16(C6, 3) / 60) },
+    sw: { onTimeH: Math.round(u24(C6, 7) / 360) / 10, logVersion: O4[16], autoInc: u16(O1, 30) },
   };
-  const s: Samples = { t: [], depth: [], ceil: [], stop: [], stopt: [], tts: [], at5: [], ppo2: [], mv1: [], mv2: [], mv3: [], sp: [], temp: [], cns: [], gf99: [], o2: [], he: [], st: [], bv: [], bp: [], dil: [], o2p: [], co2raw: [], co2: [] };
+  const s: Samples = emptySamples();
   const tissues: Tissue[] = [];
   const events: DiveEvent[] = [];
   const alarms: Alarm[] = [];
@@ -266,14 +235,14 @@ export async function decodeDive(raw: { id: string; blob: Uint8Array }, opts: De
     const any = (a: (number | null)[]) => a.filter((v) => v != null).length >= 10;
     if (!roles && (any(ai1) || any(ai2))) {
       // vysílače bez jména: roli určí uživatel u počítače (Nastavení → Vysílače)
-      h.aiUnnamed = true;
+      h.sw!.aiUnnamed = true;
       const dil = opts.aiDil?.(h.serial);
       if (dil === "T1") roles = { dil: ai1, o2: ai2 };
       else if (dil === "T2") roles = { dil: ai2, o2: ai1 };
     }
     if (roles) { s.dil = roles.dil.map((v) => v ?? null); s.o2p = roles.o2.map((v) => v ?? null); }
   }
-  return { id: raw.id, h, s, tissues, events, alarms, buttons };
+  return { id: raw.id, h, s, tissues, events, alarms, buttons, caps: { ...CAPS } };
 }
 
 /** Rychlé přečtení hlavičky bez celého dekódování (číslo, začátek). */

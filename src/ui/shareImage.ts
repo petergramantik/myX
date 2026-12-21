@@ -138,7 +138,7 @@ export async function drawDiveImage(meta: Meta): Promise<HTMLCanvasElement> {
     const sps = [...new Set(meta.sum.sp.map((x) => x.to).filter((v) => v >= 0.3))].sort((a, b) => a - b);
     if (sps.length) rows.push([tr("Setpoint"), sps.map((v) => nf(v, 2)).join(" / ")]);
     if (meta.sum.co2Max != null && co2State(meta, note) === "ok") rows.push([tr("Max. CO₂"), `${nf(meta.sum.co2Max, 1)} mbar`]);
-    if (meta.h.scrubTotalMin > 0) rows.push([tr("Scrubber"), `${hm(meta.h.scrubLeftStartMin)} → ${hm(meta.h.scrubLeftEndMin)}`]);
+    if (meta.h.scrub && meta.h.scrub.totalMin > 0) rows.push([tr("Scrubber"), `${hm(meta.h.scrub.leftStartMin)} → ${hm(meta.h.scrub.leftEndMin)}`]);
   }
   for (const [k, v] of rows.slice(0, 6)) {
     text(g, k, PAD, y, 32, C.muted, 500);

@@ -1,9 +1,15 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49.3";
+export const APP_VERSION = "1.50-dev.1";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.50-dev.1", date: "2026-12-21", title: "Nové jádro: společný model ponoru", items: [
+    "Jádro aplikace přestavěno: logy se převádějí do společného modelu ponoru, dekódování Shearwater je samostatný adaptér – další výrobci (např. Divesoft) půjdou přidat bez zásahu do analýz.",
+    "Analýzy se řídí tím, co log obsahuje: chybí-li v logu údaj (napětí čidel, setpoint, CO₂, tlačítka), příslušná analýza se skryje místo chybného výsledku.",
+    "Spojený ponor (víc záznamů počítače) bere stav baterie, scrubberu a CNS na konci z poslední části.",
+    "Všechny výsledky analýz ověřeny na 339 ponorech proti předchozí verzi – beze změny. Ponory se po spuštění jednou přepočítají.",
+  ] },
   { version: "1.49.3", date: "2026-12-21", title: "Rekalibrace CO₂ skryje „podhodnocuje“", items: [
     "Čidlo CO₂: po rekalibraci se upozornění „podhodnocuje“ (oříznutá nula) skryje, dokud nerozhodne další ponor.",
   ] },

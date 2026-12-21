@@ -1,7 +1,7 @@
 // O₂ čidla: citlivost (mV/bar) z každého ponoru, linearita, rychlost reakce, odhad výměn a kalibrací.
 import { DEC, LOC } from "../app/i18n";
 import { isCC } from "./rig";
-import type { Dive } from "./shearwater";
+import { has, type Dive } from "./dive";
 import { cellCalibration, injections } from "./analysis";
 
 /** Údaje o čidlech z jednoho ponoru (pozice 1–3). */
@@ -15,7 +15,7 @@ const med = (a: number[]) => { if (!a.length) return NaN; const s = [...a].sort(
 
 export function cellsOfDive(d: Dive): CellDive {
   // bez čidel O₂ (Gauge, OC…): pole mV v logu nejsou čidla – nic nevyhodnocovat
-  if (!isCC(d.h)) return { mvBar: [null, null, null], lin: [null, null, null], early: [null, null, null] };
+  if (!isCC(d.h) || !has(d, "cellsMv")) return { mvBar: [null, null, null], lin: [null, null, null], early: [null, null, null] };
   const cal = cellCalibration(d);
   const mvs = [d.s.mv1, d.s.mv2, d.s.mv3];
   const lin = mvs.map((mv, k) => {

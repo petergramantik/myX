@@ -2,7 +2,7 @@
 import { LOC } from "../app/i18n";
 import { setpointChanges } from "./analysis";
 import { OC_BIT } from "./ocswitch";
-import type { Dive } from "./shearwater";
+import { has, type Dive } from "./dive";
 
 /** Obrazovka seznamu plynů v „Select Gas“ (pravé tlačítko na ní = výběr plynu; ponor 18. 12. 2026). */
 const SCR_GAS_LIST = 220;
@@ -11,6 +11,7 @@ export interface OpItem { t: number; kind: "oc" | "cc" | "gas" | "sp"; text: str
 
 /** Kroky obsluhy v pořadí času (z původních vzorků – u potvrzeného omylu s OC je ponor upravený, úseky nese d.oc). */
 export function operationTimeline(d: Dive): OpItem[] {
+  if (!has(d, "buttons")) return [];
   const s = d.s, out: OpItem[] = [];
   const at = (t: number) => { const i = s.t.findIndex((x) => x >= t); return i < 0 ? s.t.length - 1 : i; };
   const dep = (t: number) => Math.round(s.depth[at(t)] * 10) / 10;

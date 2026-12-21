@@ -4,12 +4,12 @@ import { ask, askText, choose } from "./dialog";
 import { mergeDives, segGroups } from "../core/segments";
 import { writeSqlite } from "../core/sqlitew";
 import { SqliteFile } from "../core/sqlite";
-import { peekHeader, readCloudDetails, readCloudNumbers, type CloudDetail, type Dive, type Header, type RawDive } from "../core/shearwater";
+import { peekHeader, readCloudDetails, readCloudNumbers, type CloudDetail, type Dive, type Header, type RawDive } from "../core/adapters/shearwater";
 import { DEFAULT_THRESHOLDS, diveWarnings, injections, summarize } from "../core/analysis";
 import { cellsOfDive } from "../core/cells";
 import { loadWeather, weatherAt } from "./weather";
 import * as db from "./db";
-import { decodeAny, readAny } from "../core/decoders";
+import { decodeAny, readAny } from "../core/adapters";
 import { applyOcMistake, ocSegments } from "../core/ocswitch";
 import { RIGS, defaultRig, diveType, isSupported, rigsForMode, type Rig } from "../core/rig";
 import { isCC } from "../core/rig";
@@ -1364,7 +1364,7 @@ export function rbAssign(diveId: string, role: RbRole, tankId: string | null): P
   const lb = structuredClone(st.lb);
   const rb = { ...lb.notes[diveId]?.rb };
   if (tankId) rb[role] = { id: tankId }; else delete rb[role];
-  lb.notes[diveId] = { buddyIds: [], note: "", ...lb.notes[diveId], rb, updated: Date.now() };
+  lb.notes[diveId] = { buddyIds: [], note: "", ...(lb.notes[diveId] as DiveNote | undefined), rb, updated: Date.now() };
   return saveLb(lb);
 }
 /** Kontrola lahve: potvrzení tlaku nebo nový tlak (plnění se směsí). */
