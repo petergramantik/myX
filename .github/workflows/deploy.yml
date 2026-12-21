@@ -46,6 +46,17 @@ jobs:
           else
             echo "Větev dev neexistuje – nasazuji jen produkci."
           fi
+      # Cloudflare Pages (relog.divers.tv): stejný obsah (produkce + /dev/). Jen když jsou nastavené secrets
+      # CLOUDFLARE_API_TOKEN (oprávnění Cloudflare Pages: Edit) a CLOUDFLARE_ACCOUNT_ID.
+      - name: Cloudflare Pages
+        if: env.CF_TOKEN != ''
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx -y wrangler@3 pages project create relog --production-branch=main 2>/dev/null || true
+          npx -y wrangler@3 pages deploy site --project-name=relog --branch=main --commit-dirty=true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
