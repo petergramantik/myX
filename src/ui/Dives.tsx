@@ -587,11 +587,15 @@ export function measuredO2L(m: Meta, n: DiveNote | undefined, cylO2: number): nu
   return (own && !(ob?.src === "log" && m.sum.o2Use.ext.length)) || ext ? own + ext : null;
 }
 
-/** Spotřeba O₂ ponoru pro zátěž vápna: změřená, jinak odhad z doby (medián osobní rychlosti, bez ní 1,15 l/min – střed 0,8–1,5). */
-export function diveO2Load(m: Meta, n: DiveNote | undefined, cylO2: number, rate: { med: number } | null): { o2L: number; measured: boolean } {
-  const l = measuredO2L(m, n, cylO2), min = m.h.diveTimeS / 60;
-  if (l != null && l / Math.max(1, min) > 0.3 && l / Math.max(1, min) < 4) return { o2L: l, measured: true };
-  return { o2L: min * (rate ? rate.med : 1.15), measured: false };
+/** Metabolická spotřeba O₂ pro zátěž vápna: nejvýš 2 l/min (těžší práce celý ponor). Víc z tlaku lahví = i ztráty
+ *  (proplachy O₂, odpouštění smyčky při výstupu, O₂ na deko), které na CO₂ nevzniknou. Odhad z doby v rozmezí 0,8–1,6 l/min. */
+export const O2_MET_MAX = 2, O2_EST_RANGE: [number, number] = [0.8, 1.6];
+/** Spotřeba O₂ ponoru pro zátěž vápna: změřená (omezená na O2_MET_MAX), jinak odhad z doby (medián osobní rychlosti, bez ní 1,15 l/min). */
+export function diveO2Load(m: Meta, n: DiveNote | undefined, cylO2: number, rate: { med: number } | null): { o2L: number; measured: boolean; capped?: boolean } {
+  const l = measuredO2L(m, n, cylO2), min = Math.max(1, m.h.diveTimeS / 60);
+  if (l != null && l / min > 0.3) return l / min > O2_MET_MAX ? { o2L: O2_MET_MAX * min, measured: true, capped: true } : { o2L: l, measured: true };
+  const r = rate ? Math.min(O2_EST_RANGE[1], Math.max(O2_EST_RANGE[0], rate.med)) : 1.15;
+  return { o2L: min * r, measured: false };
 }
 
 /** Úbytek on-board lahve: z logu (otevřená lahev, spolehlivý tlak), jinak ručně zadaný tlak před a po ponoru. */

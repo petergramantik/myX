@@ -1,6 +1,7 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Scrubber podle zátěže: kapacita z výdrže nastavené na časovači (× 1,6 l/min CO₂); spotřeba O₂ z lahví nejvýš 2 l/min (víc jsou ztráty – proplachy, odpouštění, O₂ na deko), odhad z doby v rozmezí 0,8–1,6 l/min.": "Scrubber by load: capacity from the duration set on the timer (× 1.6 l/min CO₂); O₂ consumption from cylinders at most 2 l/min (more is losses – flushes, venting, O₂ on deco), the time-based estimate within 0.8–1.6 l/min.",
 "Opravy z produkce 1.49.4 a 1.49.5 (viz níže).": "Fixes from production 1.49.4 and 1.49.5 (see below).",
 // N5 + N7
 "Proplach diluentem: po plném proplachu smyčky reLog porovná čidla s hodnotou diluentu v dané hloubce – upozornění u ponoru a tabulka na obrazovce čidel.": "Diluent flush: after a full loop flush reLog compares the sensors with the diluent value at that depth – a warning on the dive and a table on the sensors screen.",
@@ -1685,6 +1686,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Scrubber podle zátěže: oprava odhadu": "Scrubber by load: estimate fix",
 "Oprava ztráty údajů posledního ponoru a obnova": "Fix for lost data of the last dive and restore",
 "Kontrola čidel proplachem a scrubber podle zátěže": "Sensor check by diluent flush and scrubber by load",
 "Imperiální jednotky": "Imperial units",
@@ -1847,13 +1849,16 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"výdrž časovače {0}{1}": "timer duration {0}{1}",
+"(výrobce: test EN 14143 {0} min, {1})": "(manufacturer: EN 14143 test {0} min, {1})",
+"u {0} omezený na 2 l/min": "capped at 2 l/min on {0}",
+"Šrafovaný pruh: CO₂ vyprodukované na této náplni proti kapacitě vápna. CO₂ ≈ spotřeba O₂ × {0} (poměr CO₂/O₂ je 0,7–1,0 podle stravy, při těžké práci i víc). Kapacita = {1} × 1,6 l/min CO₂ (zátěž jako v testu EN 14143: 40 l/min, 4 °C). Spotřeba O₂ z tlaku lahví (s ručně zadanými externími lahvemi), nejvýš 2 l/min – víc už jsou ztráty (proplachy O₂, odpouštění při výstupu, O₂ na deko), ze kterých CO₂ nevzniká; jinak odhad z doby ponoru (medián tvé změřené spotřeby O₂ v rozmezí 0,8–1,6 l/min, bez ní 1,15 l/min). Neřeší vodu studenější než 4 °C, hloubku pod 40 m ani tvrdou práci – tam vápno funguje hůř, než by odpovídalo vyprodukovanému CO₂. Proto je to jen odhad vedle časovače, ne náhrada.": "Hatched bar: CO₂ produced on this fill against the sorb capacity. CO₂ ≈ O₂ consumption × {0} (the CO₂/O₂ ratio is 0.7–1.0 depending on diet, higher during hard work). Capacity = {1} × 1.6 l/min CO₂ (load as in the EN 14143 test: 40 l/min, 4 °C). O₂ consumption from cylinder pressures (with manually entered external cylinders), at most 2 l/min – more is losses (O₂ flushes, venting on ascent, O₂ on deco) that produce no CO₂; otherwise estimated from the dive time (the median of your measured O₂ consumption within 0.8–1.6 l/min, without it 1.15 l/min). It doesn't account for water colder than 4 °C, depth below 40 m or hard work – there the sorb works worse than the CO₂ produced would suggest. So it's only an estimate next to the timer, not a replacement.",
 // N5 + N7
 "podle zátěže (odhad) zbývá {0} %": "by load (estimate) {0} % left",
 "test výrobce {0} min ({1})": "manufacturer test {0} min ({1})",
 "výdrž časovače {0} min": "timer duration {0} min",
 "O₂ změřený u {0} z {1} ponorů": "O₂ measured on {0} of {1} dives",
 "zátěž ~{0} %": "load ~{0} %",
-"Šrafovaný pruh: CO₂ vyprodukované na této náplni proti kapacitě vápna. CO₂ ≈ spotřeba O₂ × {0} (poměr CO₂/O₂ je 0,7–1,0 podle stravy, při těžké práci i víc). Kapacita = {1} × 1,6 l/min CO₂ (EN 14143: 40 l/min, 4 °C). Spotřeba O₂ z tlaku lahví (s ručně zadanými externími lahvemi), jinak odhad z doby ponoru (medián tvé změřené spotřeby O₂, bez ní 1,15 l/min). Neřeší vodu studenější než 4 °C, hloubku pod 40 m ani tvrdou práci – tam vápno funguje hůř, než by odpovídalo vyprodukovanému CO₂. Proto je to jen odhad vedle časovače, ne náhrada.": "Hatched bar: CO₂ produced on this fill against the sorb capacity. CO₂ ≈ O₂ consumption × {0} (the CO₂/O₂ ratio is 0.7–1.0 depending on diet, higher during hard work). Capacity = {1} × 1.6 l/min CO₂ (EN 14143: 40 l/min, 4 °C). O₂ consumption from cylinder pressures (with manually entered external cylinders), otherwise estimated from the dive time (the median of your measured O₂ consumption, without it 1.15 l/min). It doesn't account for water colder than 4 °C, depth below 40 m or hard work – there the sorb works worse than the CO₂ produced would suggest. So it's only an estimate next to the timer, not a replacement.",
 "V {0} ({1}) plný proplach diluentem {2}: očekávané pO₂ {3} bar, počítač {4} bar, čidla {5} bar": "At {0} ({1}) full diluent flush {2}: expected pO₂ {3} bar, computer {4} bar, sensors {5} bar",
 "čidlo {0} reagovalo o ~{1} s později": "sensor {0} responded ~{1} s later",
 "{0} (rychlost odezvy se liší podle typu čidla).": "{0} (response speed differs by sensor type).",

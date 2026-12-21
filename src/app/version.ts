@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50-dev.5";
+export const APP_VERSION = "1.50-dev.6";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.50-dev.6", date: "2026-12-21", title: "Scrubber podle zátěže: oprava odhadu", items: [
+    "Scrubber podle zátěže: kapacita z výdrže nastavené na časovači (× 1,6 l/min CO₂); spotřeba O₂ z lahví nejvýš 2 l/min (víc jsou ztráty – proplachy, odpouštění, O₂ na deko), odhad z doby v rozmezí 0,8–1,6 l/min.",
+  ] },
   { version: "1.50-dev.5", date: "2026-12-21", title: "Oprava ztráty údajů posledního ponoru a obnova", items: [
     "Opravy z produkce 1.49.4 a 1.49.5 (viz níže).",
   ] },
