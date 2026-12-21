@@ -1,6 +1,7 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Srovnání: pod společnými ponory informace, kolik tvých ponorů má společný ponor a proč ostatní chybí (A135).": "Comparison: under shared dives, how many of your dives have a shared dive and why the others are missing (A135).",
 "Obnova ze zálohy doplní u ponorů změněných po vytvoření zálohy údaje, které v záznamu chybí (příprava a tlaky, lahve, poloha…); co jsi zadal mezitím, zůstane.": "Restoring from a backup fills in data missing from dives changed after the backup was made (preparation and pressures, cylinders, position…); what you entered in the meantime stays.",
 "Oprava: na novém zařízení (nebo po přesunu na novou adresu) mohlo automatické rozpoznání on-board lahví vytvořit u posledního ponoru prázdný záznam, který přepsal lokalitu, lahve a tlaky. Teď se lahve rozpoznávají až po načtení logbooku a prázdný automatický záznam nikdy nepřebije záznam s údaji.": "Fix: on a new device (or after moving to the new address) automatic on-board cylinder detection could create an empty record for the last dive that overwrote the site, cylinders and pressures. Cylinders are now detected only after the logbook is loaded, and an empty automatic record never overrides a record with data.",
 "Obnova ze zálohy vrátí údaje ponoru přepsané touto chybou a smaže nepoužité automaticky založené on-board lahve.": "Restoring from a backup brings back dive data overwritten by this bug and deletes unused automatically created on-board cylinders.",
@@ -1645,6 +1646,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Srovnání: kolik ponorů má společný ponor": "Comparison: how many dives have a shared dive",
 "Obnova doplní chybějící údaje ponoru": "Restore fills in missing dive data",
 "Oprava ztráty údajů posledního ponoru": "Fix for lost data of the last dive",
 "Rekalibrace CO₂ skryje „podhodnocuje“": "CO₂ recalibration hides “under-reads”",
@@ -1803,6 +1805,7 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"{0} z {1} tvých ponorů má společný ponor v načtených logech ostatních. U ostatních není log parťáka (nebo se ponor neshoduje začátkem a profilem) – novější log načti v Databázi.": "{0} of your {1} dives have a shared dive in the loaded logs of others. The others have no buddy log (or the dive doesn't match by start and profile) – load a newer log in Database.",
 "Doplněny údaje ze zálohy u {0} č. {1}": "Data filled in from the backup for {0} no. {1}",
 "ponoru": "dive",
 "Odstraněny automaticky založené nepoužité lahve: {0}": "Removed unused automatically created cylinders: {0}",

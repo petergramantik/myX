@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49.5";
+export const APP_VERSION = "1.49.6";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.49.6", date: "2026-12-21", title: "Srovnání: kolik ponorů má společný ponor", items: [
+    "Srovnání: pod společnými ponory informace, kolik tvých ponorů má společný ponor a proč ostatní chybí (A135).",
+  ] },
   { version: "1.49.5", date: "2026-12-21", title: "Obnova doplní chybějící údaje ponoru", items: [
     "Obnova ze zálohy doplní u ponorů změněných po vytvoření zálohy údaje, které v záznamu chybí (příprava a tlaky, lahve, poloha…); co jsi zadal mezitím, zůstane.",
   ] },
