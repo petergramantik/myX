@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50-dev.6";
+export const APP_VERSION = "1.50-dev.7";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.50-dev.7", date: "2026-12-21", title: "Srovnání: kolik ponorů má společný ponor", items: [
+    "Z produkce 1.49.6 (viz níže).",
+  ] },
   { version: "1.50-dev.6", date: "2026-12-21", title: "Scrubber podle zátěže: oprava odhadu", items: [
     "Scrubber podle zátěže: kapacita z výdrže nastavené na časovači (× 1,6 l/min CO₂); spotřeba O₂ z lahví nejvýš 2 l/min (víc jsou ztráty – proplachy, odpouštění, O₂ na deko), odhad z doby v rozmezí 0,8–1,6 l/min.",
   ] },
@@ -23,6 +26,9 @@ export const RELEASES: Release[] = [
     "Analýzy se řídí tím, co log obsahuje: chybí-li v logu údaj (napětí čidel, setpoint, CO₂, tlačítka), příslušná analýza se skryje místo chybného výsledku.",
     "Spojený ponor (víc záznamů počítače) bere stav baterie, scrubberu a CNS na konci z poslední části.",
     "Všechny výsledky analýz ověřeny na 339 ponorech proti předchozí verzi – beze změny. Ponory se po spuštění jednou přepočítají.",
+  ] },
+  { version: "1.49.6", date: "2026-12-21", title: "Srovnání: kolik ponorů má společný ponor", items: [
+    "Srovnání: pod společnými ponory informace, kolik tvých ponorů má společný ponor a proč ostatní chybí (A135).",
   ] },
   { version: "1.49.5", date: "2026-12-21", title: "Obnova doplní chybějící údaje ponoru", items: [
     "Obnova ze zálohy doplní u ponorů změněných po vytvoření zálohy údaje, které v záznamu chybí (příprava a tlaky, lahve, poloha…); co jsi zadal mezitím, zůstane.",

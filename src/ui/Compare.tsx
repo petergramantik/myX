@@ -309,6 +309,7 @@ function CommonList({ who }: { who?: string }) {
       <Card title={`Společné ponory (${list.length})`}>
         {list.map((r) => <CommonRow key={r.m.id} r={r} />)}
         {!list.length && <p className="muted">Filtru nic neodpovídá.</p>}
+        {rows.length < st.metas.length && <p className="note">{`${rows.length} z ${st.metas.length} tvých ponorů má společný ponor v načtených logech ostatních. U ostatních není log parťáka (nebo se ponor neshoduje začátkem a profilem) – novější log načti v Databázi.`}</p>}
       </Card>
     </>
   );

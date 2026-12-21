@@ -1,6 +1,7 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Z produkce 1.49.6 (viz níže).": "From production 1.49.6 (see below).",
 "Scrubber podle zátěže: kapacita z výdrže nastavené na časovači (× 1,6 l/min CO₂); spotřeba O₂ z lahví nejvýš 2 l/min (víc jsou ztráty – proplachy, odpouštění, O₂ na deko), odhad z doby v rozmezí 0,8–1,6 l/min.": "Scrubber by load: capacity from the duration set on the timer (× 1.6 l/min CO₂); O₂ consumption from cylinders at most 2 l/min (more is losses – flushes, venting, O₂ on deco), the time-based estimate within 0.8–1.6 l/min.",
 "Opravy z produkce 1.49.4 a 1.49.5 (viz níže).": "Fixes from production 1.49.4 and 1.49.5 (see below).",
 // N5 + N7
@@ -38,6 +39,7 @@ export const EN: Record<string, string> = {
 "cuft/min": "cuft/min",
 "ft/min": "ft/min",
 ". Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do": ". The need is split by gas: in each ascent segment (from the deepest) the most suitable breathable gas is used – more O₂ (less inert gas, faster deco), at equal O₂ less N₂ – and when it runs out the next breathable one continues. Breathable: AIR to",
+"Srovnání: pod společnými ponory informace, kolik tvých ponorů má společný ponor a proč ostatní chybí (A135).": "Comparison: under shared dives, how many of your dives have a shared dive and why the others are missing (A135).",
 "Obnova ze zálohy doplní u ponorů změněných po vytvoření zálohy údaje, které v záznamu chybí (příprava a tlaky, lahve, poloha…); co jsi zadal mezitím, zůstane.": "Restoring from a backup fills in data missing from dives changed after the backup was made (preparation and pressures, cylinders, position…); what you entered in the meantime stays.",
 "Oprava: na novém zařízení (nebo po přesunu na novou adresu) mohlo automatické rozpoznání on-board lahví vytvořit u posledního ponoru prázdný záznam, který přepsal lokalitu, lahve a tlaky. Teď se lahve rozpoznávají až po načtení logbooku a prázdný automatický záznam nikdy nepřebije záznam s údaji.": "Fix: on a new device (or after moving to the new address) automatic on-board cylinder detection could create an empty record for the last dive that overwrote the site, cylinders and pressures. Cylinders are now detected only after the logbook is loaded, and an empty automatic record never overrides a record with data.",
 "Obnova ze zálohy vrátí údaje ponoru přepsané touto chybou a smaže nepoužité automaticky založené on-board lahve.": "Restoring from a backup brings back dive data overwritten by this bug and deletes unused automatically created on-board cylinders.",
@@ -1691,6 +1693,7 @@ export const EN_REL: Record<string, string> = {
 "Kontrola čidel proplachem a scrubber podle zátěže": "Sensor check by diluent flush and scrubber by load",
 "Imperiální jednotky": "Imperial units",
 "Nové jádro: společný model ponoru": "New core: common dive model",
+"Srovnání: kolik ponorů má společný ponor": "Comparison: how many dives have a shared dive",
 "Obnova doplní chybějící údaje ponoru": "Restore fills in missing dive data",
 "Oprava ztráty údajů posledního ponoru": "Fix for lost data of the last dive",
 "Rekalibrace CO₂ skryje „podhodnocuje“": "CO₂ recalibration hides “under-reads”",
@@ -1938,6 +1941,7 @@ export const EN_PAT: Record<string, string> = {
 "Výraznější klesání s vysokým SP ({0})": "Significant descent with high SP ({0})",
 "Nízký tlak {0} ({1})": "Low {0} pressure ({1})",
 "Pod {0} ukazovalo přesnou nulu {1} % času (oříznutá nula) – malé hodnoty CO₂ nevidí. Zkontroluj kalibraci; nízké hodnoty ber s rezervou.": "Below {0} it read an exact zero {1} % of the time (clipped zero) – it doesn't see small CO₂ values. Check the calibration; take low values with a pinch of salt.",
+"{0} z {1} tvých ponorů má společný ponor v načtených logech ostatních. U ostatních není log parťáka (nebo se ponor neshoduje začátkem a profilem) – novější log načti v Databázi.": "{0} of your {1} dives have a shared dive in the loaded logs of others. The others have no buddy log (or the dive doesn't match by start and profile) – load a newer log in Database.",
 "Doplněny údaje ze zálohy u {0} č. {1}": "Data filled in from the backup for {0} no. {1}",
 "ponoru": "dive",
 "Odstraněny automaticky založené nepoužité lahve: {0}": "Removed unused automatically created cylinders: {0}",
