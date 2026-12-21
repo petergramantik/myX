@@ -761,6 +761,17 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(dropped.join() === "RB O2 1" && L2.tanks.t1 && L2.tanks.tY && !L2.tanks.tX && L2.deleted.tX > 0, "obnova: nepoužitá automatická on-board lahev mimo zálohu se smaže, ostatní zůstanou");
 }
 
+// 1.49.5: obnova doplní do mezitím změněného záznamu, co chybí; zadané mezitím zůstane
+{
+  const { fillNote } = await import("../src/app/model");
+  const bak = { siteId: "s1", buddyIds: ["b1"], note: "", rating: "up", prep: { o2: 183, dil: 160, tanks: [{ id: "x" }] }, rb: { o2: { id: "t1" }, dil: { id: "t2" } }, hideW: ["x:SP"], updated: 100 } as any;
+  const cur = { siteId: "s9", buddyIds: [], note: "", rb: { o2: { id: "tX", auto: true }, dil: { id: "t7" } }, hideW: ["t:A"], updated: 500 } as any;
+  const f = fillNote(cur, bak)!;
+  ok(f.siteId === "s9" && f.buddyIds[0] === "b1" && f.prep?.o2 === 183 && f.prep?.tanks?.length === 1 && f.rating === "up", "obnova: doplní chybějící údaje, lokalitu zadanou mezitím ponechá");
+  ok(f.rb?.o2?.id === "t1" && f.rb?.dil?.id === "t7" && f.hideW?.length === 2, "obnova: automatickou lahev nahradí, ruční přiřazení ponechá, skrytá upozornění sloučí");
+  ok(fillNote(bak, bak) === null, "obnova: není co doplnit → beze změny");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 

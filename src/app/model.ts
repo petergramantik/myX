@@ -205,6 +205,33 @@ function mergeNotes(a: Record<string, DiveNote>, b: Record<string, DiveNote>, de
   return out;
 }
 
+/** Obnova ze zálohy u ponoru změněného po vytvoření zálohy: doplní do záznamu, co v něm chybí (příprava a tlaky, externí lahve,
+ *  poloha, počasí, hodnocení…), automatické přiřazení on-board lahví nahradí přiřazením ze zálohy, skrytá upozornění sloučí.
+ *  Co uživatel zadal mezitím, zůstane. Vrací doplněný záznam, nebo null, když není co doplnit. */
+export function fillNote(cur: DiveNote, bak: DiveNote): DiveNote | null {
+  const out = { ...cur } as Record<string, unknown>, c0 = cur as unknown as Record<string, unknown>;
+  const plain = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+  let ch = false;
+  for (const [k, v] of Object.entries(bak)) {
+    if (k === "updated" || v === undefined || v === null) continue;
+    const c = c0[k];
+    if (k === "buddyIds" || k === "note") { if (!(c as string | string[] | undefined)?.length && (v as string | string[]).length) { out[k] = v; ch = true; } continue; }
+    if (k === "hideW") { const u = [...new Set([...((c as string[]) || []), ...(v as string[])])]; if (u.length !== ((c as string[]) || []).length) { out[k] = u; ch = true; } continue; }
+    if (k === "rb") {
+      const r = { ...(c as Record<string, { id: string; auto?: boolean }> | undefined) };
+      for (const [role, x] of Object.entries(v as Record<string, { id: string; auto?: boolean }>)) if (x && (!r[role] || (r[role].auto && r[role].id !== x.id))) { r[role] = x; ch = true; }
+      out.rb = r; continue;
+    }
+    if (c === undefined || c === null) { out[k] = v; ch = true; continue; }
+    if (plain(c) && plain(v)) { // např. příprava: doplnit chybějící položky
+      const o = { ...c };
+      for (const [kk, vv] of Object.entries(v)) if (vv != null && (o[kk] === undefined || o[kk] === null || (Array.isArray(o[kk]) && !(o[kk] as unknown[]).length))) { o[kk] = vv; ch = true; }
+      out[k] = o;
+    }
+  }
+  return ch ? (out as unknown as DiveNote) : null;
+}
+
 /** Hranici pozdního setpointu bere z výchozí hodnoty, dokud ji uživatel sám nezměnil. */
 const fixSettings = (x: Settings): Settings => (x.spLateSet ? x : { ...x, th: { ...x.th, spLateMin: DEFAULT_ALL_TH.spLateMin } });
 

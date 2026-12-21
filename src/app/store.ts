@@ -14,7 +14,7 @@ import { applyOcMistake, ocSegments } from "../core/ocswitch";
 import { RIGS, defaultRig, diveType, isSupported, rigsForMode, type Rig } from "../core/rig";
 import { isCC } from "../core/rig";
 import { dropOrphanOnboard, gearOnboardApply, gearRecompute, rbNextName, type RbRole } from "./gearSync";
-import { aliasKey, cleanForeign, emptyLogbook, resetLogbook, mergeLogbooks, uid, distKm, siteCoords, norm, META_V, type Alias, type GearTank, type GearReg, type Computer, type Logbook, type Meta, type Site, type Buddy, type DiveNote, type Draft, type Cell, type Battery, type WeatherSnap } from "./model";
+import { aliasKey, cleanForeign, emptyLogbook, fillNote, resetLogbook, mergeLogbooks, uid, distKm, siteCoords, norm, META_V, type Alias, type GearTank, type GearReg, type Computer, type Logbook, type Meta, type Site, type Buddy, type DiveNote, type Draft, type Cell, type Battery, type WeatherSnap } from "./model";
 import { syncKey, workerUrl } from "./config";
 
 export interface Pos { lat: number; lon: number; acc: number; at: number }
@@ -1675,6 +1675,16 @@ async function importBackup0(file: File): Promise<number> {
     const m = (b[k] || {}) as Record<string, { updated: number }>;
     for (const [id, v] of Object.entries(m)) { if (del[id]) { delete del[id]; m[id] = { ...v, updated: now }; } }
   }
+  // ponory změněné po vytvoření zálohy: doplnit, co v záznamu chybí (např. údaje přepsané chybou 1.49.2), zadané mezitím ponechat
+  const filled: number[] = [];
+  b.notes = { ...b.notes };
+  for (const [id, bak] of Object.entries(b.notes)) {
+    const cur = st.lb.notes[id];
+    if (!cur || cur.updated <= bak.updated) continue;
+    const f = fillNote(cur, bak);
+    if (f) { b.notes[id] = { ...f, updated: now }; filled.push(myNum(id)); }
+  }
+  if (filled.length) setTimeout(() => toast(`Doplněny údaje ze zálohy u ${filled.length === 1 ? "ponoru" : "ponorů"} č. ${filled.join(", ")}`), 800);
   const mergedLb = mergeLogbooks({ ...st.lb, deleted: del }, { ...b, deleted: {} });
   // on-board lahve založené chybou na prázdném zařízení (nic je nepoužívá, v záloze nejsou) – smazat
   const dropped = dropOrphanOnboard(mergedLb, new Set(Object.keys(b.tanks || {})));
