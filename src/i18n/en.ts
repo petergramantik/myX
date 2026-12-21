@@ -1803,8 +1803,8 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
-"Doplněny údaje ze zálohy u ponoru č. {0}": "Data filled in from the backup for dive no. {0}",
-"Doplněny údaje ze zálohy u ponorů č. {0}": "Data filled in from the backup for dives no. {0}",
+"Doplněny údaje ze zálohy u {0} č. {1}": "Data filled in from the backup for {0} no. {1}",
+"ponoru": "dive",
 "Odstraněny automaticky založené nepoužité lahve: {0}": "Removed unused automatically created cylinders: {0}",
 "na {0}.": "to {0}.",
 "Výstroj {0} → uloží se {1}": "Equipment {0} → {1} will be saved",
