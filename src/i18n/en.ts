@@ -1,6 +1,8 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Oprava: na novém zařízení (nebo po přesunu na novou adresu) mohlo automatické rozpoznání on-board lahví vytvořit u posledního ponoru prázdný záznam, který přepsal lokalitu, lahve a tlaky. Teď se lahve rozpoznávají až po načtení logbooku a prázdný automatický záznam nikdy nepřebije záznam s údaji.": "Fix: on a new device (or after moving to the new address) automatic on-board cylinder detection could create an empty record for the last dive that overwrote the site, cylinders and pressures. Cylinders are now detected only after the logbook is loaded, and an empty automatic record never overrides a record with data.",
+"Obnova ze zálohy vrátí údaje ponoru přepsané touto chybou a smaže nepoužité automaticky založené on-board lahve.": "Restoring from a backup brings back dive data overwritten by this bug and deletes unused automatically created on-board cylinders.",
 "⚠ Upozornění": "⚠ Warnings",
 "čeká na odpověď": "awaiting answer",
 "Nastavení ›": "Settings ›",
@@ -1642,6 +1644,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Oprava ztráty údajů posledního ponoru": "Fix for lost data of the last dive",
 "Rekalibrace CO₂ skryje „podhodnocuje“": "CO₂ recalibration hides “under-reads”",
 "Offline režim i na nové doméně": "Offline mode on the new domain too",
 "reLog na relog.divers.tv": "reLog at relog.divers.tv",
@@ -1798,6 +1801,7 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Odstraněny automaticky založené nepoužité lahve: {0}": "Removed unused automatically created cylinders: {0}",
 "na {0}.": "to {0}.",
 "Výstroj {0} → uloží se {1}": "Equipment {0} → {1} will be saved",
 "✓ {0} bar potvrzeno (Výstroj {1})": "✓ {0} bar confirmed (Equipment {1})",

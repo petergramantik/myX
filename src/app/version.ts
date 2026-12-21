@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49.3";
+export const APP_VERSION = "1.49.4";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.49.4", date: "2026-12-21", title: "Oprava ztráty údajů posledního ponoru", items: [
+    "Oprava: na novém zařízení (nebo po přesunu na novou adresu) mohlo automatické rozpoznání on-board lahví vytvořit u posledního ponoru prázdný záznam, který přepsal lokalitu, lahve a tlaky. Teď se lahve rozpoznávají až po načtení logbooku a prázdný automatický záznam nikdy nepřebije záznam s údaji.",
+    "Obnova ze zálohy vrátí údaje ponoru přepsané touto chybou a smaže nepoužité automaticky založené on-board lahve.",
+  ] },
   { version: "1.49.3", date: "2026-12-21", title: "Rekalibrace CO₂ skryje „podhodnocuje“", items: [
     "Čidlo CO₂: po rekalibraci se upozornění „podhodnocuje“ (oříznutá nula) skryje, dokud nerozhodne další ponor.",
   ] },

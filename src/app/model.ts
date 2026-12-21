@@ -185,6 +185,26 @@ function mergeMap<T extends { updated: number }>(a: Record<string, T>, b: Record
   return out;
 }
 
+/** Záznam ponoru jen s automaticky přiřazenými on-board lahvemi – bez lokality, parťáků, poznámky, přípravy a dalších údajů.
+ *  Vzniká automaticky (rozpoznání lahví po načtení ponorů) a nesmí přebít záznam s údaji, i když je novější. */
+export function isStubNote(n: DiveNote | undefined): boolean {
+  if (!n) return false;
+  const extra = Object.entries(n).filter(([k, v]) => !["updated", "buddyIds", "note", "rb"].includes(k) && v !== undefined);
+  return !extra.length && !n.buddyIds?.length && !n.note && Object.values(n.rb || {}).every((r) => !r || r.auto);
+}
+/** Sloučení záznamů ponorů: novější vyhrává, ale automatický záznam bez údajů (isStubNote) nikdy nepřebije záznam s údaji –
+ *  pak platí záznam s údaji s časem o 1 ms novějším, aby se oprava propsala i do ostatních zařízení a Workeru. */
+function mergeNotes(a: Record<string, DiveNote>, b: Record<string, DiveNote>, deleted: Record<string, number>): Record<string, DiveNote> {
+  const out = mergeMap(a, b, deleted);
+  for (const k of Object.keys(out)) {
+    const x = a[k], y = b[k];
+    if (!x || !y) continue;
+    const [newer, older] = x.updated >= y.updated ? [x, y] : [y, x];
+    if (isStubNote(newer) && !isStubNote(older)) out[k] = { ...older, updated: newer.updated + 1 };
+  }
+  return out;
+}
+
 /** Hranici pozdního setpointu bere z výchozí hodnoty, dokud ji uživatel sám nezměnil. */
 const fixSettings = (x: Settings): Settings => (x.spLateSet ? x : { ...x, th: { ...x.th, spLateMin: DEFAULT_ALL_TH.spLateMin } });
 
@@ -198,7 +218,7 @@ export function mergeLogbooks(a: Logbook, b: Logbook): Logbook {
     answered: mergeMap(a.answered || {}, b.answered || {}, {}),
     sites: mergeMap(a.sites, b.sites || {}, deleted),
     buddies: mergeMap(a.buddies, b.buddies || {}, deleted),
-    notes: mergeMap(a.notes, b.notes || {}, deleted),
+    notes: mergeNotes(a.notes, b.notes || {}, deleted),
     computers: mergeMap(a.computers || {}, b.computers || {}, deleted),
     aliases: mergeMap(a.aliases || {}, b.aliases || {}, deleted),
     tanks: mergeMap(a.tanks || {}, b.tanks || {}, deleted),
