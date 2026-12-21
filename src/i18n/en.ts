@@ -1,6 +1,7 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Oprava z produkce 1.49.4 (viz níže).": "Fix from production 1.49.4 (see below).",
 // N5 + N7
 "Proplach diluentem: po plném proplachu smyčky reLog porovná čidla s hodnotou diluentu v dané hloubce – upozornění u ponoru a tabulka na obrazovce čidel.": "Diluent flush: after a full loop flush reLog compares the sensors with the diluent value at that depth – a warning on the dive and a table on the sensors screen.",
 "Scrubber: pod časovačem šrafovaný pruh „podle zátěže“ – CO₂ ze spotřeby O₂ proti kapacitě vápna podle testu výrobce (EN 14143). Jen odhad vedle časovače.": "Scrubber: a hatched “by load” bar under the timer – CO₂ from O₂ consumption against the sorb capacity from the manufacturer's test (EN 14143). Only an estimate next to the timer.",
@@ -36,6 +37,8 @@ export const EN: Record<string, string> = {
 "cuft/min": "cuft/min",
 "ft/min": "ft/min",
 ". Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do": ". The need is split by gas: in each ascent segment (from the deepest) the most suitable breathable gas is used – more O₂ (less inert gas, faster deco), at equal O₂ less N₂ – and when it runs out the next breathable one continues. Breathable: AIR to",
+"Oprava: na novém zařízení (nebo po přesunu na novou adresu) mohlo automatické rozpoznání on-board lahví vytvořit u posledního ponoru prázdný záznam, který přepsal lokalitu, lahve a tlaky. Teď se lahve rozpoznávají až po načtení logbooku a prázdný automatický záznam nikdy nepřebije záznam s údaji.": "Fix: on a new device (or after moving to the new address) automatic on-board cylinder detection could create an empty record for the last dive that overwrote the site, cylinders and pressures. Cylinders are now detected only after the logbook is loaded, and an empty automatic record never overrides a record with data.",
+"Obnova ze zálohy vrátí údaje ponoru přepsané touto chybou a smaže nepoužité automaticky založené on-board lahve.": "Restoring from a backup brings back dive data overwritten by this bug and deletes unused automatically created on-board cylinders.",
 "⚠ Upozornění": "⚠ Warnings",
 "čeká na odpověď": "awaiting answer",
 "Nastavení ›": "Settings ›",
@@ -1684,6 +1687,7 @@ export const EN_REL: Record<string, string> = {
 "Kontrola čidel proplachem a scrubber podle zátěže": "Sensor check by diluent flush and scrubber by load",
 "Imperiální jednotky": "Imperial units",
 "Nové jádro: společný model ponoru": "New core: common dive model",
+"Oprava ztráty údajů posledního ponoru": "Fix for lost data of the last dive",
 "Rekalibrace CO₂ skryje „podhodnocuje“": "CO₂ recalibration hides “under-reads”",
 "Offline režim i na nové doméně": "Offline mode on the new domain too",
 "reLog na relog.divers.tv": "reLog at relog.divers.tv",
@@ -1926,6 +1930,7 @@ export const EN_PAT: Record<string, string> = {
 "Výraznější klesání s vysokým SP ({0})": "Significant descent with high SP ({0})",
 "Nízký tlak {0} ({1})": "Low {0} pressure ({1})",
 "Pod {0} ukazovalo přesnou nulu {1} % času (oříznutá nula) – malé hodnoty CO₂ nevidí. Zkontroluj kalibraci; nízké hodnoty ber s rezervou.": "Below {0} it read an exact zero {1} % of the time (clipped zero) – it doesn't see small CO₂ values. Check the calibration; take low values with a pinch of salt.",
+"Odstraněny automaticky založené nepoužité lahve: {0}": "Removed unused automatically created cylinders: {0}",
 "na {0}.": "to {0}.",
 "Výstroj {0} → uloží se {1}": "Equipment {0} → {1} will be saved",
 "✓ {0} bar potvrzeno (Výstroj {1})": "✓ {0} bar confirmed (Equipment {1})",

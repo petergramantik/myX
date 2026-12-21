@@ -814,6 +814,29 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(scrubLoad([], 0) === null, "zátěž vápna: bez kapacity nic");
 }
 
+// Oprava 1.49.4: automatický prázdný záznam ponoru nesmí přebít záznam s údaji (ztráta lokality a lahví při přesunu)
+{
+  const { mergeLogbooks, emptyLogbook, isStubNote } = await import("../src/app/model");
+  const { dropOrphanOnboard, gearOnboardApply } = await import("../src/app/gearSync");
+  const full = { siteId: "s1", buddyIds: ["b1"], note: "", prep: { o2: 183, dil: 160 }, rb: { o2: { id: "t1" } }, updated: 100 };
+  const stub = { buddyIds: [], note: "", rb: { o2: { id: "tX", auto: true } }, updated: 200 };
+  ok(isStubNote(stub as any) && !isStubNote(full as any) && !isStubNote({ buddyIds: [], note: "", rb: { o2: { id: "t1" } }, updated: 1 } as any), "prázdný automatický záznam se pozná (ruční přiřazení lahve není prázdný)");
+  const A = { ...emptyLogbook(), notes: { d: full } } as any, B = { ...emptyLogbook(), notes: { d: stub } } as any;
+  const m1 = mergeLogbooks(B, A).notes.d, m2 = mergeLogbooks(A, B).notes.d;
+  ok(m1.siteId === "s1" && m1.prep?.o2 === 183 && m1.rb?.o2?.id === "t1" && m1.updated === 201 && m2.updated === 201 && m2.siteId === "s1", "sloučení: záznam s údaji vyhraje nad novějším prázdným a dostane novější čas");
+  const C = { ...emptyLogbook(), notes: { d: { ...full, siteId: "s2", updated: 300 } } } as any;
+  ok(mergeLogbooks(A, C).notes.d.siteId === "s2", "sloučení: novější záznam s údaji vyhrává jako dřív");
+  // nové zařízení bez záznamu: automatické přiřazení dostane čas 1
+  const lb = { ...emptyLogbook(), tanks: {} } as any;
+  const meta = { id: "d", start: 0, h: { diveTimeS: 600 }, sum: { gases: [{ mix: "21/0", s: 600 }] } } as any;
+  gearOnboardApply(lb, meta, true);
+  ok(lb.notes.d.updated === 1 && Object.keys(lb.tanks).length === 2, "nové zařízení: automatický záznam má čas 1, nikdy nepřebije data z Workeru či zálohy");
+  ok(mergeLogbooks(lb, A).notes.d.siteId === "s1", "… a po sloučení zůstanou údaje ponoru");
+  const L2 = { ...emptyLogbook(), notes: { d: full }, tanks: { t1: { id: "t1", name: "RB O2 2", onboard: "o2", checks: [{ at: 1, bar: 200 }], updated: 1 }, tX: { id: "tX", name: "RB O2 1", onboard: "o2", checks: [], updated: 2 }, tY: { id: "tY", name: "RB DIL 3", onboard: "dil", checks: [], updated: 2 } } } as any;
+  const dropped = dropOrphanOnboard(L2, new Set(["tY"]));
+  ok(dropped.join() === "RB O2 1" && L2.tanks.t1 && L2.tanks.tY && !L2.tanks.tX && L2.deleted.tX > 0, "obnova: nepoužitá automatická on-board lahev mimo zálohu se smaže, ostatní zůstanou");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 

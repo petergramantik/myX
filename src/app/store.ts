@@ -13,7 +13,7 @@ import { decodeAny, readAny } from "../core/adapters";
 import { applyOcMistake, ocSegments } from "../core/ocswitch";
 import { RIGS, defaultRig, diveType, isSupported, rigsForMode, type Rig } from "../core/rig";
 import { isCC } from "../core/rig";
-import { gearOnboardApply, gearRecompute, rbNextName, type RbRole } from "./gearSync";
+import { dropOrphanOnboard, gearOnboardApply, gearRecompute, rbNextName, type RbRole } from "./gearSync";
 import { aliasKey, cleanForeign, emptyLogbook, resetLogbook, mergeLogbooks, uid, distKm, siteCoords, norm, META_V, type Alias, type GearTank, type GearReg, type Computer, type Logbook, type Meta, type Site, type Buddy, type DiveNote, type Draft, type Cell, type Battery, type WeatherSnap } from "./model";
 import { syncKey, workerUrl } from "./config";
 
@@ -1352,6 +1352,9 @@ export function deleteReg(id: string): Promise<void> {
 /** Po načtení ponorů: on-board lahve z posledního CC ponoru – založit, rozpoznat, převzít tlak (DiveCAN / vysílač). */
 export function gearOnboardSync(): Promise<void> | void {
   if (st.guest || st.temp) return;
+  // až po načtení logbooku: při obnově zálohy a se zapnutou synchronizací až po první synchronizaci v této relaci
+  // (jinak na prázdném zařízení vzniknou nové lahve a prázdný záznam posledního ponoru – chyba 1.49.2)
+  if (restoring || (syncOn() && !syncedOnce && navigator.onLine)) return;
   const cc = ownMetas().filter((m) => isCC(m.h));
   const last = cc[cc.length - 1];
   if (!last) return;
@@ -1490,6 +1493,10 @@ const pendingUpload = new Set<string>();
 const syncOn = () => !db.IS_DEV && !!workerUrl() && !!syncKey();
 let syncTimer: ReturnType<typeof setTimeout> | undefined;
 let syncing = false;
+/** Synchronizace v této relaci aspoň jednou proběhla (logbook z Workeru je sloučený). */
+let syncedOnce = false;
+/** Probíhá obnova zálohy – automatické úpravy logbooku počkají. */
+let restoring = false;
 let lastSyncErr = "";
 export function scheduleSync() {
   if (!syncOn() || st.guest) return;
@@ -1566,6 +1573,7 @@ export async function syncNow(): Promise<void> {
       if (own) { own = { ...own, lb: next }; if (st.guest) await openGuest(st.guest); } else st = { ...st, lb: next };
       lastSyncErr = "";
       set({ sync: { state: "idle", msg: "Synchronizováno", at: Date.now() } });
+      if (!syncedOnce) { syncedOnce = true; setTimeout(() => gearOnboardSync(), 0); }
       reconcileOc().catch(() => {});
       return;
     }
@@ -1637,6 +1645,10 @@ export function hash53(str: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 export async function importBackup(file: File): Promise<number> {
+  restoring = true;
+  try { return await importBackup0(file); } finally { restoring = false; await gearOnboardSync(); }
+}
+async function importBackup0(file: File): Promise<number> {
   const j = JSON.parse(await file.text(), (_k, x) => (x && typeof x === "object" && typeof x.__u8 === "string" && Object.keys(x).length === 1 ? unb64(x.__u8) : x));
   if (j.app !== "myX" && j.app !== "reLog") throw new Error("Není to záloha reLogu");
   const have = new Set(st.metas.map((m) => m.id));
@@ -1663,7 +1675,11 @@ export async function importBackup(file: File): Promise<number> {
     const m = (b[k] || {}) as Record<string, { updated: number }>;
     for (const [id, v] of Object.entries(m)) { if (del[id]) { delete del[id]; m[id] = { ...v, updated: now }; } }
   }
-  await saveLb(mergeLogbooks({ ...st.lb, deleted: del }, { ...b, deleted: {} }));
+  const mergedLb = mergeLogbooks({ ...st.lb, deleted: del }, { ...b, deleted: {} });
+  // on-board lahve založené chybou na prázdném zařízení (nic je nepoužívá, v záloze nejsou) – smazat
+  const dropped = dropOrphanOnboard(mergedLb, new Set(Object.keys(b.tanks || {})));
+  if (dropped.length) setTimeout(() => toast(`Odstraněny automaticky založené nepoužité lahve: ${dropped.join(", ")}`), 1500);
+  await saveLb(mergedLb);
   // logy ostatních: doplnit chybějící (souhrny se přepočtou při otevření)
   let gAdded = 0;
   for (const store of ["raw", "kv"] as const) for (const r of j.guest?.[store] || []) {

@@ -122,6 +122,33 @@ export function rbNextName(lb: Logbook, role: RbRole): string {
 
 const gasName = (mix: string | null) => { if (!mix) return "AIR"; const [o, h] = mix.split("/").map(Number); return h > 0 ? `TMX ${o}/${h}` : o === 21 ? "AIR" : o === 100 ? "O₂" : `EAN${o}`; };
 
+/** Automatické přiřazení on-board lahve k ponoru. Když ponor v tomto zařízení ještě nemá záznam (např. nové zařízení před
+ *  synchronizací), dostane nový záznam čas 1 – záznam s údaji z jiného zařízení nebo zálohy ho vždy přebije (chyba 1.49.2). */
+function autoRb(lb: Logbook, diveId: string, role: RbRole, tankId: string): DiveNote {
+  const cur = lb.notes[diveId];
+  return { buddyIds: [], note: "", ...(cur as Partial<DiveNote> | undefined), rb: { ...cur?.rb, [role]: { id: tankId, auto: true } }, updated: !cur || cur.updated <= 1 ? 1 : Date.now() };
+}
+
+/** On-board lahve založené automaticky, které nic nepoužívá (bez kontrol tlaku, bez přiřazení k ponoru či přípravě) a nejsou
+ *  v obnovované záloze – vznikly chybou na prázdném zařízení; smaže je (se záznamem smazání, aby se smazaly i jinde). */
+export function dropOrphanOnboard(lb: Logbook, keep: Set<string>): string[] {
+  const used = new Set<string>();
+  for (const n of [...Object.values(lb.notes), ...Object.values(lb.drafts || {})]) {
+    for (const r of Object.values(n.rb || {})) if (r?.id) used.add(r.id);
+    if (n.prep?.o2Tank) used.add(n.prep.o2Tank);
+    if (n.prep?.dilTank) used.add(n.prep.dilTank);
+    for (const t of n.prep?.tanks || []) if (t.gearId) used.add(t.gearId);
+  }
+  const out: string[] = [];
+  for (const t of Object.values(lb.tanks || {})) {
+    if (!t.onboard || keep.has(t.id) || used.has(t.id) || (t.checks || []).length) continue;
+    out.push(t.name || t.id);
+    delete lb.tanks![t.id];
+    lb.deleted[t.id] = Date.now();
+  }
+  return out;
+}
+
 /**
  * Po načtení ponorů (poslední ponor): chybějící on-board lahve založit (RB O2 1, RB DIL 1) a lahve rozpoznat (tlak pak z historie).
  * Vrací true, když se něco změnilo. Ponor s ručním přiřazením se znovu nerozpoznává.
@@ -136,14 +163,14 @@ export function gearOnboardApply(lb: Logbook, last: Meta, cc: boolean): boolean 
       const t: GearTank = { id, kind: vol === 3 ? "3 l" : vol === 2.5 ? "2,5 l" : "Jiná", vol, name: rbNextName(lb, role), mix: role === "o2" ? "O₂" : gasName(diveDilMix(last)), onboard: role, updated: Date.now() };
       lb.tanks[id] = t; ch = true;
       // první založení: tlak z tohoto ponoru
-      lb.notes[last.id] = { buddyIds: [], note: "", ...(lb.notes[last.id] as DiveNote | undefined), rb: { ...lb.notes[last.id]?.rb, [role]: { id, auto: true } }, updated: Date.now() };
+      lb.notes[last.id] = autoRb(lb, last.id, role, id);
       continue;
     }
     const cur = lb.notes[last.id]?.rb?.[role];
     if (cur) continue; // už přiřazeno (automaticky nebo ručně)
     const r = rbMatch(lb, last, role);
     if (!r.id) continue;
-    lb.notes[last.id] = { buddyIds: [], note: "", ...(lb.notes[last.id] as DiveNote | undefined), rb: { ...lb.notes[last.id]?.rb, [role]: { id: r.id, auto: true } }, updated: Date.now() };
+    lb.notes[last.id] = autoRb(lb, last.id, role, r.id);
     ch = true;
   }
   return ch;
