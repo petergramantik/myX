@@ -739,3 +739,4 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .gas-sum-x { margin: 14px 0 0; }
 .prep-x .prep-row .seg { flex: none; }
 .pt-edit select.pt-role { flex: 0 0 92px; width: 92px; }
+.movedbar { flex-direction: column; align-items: stretch; gap: 8px; }

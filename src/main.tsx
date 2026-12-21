@@ -4,7 +4,7 @@ import { DialogHost } from "./ui/Dialog";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { startI18n } from "./app/i18n";
-import { hitOnce } from "./app/backup";
+import { doBackup, hitOnce } from "./app/backup";
 import { gearOnboardSync, init, locate, peekPop, scheduleSync, syncNow, takeShared, toast } from "./app/store";
 
 import { back, go, onBeforePop, tab, useBackLayer, useScreen, useStore, type Screen } from "./ui/common";
@@ -191,6 +191,7 @@ function App() {
           ＋{active && <span className="plus-badge">{moved ? "E" : "📍"}</span>}
         </button>}
       </header>
+      <MovedBar />
       {st.temp && !st.guest && (
         <div className="guestbar tempbar">
           <span>Log <b>{logName(st.temp)}</b> označený jako tvůj – jakékoli změny jsou jen dočasné, po restartu aplikace zmizí.</span>
@@ -244,3 +245,16 @@ document.addEventListener("visibilitychange", () => {
   syncNow();
 });
 window.addEventListener("online", () => scheduleSync());
+
+/** Stará adresa (GitHub Pages) po přesunu na vlastní doménu: oznámení se zálohou a odkazem na novou adresu. */
+function MovedBar() {
+  const to = (window as unknown as { MYX_MOVED?: string }).MYX_MOVED;
+  if (!to || !/github\.io$/.test(location.hostname)) return null;
+  const save = async () => { try { if (await doBackup("save")) toast("Záloha vytvořena"); } catch (e) { toast((e as Error).message); } };
+  return (
+    <div className="guestbar movedbar">
+      <span><b>reLog se přestěhoval</b> {`na ${to.replace(/^https?:\/\//, "").replace(/\/$/, "")}.`} Data v telefonu jsou vázaná na adresu: stáhni zálohu, otevři novou adresu a obnov ji v Nastavení → Data → Obnovit ze zálohy. Tato adresa brzy přestane fungovat.</span>
+      <div className="row two"><button className="btn small" onClick={save}>Stáhnout zálohu</button><a className="btn small primary" href={to}>Nová adresa ›</a></div>
+    </div>
+  );
+}

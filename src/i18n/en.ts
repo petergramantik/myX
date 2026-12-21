@@ -1633,10 +1633,15 @@ export const EN: Record<string, string> = {
 "Bailout: když plyn dojde, pokračuje se dalším dýchatelným (dřív falešné „Bailout by nestačil“, např. vzduch na deko + TMX). Pořadí: dýchatelný, víc O₂, při stejném O₂ méně N₂. Započítá se i externí O₂ (od 6 m) a diluent s tlakem po ponoru.": "Bailout: when a gas runs out the next breathable one continues (previously a false “Bailout wouldn't be enough”, e.g. air for deco + TMX). Order: breathable, more O₂, at equal O₂ less N₂. External O₂ (from 6 m) and diluent count too, with the pressure after the dive.",
 "Zavřená on-board lahev: když je tlak po ponoru vyšší než první tlak v logu, tlak z logu (zbytek v hadicích) se nepoužije.": "Closed on-board cylinder: when the pressure after the dive is higher than the first pressure in the log, the log pressure (residue in the hoses) is not used.",
 "Oprava: na relog.divers.tv se aplikace po obnovení stránky nespustila (ERR_FAILED) – offline kopie stránky se ukládala jako přesměrovaná odpověď.": "Fix: on relog.divers.tv the app didn't start after reloading the page (ERR_FAILED) – the offline copy of the page was stored as a redirected response.",
+"reLog se přestěhoval": "reLog has moved",
+"Data v telefonu jsou vázaná na adresu: stáhni zálohu, otevři novou adresu a obnov ji v Nastavení → Data → Obnovit ze zálohy. Tato adresa brzy přestane fungovat.": "Data on the phone is tied to the address: download a backup, open the new address and restore it in Settings → Data → Restore from backup. This address will stop working soon.",
+"Nová adresa ›": "New address ›",
+"Aplikace se přestěhovala na relog.divers.tv. Na staré adrese oznámení se zálohou a odkazem; data přeneseš zálohou (Nastavení → Data). Aplikaci na ploše nainstaluj znovu z nové adresy.": "The app moved to relog.divers.tv. The old address shows a notice with a backup and a link; move your data with a backup (Settings → Data). Reinstall the home-screen app from the new address.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Offline režim i na nové doméně": "Offline mode on the new domain too",
+"reLog na relog.divers.tv": "reLog at relog.divers.tv",
 "Lahve a spotřeba, bailout s přeléváním": "Cylinders and gas use, bailout with spill-over",
 "Poslední ponor s ikonou umístění": "Last dive with the location icon",
 "Oprava napětí 3,6 V a 3,7 V baterií": "Fix for 3.6 V and 3.7 V battery voltage",
@@ -1790,6 +1795,7 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"na {0}.": "to {0}.",
 "Výstroj {0} → uloží se {1}": "Equipment {0} → {1} will be saved",
 "✓ {0} bar potvrzeno (Výstroj {1})": "✓ {0} bar confirmed (Equipment {1})",
 "Výstroj {0} ≠ log {1}": "Equipment {0} ≠ log {1}",

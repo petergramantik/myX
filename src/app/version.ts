@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49.1";
+export const APP_VERSION = "1.49.2";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.49.2", date: "2026-12-21", title: "reLog na relog.divers.tv", items: [
+    "Aplikace se přestěhovala na relog.divers.tv. Na staré adrese oznámení se zálohou a odkazem; data přeneseš zálohou (Nastavení → Data). Aplikaci na ploše nainstaluj znovu z nové adresy.",
+  ] },
   { version: "1.49.1", date: "2026-12-21", title: "Offline režim i na nové doméně", items: [
     "Oprava: na relog.divers.tv se aplikace po obnovení stránky nespustila (ERR_FAILED) – offline kopie stránky se ukládala jako přesměrovaná odpověď.",
   ] },

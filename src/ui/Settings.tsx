@@ -235,7 +235,7 @@ export function AboutScreen() {
 
 export const APP_URL = appUrl();
 /** public/qr.svg kóduje tuto adresu – po přesunu na jinou doménu vygenerovat znovu. */
-const QR_URL = "https://petergramantik.github.io/myX/";
+const QR_URL = "https://relog.divers.tv/";
 
 /** Sdílení aplikace: systémové sdílení (nebo zkopírování odkazu) a QR kód. */
 function ShareInner() {
