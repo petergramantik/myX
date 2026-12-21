@@ -1632,9 +1632,11 @@ export const EN: Record<string, string> = {
 "Před a po ponoru → Lahve a spotřeba: každá lahev jeden řádek (plyn barevně, role, před → po, úbytek), chybějící tlaky „doplň“ a jejich počet v záhlaví, úpravy po klepnutí na lahev, souhrn spotřeby pod lahvemi. Hydratace a kalibrace v samostatném panelu Příprava.": "Before and after the dive → Cylinders and gas use: one row per cylinder (coloured gas, role, before → after, drop), missing pressures marked “enter” and counted in the header, edits after tapping a cylinder, gas use summary below. Hydration and calibration in a separate Preparation panel.",
 "Bailout: když plyn dojde, pokračuje se dalším dýchatelným (dřív falešné „Bailout by nestačil“, např. vzduch na deko + TMX). Pořadí: dýchatelný, víc O₂, při stejném O₂ méně N₂. Započítá se i externí O₂ (od 6 m) a diluent s tlakem po ponoru.": "Bailout: when a gas runs out the next breathable one continues (previously a false “Bailout wouldn't be enough”, e.g. air for deco + TMX). Order: breathable, more O₂, at equal O₂ less N₂. External O₂ (from 6 m) and diluent count too, with the pressure after the dive.",
 "Zavřená on-board lahev: když je tlak po ponoru vyšší než první tlak v logu, tlak z logu (zbytek v hadicích) se nepoužije.": "Closed on-board cylinder: when the pressure after the dive is higher than the first pressure in the log, the log pressure (residue in the hoses) is not used.",
+"Oprava: na relog.divers.tv se aplikace po obnovení stránky nespustila (ERR_FAILED) – offline kopie stránky se ukládala jako přesměrovaná odpověď.": "Fix: on relog.divers.tv the app didn't start after reloading the page (ERR_FAILED) – the offline copy of the page was stored as a redirected response.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Offline režim i na nové doméně": "Offline mode on the new domain too",
 "Lahve a spotřeba, bailout s přeléváním": "Cylinders and gas use, bailout with spill-over",
 "Poslední ponor s ikonou umístění": "Last dive with the location icon",
 "Oprava napětí 3,6 V a 3,7 V baterií": "Fix for 3.6 V and 3.7 V battery voltage",

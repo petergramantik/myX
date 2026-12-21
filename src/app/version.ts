@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49";
+export const APP_VERSION = "1.49.1";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.49.1", date: "2026-12-21", title: "Offline režim i na nové doméně", items: [
+    "Oprava: na relog.divers.tv se aplikace po obnovení stránky nespustila (ERR_FAILED) – offline kopie stránky se ukládala jako přesměrovaná odpověď.",
+  ] },
   { version: "1.49", date: "2026-12-21", title: "Synchronizace i s číslem ponoru z Cloudu", items: [
     "Synchronizace přes Worker přenáší i číslo ponoru ze Shearwater Cloud, model počítače a výrobce – spojené ponory zůstanou spojené i na dalším zařízení. Starší ponory se doplní automaticky (vyžaduje nový Worker).",
   ] },

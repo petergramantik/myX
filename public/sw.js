@@ -7,10 +7,19 @@ const SHELL = ["./", "index.html", "main.js?v=" + VER, "main.css?v=" + VER, "con
 // Předem uložit vše potřebné ke spuštění. Když se to celé nepovede (slabý signál při aktualizaci), instalace selže
 // a zůstane stará verze s úplnou mezipamětí – nová se zkusí při dalším otevření. (Dřív se neúplná verze aktivovala
 // a smazala starou mezipaměť → bez signálu se aplikace nespustila.)
+// Přesměrovaná odpověď (Cloudflare Pages přesměruje index.html → /) se nesmí vrátit na otevření stránky
+// (prohlížeč ji odmítne: ERR_FAILED) – uloží a vrací se jako čistá kopie bez příznaku přesměrování.
+const clean = async (r) => (r && r.redirected ? new Response(await r.blob(), { status: r.status, statusText: r.statusText, headers: r.headers }) : r);
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    try { await c.addAll(SHELL); } catch (err) { await caches.delete(CACHE); throw err; }
+    try {
+      await Promise.all(SHELL.map(async (u) => {
+        const r = await fetch(u, { cache: "reload", credentials: "same-origin" });
+        if (!r.ok) throw new Error(u + " " + r.status);
+        await c.put(u, await clean(r));
+      }));
+    } catch (err) { await caches.delete(CACHE); throw err; }
     await self.skipWaiting();
   })());
 });
@@ -39,12 +48,12 @@ self.addEventListener("fetch", (e) => {
   const nav = e.request.mode === "navigate";
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const hit = nav ? (await cache.match("index.html")) || (await cache.match("./")) : await cache.match(e.request);
+    const hit = await clean(nav ? (await cache.match("./")) || (await cache.match("index.html")) : await cache.match(e.request));
     const net = fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
-      .then((r) => { if (r.ok && !nav) cache.put(e.request, r.clone()); return r; });
+      .then(async (r) => { if (r.ok && !nav) cache.put(e.request, await clean(r.clone())); return nav ? clean(r) : r; });
     if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
     // není v mezipaměti: síť, nejdéle 8 s, pak náhradní stránka (jen při otevírání aplikace)
     try { return await Promise.race([net, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000))]); }
-    catch { return (nav && ((await caches.match("index.html")) || (await caches.match("./")))) || Response.error(); }
+    catch { return (nav && (await clean((await caches.match("./")) || (await caches.match("index.html"))))) || Response.error(); }
   })());
 });
