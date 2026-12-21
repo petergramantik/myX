@@ -1637,9 +1637,12 @@ export const EN: Record<string, string> = {
 "Data v telefonu jsou vázaná na adresu: stáhni zálohu, otevři novou adresu a obnov ji v Nastavení → Data → Obnovit ze zálohy. Tato adresa brzy přestane fungovat.": "Data on the phone is tied to the address: download a backup, open the new address and restore it in Settings → Data → Restore from backup. This address will stop working soon.",
 "Nová adresa ›": "New address ›",
 "Aplikace se přestěhovala na relog.divers.tv. Na staré adrese oznámení se zálohou a odkazem; data přeneseš zálohou (Nastavení → Data). Aplikaci na ploše nainstaluj znovu z nové adresy.": "The app moved to relog.divers.tv. The old address shows a notice with a backup and a link; move your data with a backup (Settings → Data). Reinstall the home-screen app from the new address.",
+"Po posledním ponoru překalibrováno – upozornění „podhodnocuje“ (oříznutá nula) je skryté, dokud nerozhodne další ponor.": "Recalibrated after the last dive – the “under-reads” warning (clipped zero) is hidden until the next dive decides.",
+"Čidlo CO₂: po rekalibraci se upozornění „podhodnocuje“ (oříznutá nula) skryje, dokud nerozhodne další ponor.": "CO₂ sensor: after recalibration the “under-reads” warning (clipped zero) is hidden until the next dive decides.",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Rekalibrace CO₂ skryje „podhodnocuje“": "CO₂ recalibration hides “under-reads”",
 "Offline režim i na nové doméně": "Offline mode on the new domain too",
 "reLog na relog.divers.tv": "reLog at relog.divers.tv",
 "Lahve a spotřeba, bailout s přeléváním": "Cylinders and gas use, bailout with spill-over",

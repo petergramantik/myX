@@ -5,7 +5,7 @@ import { addO2Cal, o2Cals, removeO2Cal } from "../app/cal";
 import { useEffect, useRef, useState } from "react";
 import { cellStatus, cellTrend, trendReasons, detectCellEvents, type CellStatus } from "../core/cells";
 import { answerCellPrompt, deleteCell, localNow, saveCell, saveSettings, toast } from "../app/store";
-import { CO2_SUSPECT, co2State, type Cell, type Meta } from "../app/model";
+import { CO2_SUSPECT, co2RecalAfter, co2State, type Cell, type Meta } from "../app/model";
 import { Card, fmtDate, go, num, useStore } from "./common";
 import { LineChart } from "./Chart";
 
@@ -141,10 +141,13 @@ export function useCo2() {
   const stOf = (m: Meta) => co2State(m, st.lb.notes[m.id]);
   const high = ms.filter((m) => m.sum.co2Max != null && m.sum.co2Max >= th.co2Mbar && (stOf(m) === "ok" || stOf(m) === "clipped"));
   const excluded = ms.filter((m) => m.sum.co2Max != null && m.sum.co2Max >= th.co2Mbar && (stOf(m) === "fault" || stOf(m) === "suspect"));
-  const lastSt = last ? stOf(last) : "ok";
+  const cal = st.lb.settings.co2Cal || null;
+  // rekalibrace po posledním ponoru: „podhodnocuje“ (oříznutá nula) se skryje, dokud nerozhodne další ponor
+  const recal = !!last && stOf(last) === "clipped" && co2RecalAfter(cal, last);
+  const lastSt = last ? (recal ? "ok" : stOf(last)) : "ok";
   const level = !last ? "none" : !on ? "none" : lastSt === "fault" || lastSt === "suspect" ? "warn" : last.sum.co2Max! >= th.co2Mbar ? "bad" : lastSt === "clipped" ? "warn" : last.sum.co2Max! >= th.co2Mbar * 0.7 ? "warn" : "ok";
   const label = !on ? "Vypnuto" : lastSt === "fault" ? "Porucha" : lastSt === "suspect" ? "Podezřelé" : level === "bad" ? "Vysoké" : lastSt === "clipped" ? "Nevěrohodné" : level === "warn" ? "Zvýšené" : "V pořádku";
-  return { last, on, since, high, excluded, level, label, lastSt, stOf, limit: th.co2Mbar, cal: st.lb.settings.co2Cal || null };
+  return { last, on, since, high, excluded, level, label, lastSt, stOf, limit: th.co2Mbar, cal, recal };
 }
 
 function Co2Tile() {
@@ -177,6 +180,7 @@ function Co2Panel() {
   return (
     <div className={"pcell ptile " + lvl}>
       {x.lastSt === "suspect" && <div className="reason warn">Maximum {num(x.last.sum.co2Max!, 1)} mbar je nad {CO2_SUSPECT} mbar – nejspíš porucha čidla (?). V detailu ponoru (karta CO₂) ho potvrď jako skutečné, nebo označ jako poruchu.</div>}
+      {x.recal && <div className="reason">Po posledním ponoru překalibrováno – upozornění „podhodnocuje“ (oříznutá nula) je skryté, dokud nerozhodne další ponor.</div>}
       {x.lastSt === "clipped" && <div className="reason warn">Čidlo nejspíš podhodnocuje – v posledním ponoru ukazovalo v hloubce přesnou nulu (oříznutá nula). Zkontroluj kalibraci, nízké hodnoty ber s rezervou.</div>}
       <div className="pcell-h"><b className={"c-" + lvl}>Čidlo CO₂</b><span className={"pill " + (x.on ? x.level : "")}>{x.on ? x.label : "Deaktivováno"}</span></div>
       {x.on ? <>
@@ -192,7 +196,7 @@ function Co2Panel() {
             {GASES.map((g) => <option key={g}>{g}</option>)}<option>jiný</option></select></label>
           {!GASES.includes(gas) && <label>Vlastní plyn<input value={gas} placeholder="např. 1 % CO₂" onChange={(e) => setGas(e.target.value)} /></label>}
           <div className="row">
-            <button className="btn primary" onClick={async () => { await saveSettings({ co2Cal: { date, gas: gas || "jiný" } }); setEdit(false); }}>Uložit</button>
+            <button className="btn primary" onClick={async () => { await saveSettings({ co2Cal: { date, gas: gas || "jiný", ...(date === isoOf(localNow()) ? { at: Date.now() } : {}) } }); setEdit(false); }}>Uložit</button>
             <button className="btn" onClick={() => setEdit(false)}>Zrušit</button>
           </div>
         </div>

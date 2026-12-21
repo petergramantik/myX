@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.49.2";
+export const APP_VERSION = "1.49.3";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.49.3", date: "2026-12-21", title: "Rekalibrace CO₂ skryje „podhodnocuje“", items: [
+    "Čidlo CO₂: po rekalibraci se upozornění „podhodnocuje“ (oříznutá nula) skryje, dokud nerozhodne další ponor.",
+  ] },
   { version: "1.49.2", date: "2026-12-21", title: "reLog na relog.divers.tv", items: [
     "Aplikace se přestěhovala na relog.divers.tv. Na staré adrese oznámení se zálohou a odkazem; data přeneseš zálohou (Nastavení → Data). Aplikaci na ploše nainstaluj znovu z nové adresy.",
   ] },

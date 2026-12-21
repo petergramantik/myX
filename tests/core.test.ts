@@ -6,7 +6,7 @@ import { co2VsBatch, scrubBatches, scrubState } from "../src/core/scrubber";
 import { applyOcMistake, ocSegments } from "../src/core/ocswitch";
 import { diveStats, diffRows, conclusion, conclusionSections, groupConclusion, multiRows } from "../src/core/compare";
 import { gasDensity } from "../src/core/effort";
-import { mergeLogbooks, emptyLogbook, aliasKey } from "../src/app/model";
+import { mergeLogbooks, emptyLogbook, aliasKey, co2RecalAfter } from "../src/app/model";
 import { detectCellEvents, cellStatus, cellDiveWarnings, DEFAULT_CELL_TH, type CellDive } from "../src/core/cells";
 import { gzipSync } from "zlib";
 
@@ -731,5 +731,13 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(!b.valve.some((v) => v.fromStart), "Zavření lahve během ponoru není „od začátku“");
 }
 
+{ // A108: kalibrace CO₂ po posledním ponoru skryje „podhodnocuje“ (ponor 18. 12. 2026 10:00–11:00 místního času)
+  const m = { start: Date.UTC(2026, 11, 18, 10) / 1000, h: { diveTimeS: 3600 } };
+  ok(co2RecalAfter({ date: "2026-12-19", gas: "O₂" }, m) && !co2RecalAfter({ date: "2026-12-17", gas: "O₂" }, m) && co2RecalAfter({ date: "2026-12-18", gas: "O₂" }, m) === true, "CO₂: rekalibrace podle dne (poledne po konci ponoru)");
+  const at = (h: number) => { const d = new Date(2026, 11, 18, h); return d.getTime(); };
+  ok(co2RecalAfter({ date: "2026-12-18", gas: "O₂", at: at(12) }, m) && !co2RecalAfter({ date: "2026-12-18", gas: "O₂", at: at(8) }, m), "CO₂: rekalibrace podle času zadání (ráno před ponorem ne, odpoledne ano)");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
+

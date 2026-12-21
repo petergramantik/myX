@@ -317,7 +317,7 @@ function PrepExtra({ p, upd, cc }: { p: Prep; upd: (x: Partial<Prep>) => void; c
                 {CAL_GASES.map((g) => <option key={g}>{g}</option>)}<option>jiný</option>
               </select>
               {!CAL_GASES.includes(gas) && <input className="tank-gas" value={gas} placeholder="1 % CO₂" onChange={(e) => setGas(e.target.value)} />}
-              <button className="btn small" onClick={async () => { const g = gas || "jiný"; upd({ co2Cal: { at: Date.now(), gas: g } }); await saveSettings({ co2Cal: { date: todayIso(), gas: g } }); }}>Potvrdit</button>
+              <button className="btn small" onClick={async () => { const g = gas || "jiný"; upd({ co2Cal: { at: Date.now(), gas: g } }); await saveSettings({ co2Cal: { date: todayIso(), gas: g, at: Date.now() } }); }}>Potvrdit</button>
             </>}
         </div>
       </>}
