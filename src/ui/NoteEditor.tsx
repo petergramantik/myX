@@ -6,6 +6,7 @@ import { weatherAt } from "../app/weather";
 import { ask } from "../app/dialog";
 import { PrepCard } from "./Prep";
 import { Card, Picker, RatingPicker, go, num, useStore } from "./common";
+import { uD, uT, uW } from "../core/units";
 
 export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { /** „Lahve a spotřeba“ se vykresluje jinde (detail ponoru: pod grafem profilu) */ noPrep?: boolean; note: DiveNote; onChange: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; real?: { dil: number | null; o2: number | null }; cc?: boolean; diveId?: string }) {
   return (
@@ -84,7 +85,7 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
     return [...cnt].sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last).map(([id]) => id);
   };
   const sp = site?.sp;
-  const sub = [sp?.type, sp?.maxDepth ? `max ${sp.maxDepth} m` : "", sp?.region].filter(Boolean).join(" · ");
+  const sub = [sp?.type, sp?.maxDepth ? `max ${uD(sp.maxDepth, String)}` : "", sp?.region].filter(Boolean).join(" · ");
   // pořadí ponoru na lokalitě (u rozpracovaného ponoru počet dosavadních)
   const here = site ? st.metas.filter((m) => lb.notes[m.id]?.siteId === site.id && (!meta || m.start <= meta.start)).length : 0;
   const together = (b: string) => Object.values(lb.notes).filter((n) => n.buddyIds?.includes(b)).length;
@@ -138,8 +139,8 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
       {page}
       {!page && (w || water != null) && (
         <div className="bl-wx">
-          {w && <><span>{WX_ICON(w.code)} <b>{num(w.temp, 0)} °C</b></span><span>💨 <b>{num(w.wind, 0)} m/s</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span></>}
-          {water != null && <span className="bl-water">voda <b>{water} °C</b></span>}
+          {w && <><span>{WX_ICON(w.code)} <b>{uT(w.temp, (n) => num(n, 0))}</b></span><span>💨 <b>{uW(w.wind, (n) => num(n, 0))}</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span></>}
+          {water != null && <span className="bl-water">voda <b>{uT(water, String)}</b></span>}
         </div>
       )}
       {!page && buddies}
@@ -152,7 +153,7 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
         {site && (w ? (
           <div className="lp-wx" onClick={() => { if (!st.guest) go({ t: "site", id: site.id }); }}>
             <span className="lp-pin"><PinIcon size={18} /></span>
-            <span>{WX_ICON(w.code)} <b>{num(w.temp, 0)} °C</b></span><span>💨 <b>{num(w.wind, 0)} m/s</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span>
+            <span>{WX_ICON(w.code)} <b>{uT(w.temp, (n) => num(n, 0))}</b></span><span>💨 <b>{uW(w.wind, (n) => num(n, 0))}</b></span><span>🧭 <b>{num(w.pressure, 0)} hPa</b></span>
           </div>
         ) : !siteCoords(site) && onChange && !st.guest ? (
           <a className="lp-wx link" onClick={() => go({ t: "site", id: site.id, fix: true })}>

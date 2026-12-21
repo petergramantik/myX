@@ -10,6 +10,7 @@ import { RB_TOL, rbMatch, tankEvents } from "../app/gearSync";
 import { isCC } from "../core/rig";
 import { ask, askText as promptText } from "../app/dialog";
 import { Card, go, num, tab, useStore } from "./common";
+import { U, imperial, inQ, numQ, parseQ, uP, unitOf } from "../core/units";
 
 const GASES = ["AIR", "O₂", "EAN32", "EAN36", "EAN50", "TMX 21/35", "TMX 18/45", "TMX 15/55", "TMX 10/70", "Argon"];
 const HOSE_TYPES: GearHose["type"][] = ["HP", "LP", "inflátor", "Swagelok"];
@@ -114,7 +115,7 @@ function TankTile({ t }: { t: GearTank }) {
     <div className={"celltile tanktile " + s.lvl} onClick={() => tab({ t: "gear", sub: "tanks", id: t.id })}>
       <div className="ct-h"><b>{tankLabel(t)}</b><span className={"dot " + s.lvl} /></div>
       <div className="ct-sub tt-mix" style={{ color: gasColorOf(t.mix) || undefined }}>{gasDisp(t.mix)}</div>
-      <div className="ct-v">{t.bar != null ? t.bar : "–"}<small>bar</small></div>
+      <div className="ct-v">{t.bar != null ? numQ("pressure", t.bar, String) : "–"}<small>{U.p}</small></div>
       <div className={"ct-l " + s.lvl}>{s.label}</div>
       {s.rev && <div className={"tt-rev " + s.rev}><span>Revize {s.rev === "over" ? "po termínu" : fmtD(tankDue(t))}</span></div>}
     </div>
@@ -200,14 +201,14 @@ function GearHome() {
           {k === "onboard" && unassigned.map((g) => (
             <div key={g} className="reason warn link" onClick={() => go({ t: "dive", id: last!.id })}>Ponor {fmtMs(last!.start * 1000)}: nepřiřazená lahev {g === "o2" ? "O₂" : "diluentu"} ({rbMatch(st.lb, last!, g).why}) – vyber ji v detailu ponoru v „Lahve a spotřeba“ ›</div>
           ))}
-          {k === "onboard" && <p className="note">Po ponoru reLog rozpozná lahev v rebreatheru (diluent podle směsi, pak tlaku ±{RB_TOL} bar; O₂ podle tlaku) a převezme tlak na konci. Zavřená lahev se nepřepíše – „Ověřit“.</p>}
+          {k === "onboard" && <p className="note">Po ponoru reLog rozpozná lahev v rebreatheru (diluent podle směsi, pak tlaku ±{uP(RB_TOL, String)}; O₂ podle tlaku) a převezme tlak na konci. Zavřená lahev se nepřepíše – „Ověřit“.</p>}
         </section>
       );
     })}
     <div className="row"><button className="btn primary" onClick={() => tab({ t: "gear", sub: "tanks", id: "new" })}>＋ Přidat lahev</button><button className="btn" onClick={() => tab({ t: "gear", sub: "tanks" })}>Láhve ›</button></div>
     {regs.map((r) => <RegPanel key={r.id} r={r} />)}
     {!regs.length && <Card title="Sestavy"><p className="muted">Zatím žádné sestavy. Přidej automatiky v Automatiky.</p><button className="btn" onClick={() => tab({ t: "gear", sub: "regs" })}>Automatiky ›</button></Card>}
-    <p className="note">Dlaždice: barva podle plnosti – OK (zeleně), Doplnit (on-board pod 100 bar, ostatní pod 85 % plnicího tlaku), Prázdná (pod 50 bar), Ověřit (tlak se po ponoru nepřepsal); revize jako fialový pruh dole (světlý 30 dní předem, sytý po termínu). Přepínač Typ / Skupiny: lahve podle druhu, nebo ve tvých skupinách (lahev ve více skupinách je v každé). Upozornění na revize a servisy jsou jen tady ve Výstroji.</p>
+    <p className="note">{`Dlaždice: barva podle plnosti – OK (zeleně), Doplnit (on-board pod ${uP(100, String)}, ostatní pod 85 % plnicího tlaku), Prázdná (pod ${uP(50, String)}), Ověřit (tlak se po ponoru nepřepsal); revize jako fialový pruh dole (světlý 30 dní předem, sytý po termínu). Přepínač Typ / Skupiny: lahve podle druhu, nebo ve tvých skupinách (lahev ve více skupinách je v každé). Upozornění na revize a servisy jsou jen tady ve Výstroji.`}</p>
   </>);
 }
 
@@ -268,7 +269,7 @@ function TankCard({ t, edit, setEdit }: { t: GearTank; edit: boolean; setEdit: (
       <div className="card-h"><h2 className="gear-name">{tankLabel(t)}</h2><span>{t.o2 ? <span className="pill info">O₂ čisté</span> : null}{t.onboard ? <span className="pill">on-board {t.onboard === "o2" ? "O₂" : "dil"}</span> : null}</span></div>
       <div className="gear-big">
         <span className="gear-mix" style={{ color: gasColorOf(t.mix) || undefined }}>{gasDisp(t.mix)}</span>
-        <span className="gear-bar"><b className={"gear-barv " + lvlBar(t.bar, tankLowBar(t, stg))}>{t.bar ?? "–"}</b> bar</span>
+        <span className="gear-bar"><b className={"gear-barv " + lvlBar(t.bar, tankLowBar(t, stg))}>{t.bar != null ? numQ("pressure", t.bar, String) : "–"}</b> {U.p}</span>
       </div>
       <div className={"ct-l " + ts.lvl}>{ts.label}</div>
       {t.check && <div className="reason warn">Ověřit tlak: {t.check.text}. Zadej ho v ponoru (Po ponoru), nebo přes Kontrolu.</div>}
@@ -291,10 +292,10 @@ function TankCard({ t, edit, setEdit }: { t: GearTank; edit: boolean; setEdit: (
 /** Kontrola lahve: potvrdit aktuální tlak, nebo zadat nový (po plnění i se směsí). */
 function TankCheckForm({ t, onDone }: { t: GearTank; onDone: () => void }) {
   const [bar, setBar] = useState(""), [fill, setFill] = useState(false), [mix, setMix] = useState(gasDisp(t.mix));
-  const n = Math.round(+bar.replace(",", ".")), okN = bar.trim() !== "" && n >= 0 && n < 400;
+  const p = parseQ("pressure", bar), n = p == null ? NaN : imperial() ? p : Math.round(p), okN = bar.trim() !== "" && n >= 0 && n < 400;
   return (
     <div className="tank-check">
-      {t.bar != null && <button className="btn" onClick={async () => { await tankCheck(t.id, t.bar!); onDone(); }}>✓ Tlak sedí ({t.bar} bar)</button>}
+      {t.bar != null && <button className="btn" onClick={async () => { await tankCheck(t.id, t.bar!); onDone(); }}>✓ Tlak sedí ({uP(t.bar, String)})</button>}
       <div className="row">
         <input className="bar-in" type="number" inputMode="numeric" placeholder="nový tlak" value={bar} onChange={(e) => setBar(e.target.value)} />
         <label className="small inline"><input type="checkbox" checked={fill} onChange={(e) => setFill(e.target.checked)} />naplněno</label>
@@ -320,9 +321,9 @@ function TankHistory({ t }: { t: GearTank }) {
     if (e.kind === "end") {
       const s = ev.slice(0, i).reverse().find((x) => x.kind === "start" && x.diveId === e.diveId);
       const m = st.metas.find((x) => x.id === e.diveId);
-      rows.push({ at: e.at, dive: e.diveId, warn: e.bar == null, text: `Ponor${m ? ` ${fmtMs(m.start * 1000)}` : ""}: ${s?.bar ?? "?"} → ${e.bar ?? "? (chybí tlak po)"} bar${e.src === "log" ? " · z logu" : ""}` });
-    } else if (e.kind === "start") { if (!ev.slice(i + 1).some((x) => x.kind === "end" && x.diveId === e.diveId)) rows.push({ at: e.at, dive: e.diveId, text: `Ponor: před ${e.bar} bar` }); }
-    else rows.push({ at: e.at, text: `${e.kind === "fill" ? "Plnění" : "Kontrola"} ${fmtMs(e.at)}: ${e.bar} bar${e.mix ? ` · ${gasDisp(e.mix)}` : ""}` });
+      rows.push({ at: e.at, dive: e.diveId, warn: e.bar == null, text: `Ponor${m ? ` ${fmtMs(m.start * 1000)}` : ""}: ${s?.bar != null ? numQ("pressure", s.bar, String) : "?"} → ${e.bar != null ? uP(e.bar, String) : `? (chybí tlak po) ${U.p}`}${e.src === "log" ? " · z logu" : ""}` });
+    } else if (e.kind === "start") { if (!ev.slice(i + 1).some((x) => x.kind === "end" && x.diveId === e.diveId)) rows.push({ at: e.at, dive: e.diveId, text: `Ponor: před ${uP(e.bar, String)}` }); }
+    else rows.push({ at: e.at, text: `${e.kind === "fill" ? "Plnění" : "Kontrola"} ${fmtMs(e.at)}: ${uP(e.bar, String)}${e.mix ? ` · ${gasDisp(e.mix)}` : ""}` });
   }
   return (
     <ul className="tank-hist small">
@@ -369,7 +370,7 @@ function TankForm({ init, onDone }: { init: Partial<GearTank> & { kind: string; 
       <label>Interval revize (roky)<input inputMode="numeric" defaultValue={f.revYears ?? REV_YEARS} onBlur={(e) => { const v = Math.round(+e.target.value); if (v > 0) set({ revYears: v }); }} /></label>
       <label>Příští revize (jinak dopočítaná: {fmtD(nextDue(f.revLast, undefined, f.revYears ?? REV_YEARS))})<input type="date" value={f.revNext || ""} onChange={(e) => set({ revNext: e.target.value || undefined })} /></label>
       <label className="small inline gear-chk"><input type="checkbox" checked={!!f.o2} onChange={(e) => set({ o2: e.target.checked })} />O₂ čisté</label>
-      {!f.onboard && f.use !== "fill" && <label>Plnicí tlak (bar, nepovinné – jinak {defFill} bar z Nastavení)<input inputMode="numeric" defaultValue={f.fillBar ?? ""} onBlur={(e) => { const v = Math.round(+e.target.value); set({ fillBar: e.target.value.trim() && v >= 50 && v <= 350 ? v : undefined }); }} /></label>}
+      {!f.onboard && f.use !== "fill" && <label>{`Plnicí tlak (${unitOf("pressure")}, nepovinné – jinak ${uP(defFill, String)} z Nastavení)`}<input inputMode="numeric" defaultValue={inQ("pressure", f.fillBar)} onBlur={(e) => { const p = parseQ("pressure", e.target.value), v = p == null ? NaN : imperial() ? p : Math.round(p); set({ fillBar: e.target.value.trim() && v >= 50 && v <= 350 ? v : undefined }); }} /></label>}
       <label>Účel<select value={f.use || ""} onChange={(e) => set({ use: (e.target.value || undefined) as GearTank["use"] })}><option value="">běžná lahev</option><option value="fill">Plnění (přepouštění plynu)</option></select></label>
       <label>Poznámka<input defaultValue={f.note || ""} onBlur={(e) => set({ note: e.target.value.trim() || undefined })} /></label>
       <GroupPick value={f.groups || []} onChange={(g) => set({ groups: g.length ? g : undefined })} />

@@ -764,6 +764,23 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(m.h.bat!.vEnd === 3.4 && m.h.scrub!.leftStartMin === 100 && m.h.scrub!.leftEndMin === 80 && m.h.cnsEnd === 33 && m.caps.co2 === false && m.caps.sp === true, "spojený ponor: konec z poslední části, caps jen společné");
 }
 
+// A86: imperiální jednotky – jen zobrazení a zadání, model zůstává v SI; metrika beze změny textů
+{
+  const U = await import("../src/core/units");
+  const f1 = (n: number) => n.toLocaleString("cs-CZ", { maximumFractionDigits: 1 });
+  ok(U.uD(25.4, f1) === "25,4 m" && U.uP(200, String) === "200 bar" && U.numQ("depth", 12.34, f1) === "12,3" && U.inQ("pressure", 207) === "207", "metrika: přesně původní text (formátovač volajícího)");
+  U.setUnitSystem("imperial");
+  ok(U.uD(25.4, f1) === "83 ft" && U.uP(200, String).replace(/\s/g, " ") === "2 901 psi", "imperiál: hloubka ft, tlak psi");
+  ok(U.uT(10, String) === "50 °F" && U.uG(20, String) === "0,71 cuft/min" && U.uV(1000, String) === "35,3 cuft", "imperiál: °F, cuft/min, cuft");
+  ok(U.fmtDeltaQ("temp", 2) === "4 °F" && U.fmtDeltaQ("temp", 2, undefined, 1) === "3,6 °F" && U.unitOf("depth") === "ft", "imperiál: rozdíl teplot bez posunu nuly");
+  ok(U.parseQ("pressure", "3000") === 206.84 && U.inQ("pressure", 206.84) === "3000" && U.parseQ("depth", "130") === 39.62 && U.inQ("depth", 39.62) === "130" && U.parseQ("pressure", "") === undefined, "imperiál: zadání psi/ft → bar/m na 0,01, zpět stejné číslo");
+  const { diveWarnings: dw } = await import("../src/core/analysis");
+  const w = dw(d, summarize(d), DEFAULT_THRESHOLDS);
+  ok(!w.some((x) => /\d m\b/.test(x.text + x.title)), "imperiál: varování ponoru bez metrů");
+  U.setUnitSystem("metric");
+  ok(U.uD(25.4, f1) === "25,4 m", "zpět na metriku");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 

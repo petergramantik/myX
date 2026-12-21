@@ -13,6 +13,7 @@ import { compareHtml, shareHtml } from "./cmpExport";
 import { BLSwitch, Card, fmtDate, fmtDateTime, go, leaveY, tab, useStore, ShareIcon } from "./common";
 import { LineChart } from "./Chart";
 import type { Meta } from "../app/model";
+import { type Qty, uD, uG, uP, uV } from "../core/units";
 
 const ME = "#4fc3f7", BU = "#ffb74d";
 
@@ -26,7 +27,7 @@ export function BuddyDivesCard({ meta }: { meta: Meta }) {
     <Card title={list.length > 1 ? "Ponory ostatních" : "Ponor z cizího logu"} right={list.length > 1 ? <a onClick={() => go({ t: "cmp", id: meta.id, other: list.map((x) => x.meta.id).join(",") })}>Srovnat všechny ›</a> : undefined}>
       {list.map((x) => (
         <div key={x.meta.id} className="buddy-dive">
-          <span><b>{x.owner || x.log.model || "Cizí log"}</b> · začátek {fmtDateTime(x.meta.start).split(" ").pop()} · {Math.round(x.meta.h.diveTimeS / 60)} min · {x.meta.h.maxDepth.toLocaleString(LOC)} m</span>
+          <span><b>{x.owner || x.log.model || "Cizí log"}</b> · začátek {fmtDateTime(x.meta.start).split(" ").pop()} · {Math.round(x.meta.h.diveTimeS / 60)} min · {uD(x.meta.h.maxDepth, (n) => n.toLocaleString(LOC))}</span>
           <div className="row">
             <button className="btn small primary" onClick={() => go({ t: "cmp", id: meta.id, other: x.meta.id })}>Porovnat</button>
             <button className="btn small" onClick={async () => { await openBuddyDive(x.log, meta.id, x.meta.id); go({ t: "dive", id: x.meta.id }); }}>Otevřít</button>
@@ -93,8 +94,8 @@ export function CompareScreen({ id, other }: { id: string; other: string }) {
   const t0 = Math.min(0, ...offs), t1 = Math.max(...D.map((d, k) => offs[k] + d.h.diveTimeS));
   const T: number[] = []; for (let x = t0; x <= t1; x += 10) T.push(x);
   const at = (d: Dive, v: (number | null)[], tt: number) => { if (tt < 0 || tt > d.h.diveTimeS) return null; const i = d.s.t.findIndex((x) => x >= tt); return i < 0 ? null : v[i]; };
-  const ser = (pick: (d: Dive) => (number | null)[], label: string, unit: string, dash?: string, width = 2) =>
-    D.map((d, k) => { const v = pick(d); return { label: `${label}${label ? " – " : ""}${N[k]}`, color: C[k], values: T.map((x) => at(d, v, x - offs[k])), unit, dash, width }; });
+  const ser = (pick: (d: Dive) => (number | null)[], label: string, unit: string, dash?: string, width = 2, q?: Qty) =>
+    D.map((d, k) => { const v = pick(d); return { label: `${label}${label ? " – " : ""}${N[k]}`, color: C[k], values: T.map((x) => at(d, v, x - offs[k])), unit, dash, width, q }; });
   const inertCum = (d: Dive) => { let acc = 0; return d.s.t.map((_, i) => { const P = (d.h.surfP || 1013) / 1000 + d.s.depth[i] * 0.0981; acc += Math.max(0, P - Math.min(d.s.ppo2[i], P)) * (d.h.rateS || 5) / 60; return Math.round(acc * 10) / 10; }); };
   const pins = D.flatMap((d, k) => setpointChanges(d).map((c) => ({ t: c.t + offs[k], label: `SP ${c.to.toLocaleString(LOC)}`, color: C[k] })));
   const rows = multiRows(S);
@@ -125,7 +126,7 @@ export function CompareScreen({ id, other }: { id: string; other: string }) {
           <label className="switch"><input type="checkbox" checked={!byClock} onChange={(e) => setByClock(!e.target.checked)} /> ⇆ Podle profilu</label>
           <span className="small muted link" onClick={() => setShowClock(!showClock)}>hodiny {clockInfo.map((c) => `${c.who.split(" ")[0]} ${c.txt}`).join(" · ")}</span>
         </div>
-        {showClock && <p className="note">Odchylka hodin cizího počítače proti tvému (+ = jdou napřed), zjištěná posunem profilu hloubky. {clockInfo.some((c) => c.bad) ? "„≠ profil“ = profily se ani po posunu nekryjí (odchylka nad 3 m), nejspíš jste nebyli celou dobu spolu – pro toho potápěče se používá čas podle hodin." : ""}</p>}
+        {showClock && <p className="note">Odchylka hodin cizího počítače proti tvému (+ = jdou napřed), zjištěná posunem profilu hloubky. {clockInfo.some((c) => c.bad) ? `„≠ profil“ = profily se ani po posunu nekryjí (odchylka nad ${uD(3, String)}), nejspíš jste nebyli celou dobu spolu – pro toho potápěče se používá čas podle hodin.` : ""}</p>}
         <div className="chips">{all.map((d, i) => (
           <label key={i} className="chip" style={{ borderColor: PAL[i % PAL.length], opacity: off.has(i) ? 0.45 : 1 }}>
             <input type="checkbox" checked={!off.has(i)} disabled={!off.has(i) && sel.length <= 2}
@@ -158,7 +159,7 @@ export function CompareScreen({ id, other }: { id: string; other: string }) {
       </Card>
       {S.some((x) => x.o2Bar != null || x.dilBar != null) && <GasCompare D={D} N={N} C={C} S={S} mine={!st0.guest && sel[0] === 0 ? 0 : -1} mineId={id} />}
       {D.some((d) => d.s.o2p.some((v) => v != null && v > 0) || d.s.dil.some((v) => v != null && v > 0)) && <Card title="Tlak on-board lahví">
-        <LineChart t={T} series={[...ser((d) => pressGaps(d.s.o2p), "O₂", "bar"), ...ser((d) => pressGaps(d.s.dil), "Diluent", "bar", "4 3", 1.5)]} />
+        <LineChart t={T} series={[...ser((d) => pressGaps(d.s.o2p), "O₂", "bar", undefined, 2, "pressure"), ...ser((d) => pressGaps(d.s.dil), "Diluent", "bar", "4 3", 1.5, "pressure")]} />
         <p className="note">Plná čára O₂, čárkovaně diluent. Tlak z DiveCAN nebo z vysílačů.{D.some((d) => hasGap(d.s.o2p) || hasGap(d.s.dil)) ? " Mezera v čáře = výpadek tlaku (vysílač nebo DiveCAN neposílal platný údaj) – nejde o spotřebu." : ""}</p>
       </Card>}
       {hasCo2 && <Card title="CO₂"><LineChart t={T} series={ser((d) => d.s.co2, "CO₂", "mbar")} /></Card>}
@@ -196,16 +197,16 @@ function GasCompare({ D, N, C, S, mine, mineId }: { D: Dive[]; N: string[]; C: s
   const cell = (k: number, g: "o2" | "dil") => {
     const bar = g === "o2" ? S[k].o2Bar : S[k].dilBar, vol = volOf(k, g);
     const r = k === mine ? real(g) : null, min = D[k].h.diveTimeS / 60;
-    if (r && r.extL > 0 && r.total != null) return <td><b>{Math.round(r.total)} l</b><br /><small>{bar != null ? `on-board ${n1(bar)} bar + ` : ""}off-board {Math.round(r.extL)} l{g === "o2" ? ` · ${n1(r.total / min)} l/min` : ""} · skutečná</small></td>;
+    if (r && r.extL > 0 && r.total != null) return <td><b>{uV(r.total, (n) => String(Math.round(n)))}</b><br /><small>{bar != null ? `on-board ${uP(bar, n1)} + ` : ""}off-board {uV(r.extL, (n) => String(Math.round(n)))}{g === "o2" ? ` · ${uG(r.total / min, n1)}` : ""} · skutečná</small></td>;
     if (bar == null) return <td className="muted">–</td>;
     const l = vol ? bar * vol : null;
-    return <td><b>{n1(bar)} bar</b>{l != null && <><br /><small>{Math.round(l)} l{g === "o2" ? ` · ${n1(l / (D[k].h.diveTimeS / 60))} l/min` : ""}</small></>}</td>;
+    return <td><b>{uP(bar, n1)}</b>{l != null && <><br /><small>{uV(l, (n) => String(Math.round(n)))}{g === "o2" ? ` · ${uG(l / (D[k].h.diveTimeS / 60), n1)}` : ""}</small></>}</td>;
   };
   return (
     <Card title="Spotřeba plynu">
       <table className="kv"><thead><tr><th></th><th>O₂</th><th>Diluent</th><th>sestup</th></tr></thead>
         <tbody>{D.map((d, k) => (
-          <tr key={k}><td style={{ color: C[k] }}>{N[k]}</td>{cell(k, "o2")}{cell(k, "dil")}<td>{S[k].dilDesc != null ? `${n1(S[k].dilDesc!)} bar` : "–"}</td></tr>
+          <tr key={k}><td style={{ color: C[k] }}>{N[k]}</td>{cell(k, "o2")}{cell(k, "dil")}<td>{S[k].dilDesc != null ? `${uP(S[k].dilDesc!, n1)}` : "–"}</td></tr>
         ))}</tbody>
       </table>
       {D.map((d, k) => k === mine ? null : (

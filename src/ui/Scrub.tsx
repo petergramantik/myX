@@ -6,6 +6,7 @@ import { compName, computerCfg, localNow, rigInfo, saveSettings, setComputerRig 
 import { COLD_C, DEEP_M } from "../core/analysis";
 import { co2VsBatch, scrubBatches, scrubState, scrubStats, type Batch } from "../core/scrubber";
 import { Card, KV, fmtDate, go, hm, num, useFocusSetting, useStore } from "./common";
+import { uD, uT } from "../core/units";
 
 const DAY = 86400;
 /** Části textu oddělené tečkou – každá jako samostatný text (kvůli překladu). */
@@ -74,7 +75,7 @@ export function ScrubScreen({ focus }: { focus?: string } = {}) {
         <div className={"sc-bar " + timeLvl}><i style={{ width: `${Math.max(0, Math.min(100, s.pct))}%` }} /></div>
         <div className="sc-s"><Dots parts={[s.fill != null ? `vyměněno ${fmtDate(s.fill)}` : "datum výměny neznámé", s.fill != null && SRC[s.src], `výdrž ${hm(s.total)}`]} /></div>
         {cur && cur.dives.length > 0 && <div className="sc-s"><Dots parts={[`Ponory: ${cur.dives.length}`, `pod vodou ${hm(cur.usedMin)}`]} />{co2Top ? <> · <a onClick={() => go({ t: "dive", id: co2Top.id })}>{`max. CO₂ ${num(co2Top.v, 1)} mbar`}</a></> : null}</div>}
-        {cur && (cur.coldMin || cur.deepMin) ? <div className="sc-s muted"><Dots parts={[cur.coldMin ? `ve studené vodě ${hm(cur.coldMin)}` : "", cur.deepMin ? `hlouběji než ${DEEP_M} m ${hm(cur.deepMin)}` : ""]} /></div> : null}
+        {cur && (cur.coldMin || cur.deepMin) ? <div className="sc-s muted"><Dots parts={[cur.coldMin ? `ve studené vodě ${hm(cur.coldMin)}` : "", cur.deepMin ? `hlouběji než ${uD(DEEP_M, String)} ${hm(cur.deepMin)}` : ""]} /></div> : null}
         {s.src === "manual" && !s.resetMissed && cur && !cur.dives.length && <p className="note">Do dalšího ponoru počítám s plnou náplní; potom platí časovač počítače (pokud jsi ho resetoval).</p>}
         {s.resetMissed && <p className="note c-warn">Po ruční výměně začal další ponor s neplným časovačem na počítači – reset na počítači se nejspíš nepovedl. Zbývající čas počítám podle ponorů od výměny.</p>}
         {!st.guest && <div className="row-btns">
@@ -86,7 +87,7 @@ export function ScrubScreen({ focus }: { focus?: string } = {}) {
 
       <Card title="Historie náplní">
         {[...bs].reverse().map((b, i) => <BatchRow key={(b.from ?? 0) + ":" + i} b={b} now={now} noOf={noOf} src={SRC[b.src]} />)}
-        <p className="note">{`Náplň začíná ponorem s plným časovačem na počítači nebo ruční výměnou. Studená voda = pod ${COLD_C} °C, hloubka = pod ${DEEP_M} m – obojí snižuje účinnost vápna.`}</p>
+        <p className="note">{`Náplň začíná ponorem s plným časovačem na počítači nebo ruční výměnou. Studená voda = pod ${uT(COLD_C, String)}, hloubka = pod ${uD(DEEP_M, String)} – obojí snižuje účinnost vápna.`}</p>
       </Card>
 
       <Card title="Souhrn náplní">

@@ -5,6 +5,7 @@ import { co2Valid } from "./effort";
 import type { Dive } from "./dive";
 import { atStop, tpt, dur, setpointChanges, o2Doses, summarize, cellSpread, pressureUse, dilDescent, type SpChange, type CellIssue } from "./analysis";
 import { co2Plausibility, effortOf } from "./effort";
+import { fmtDeltaQ, numQ, uD, uP, uR, uT } from "./units";
 
 const amb = (d: Dive, i: number) => (d.h.surfP || 1013) / 1000 + d.s.depth[i] * ((d.h.salinity || 1000) / 1000) * 0.0981;
 const inDive = (d: Dive, i: number) => d.s.t[i] <= d.h.diveTimeS;
@@ -107,7 +108,7 @@ export function diveStats(d: Dive, dev: SpDev = SP_DEV): DiveStats {
 
 export interface DiffRow { key: string; label: string; a: string; b: string; weight: number }
 const f1 = (v: number | null | undefined, d = 1) => (v == null ? "–" : v.toLocaleString(LOC, { maximumFractionDigits: d, minimumFractionDigits: d > 1 ? d : 0 }));
-const spTxt = (c: SpChange | null) => (c ? `${tpt(c.t)}, ${f1(c.depth)} m` : "nepřepnuto");
+const spTxt = (c: SpChange | null) => (c ? `${tpt(c.t)}, ${uD(c.depth, f1)}` : "nepřepnuto");
 
 /** Porovnávané veličiny: hodnota (číslo pro výpočet rozdílu), text, měřítko „podstatného“ rozdílu a váha. */
 interface Metric { /** chybějící údaj (–) nevstupuje do rozdílů */ opt?: boolean; key: string; label: string; /** potřebuje čidla O₂ / výpočet dekomprese */ need?: "cc" | "deco"; v: (s: DiveStats) => number | null; txt: (s: DiveStats) => string; scale: number | ((xs: number[]) => number); w: number; cat?: boolean }
@@ -117,9 +118,9 @@ const METRICS: Metric[] = [
   { key: "spUp", need: "cc", label: "Přepnutí na vysoký SP", v: (s) => (s.spUp ? s.spUp.t / 60 : null), txt: (s) => spTxt(s.spUp), scale: 3, w: 1.3 },
   { key: "spVal", need: "cc", label: "Vysoký setpoint", v: (s) => s.spUpVal, txt: (s) => f1(s.spUpVal, 2), scale: 0.05, w: 1 },
   { key: "inert", need: "cc", label: "Inertní zátěž ∫(P − pO₂)", v: (s) => s.inert, txt: (s) => `${f1(s.inert, 0)} bar·min`, scale: (xs) => Math.max(5, (xs.reduce((a, b) => a + b, 0) / xs.length) * 0.06), w: 1 },
-  { key: "avg", label: "Průměrná hloubka", v: (s) => s.avgDepth, txt: (s) => `${f1(s.avgDepth)} m`, scale: 1, w: 1 },
-  { key: "max", label: "Max. hloubka", v: (s) => s.maxDepth, txt: (s) => `${f1(s.maxDepth)} m`, scale: 2, w: 1 },
-  { key: "t20", label: "Čas pod 20 m", v: (s) => s.t20, txt: (s) => `${f1(s.t20, 0)} min`, scale: 3, w: 1 },
+  { key: "avg", label: "Průměrná hloubka", v: (s) => s.avgDepth, txt: (s) => `${uD(s.avgDepth, f1)}`, scale: 1, w: 1 },
+  { key: "max", label: "Max. hloubka", v: (s) => s.maxDepth, txt: (s) => `${uD(s.maxDepth, f1)}`, scale: 2, w: 1 },
+  { key: "t20", label: `Čas pod ${uD(20, String)}`, v: (s) => s.t20, txt: (s) => `${f1(s.t20, 0)} min`, scale: 3, w: 1 },
   { key: "dur", label: "Délka ponoru", v: (s) => s.durMin, txt: (s) => `${f1(s.durMin, 0)} min`, scale: 3, w: 1 },
   { key: "po2", need: "cc", label: "Průměrné pO₂", v: (s) => s.po2All, txt: (s) => `${f1(s.po2All, 2)} bar`, scale: 0.05, w: 1 },
   { key: "po2b", need: "cc", label: "pO₂ na dně", v: (s) => s.po2Bottom, txt: (s) => `${f1(s.po2Bottom, 2)} bar`, scale: 0.05, w: 1 },
@@ -134,17 +135,17 @@ const METRICS: Metric[] = [
   { key: "scrub", need: "cc", label: "Scrubber na začátku", v: (s) => s.scrubLeftStart, txt: (s) => `${s.scrubLeftStart} min`, scale: 60, w: 0.5 },
   { key: "man", need: "cc", label: "Ruční dávky O₂", v: (s) => s.dosesMan, txt: (s) => `${s.dosesMan}×`, scale: 3, w: 0.6 },
   { key: "sol", need: "cc", label: "Solenoid (odhad)", v: (s) => s.dosesSol, txt: (s) => `${s.dosesSol}×`, scale: 5, w: 0.4 },
-  { key: "asc", label: "Rychlost výstupu", v: (s) => s.ascRate, txt: (s) => `${f1(s.ascRate)} m/min`, scale: 1, w: 0.6 },
-  { key: "move", label: "Pohyb ve vertikále", v: (s) => s.vMove, txt: (s) => `${f1(s.vMove)} m/min`, scale: 0.5, w: 0.5 },
+  { key: "asc", label: "Rychlost výstupu", v: (s) => s.ascRate, txt: (s) => `${uR(s.ascRate, f1)}`, scale: 1, w: 0.6 },
+  { key: "move", label: "Pohyb ve vertikále", v: (s) => s.vMove, txt: (s) => `${uR(s.vMove, f1)}`, scale: 0.5, w: 0.5 },
   { key: "cns", need: "deco", label: "CNS na konci", v: (s) => s.cnsEnd, txt: (s) => `${s.cnsEnd} %`, scale: 5, w: 0.5 },
   { key: "dens", label: "Hustota plynu max", v: (s) => s.densMax, txt: (s) => `${f1(s.densMax)} g/l`, scale: 0.5, w: 0.8 },
   { key: "dens52", label: "Nad 5,2 g/l", v: (s) => s.dens52, txt: (s) => `${f1(s.dens52, 0)} min`, scale: 5, w: 0.6 },
-  { key: "o2use", need: "cc", opt: true, label: "Spotřeba O₂ (tlak)", v: (s) => s.o2Bar, txt: (s) => (s.o2Bar != null ? `${f1(s.o2Bar, 0)} bar` : "–"), scale: 15, w: 0.8 },
-  { key: "diluse", need: "cc", opt: true, label: "Spotřeba diluentu (tlak)", v: (s) => s.dilBar, txt: (s) => (s.dilBar != null ? `${f1(s.dilBar, 0)} bar` : "–"), scale: 15, w: 0.6 },
-  { key: "dildesc", need: "cc", opt: true, label: "Diluent při sestupu", v: (s) => s.dilDesc, txt: (s) => (s.dilDesc != null ? `${f1(s.dilDesc, 0)} bar` : "–"), scale: 8, w: 0.4 },
+  { key: "o2use", need: "cc", opt: true, label: "Spotřeba O₂ (tlak)", v: (s) => s.o2Bar, txt: (s) => (s.o2Bar != null ? `${uP(s.o2Bar, (n) => f1(n, 0))}` : "–"), scale: 15, w: 0.8 },
+  { key: "diluse", need: "cc", opt: true, label: "Spotřeba diluentu (tlak)", v: (s) => s.dilBar, txt: (s) => (s.dilBar != null ? `${uP(s.dilBar, (n) => f1(n, 0))}` : "–"), scale: 15, w: 0.6 },
+  { key: "dildesc", need: "cc", opt: true, label: "Diluent při sestupu", v: (s) => s.dilDesc, txt: (s) => (s.dilDesc != null ? `${uP(s.dilDesc, (n) => f1(n, 0))}` : "–"), scale: 8, w: 0.4 },
   { key: "vents", need: "cc", label: "Proplach (doplnění diluentu)", v: (s) => s.vents, txt: (s) => `${s.vents}×`, scale: 3, w: 0.5 },
   { key: "dil", need: "cc", label: "Diluent", v: () => null, txt: (s) => s.dil, scale: 1, w: 2, cat: true },
-  { key: "temp", label: "Min. teplota", v: (s) => s.tempMin, txt: (s) => `${s.tempMin} °C`, scale: 2, w: 0.3 },
+  { key: "temp", label: "Min. teplota", v: (s) => s.tempMin, txt: (s) => `${uT(s.tempMin, String)}`, scale: 2, w: 0.3 },
   { key: "btn", label: "Stisky tlačítek", v: (s) => s.btnN, txt: (s) => `${s.btnN}`, scale: 10, w: 0.2 },
 ];
 
@@ -203,7 +204,7 @@ export function deeperWindow(a: Dive, b: Dive, off: number): { from: number; to:
 
 /** Vysvětlení podílu hloubky: jen to, co se skutečně liší (průměrná hloubka, délka ponoru, úsek hlouběji). */
 function depthWhy(x: DiveStats, y: DiveStats, deeper: string | null): string | null {
-  if (Math.abs(x.avgDepth - y.avgDepth) >= 0.3) return `${x.avgDepth > y.avgDepth ? "vyšší" : "nižší"} průměrná hloubka (${f1(x.avgDepth)} vs. ${f1(y.avgDepth)} m)`;
+  if (Math.abs(x.avgDepth - y.avgDepth) >= 0.3) return `${x.avgDepth > y.avgDepth ? "vyšší" : "nižší"} průměrná hloubka (${f1(x.avgDepth)} vs. ${uD(y.avgDepth, f1)})`;
   if (Math.abs(x.durMin - y.durMin) >= 2) return `${x.durMin > y.durMin ? "delší" : "kratší"} ponor (${f1(x.durMin, 0)} vs. ${f1(y.durMin, 0)} min)`;
   return deeper;
 }
@@ -240,7 +241,7 @@ function conclusionSections0(A: string, B: string, a: DiveStats, b: DiveStats, d
       if (Math.abs(dIn) < 10 || Math.abs(dIn) / mean < 0.05) {
         const why: string[] = [];
         if (L.x.po2Deco != null && L.y.po2Deco != null && L.y.po2Deco - L.x.po2Deco >= 0.03) why.push(`nižší pO₂ během deko (${f1(L.x.po2Deco, 2)} vs. ${f1(L.y.po2Deco, 2)} bar)`);
-        if (L.x.ascRate - L.y.ascRate >= 1) why.push(`rychlejší výstup (${f1(L.x.ascRate)} vs. ${f1(L.y.ascRate)} m/min)`);
+        if (L.x.ascRate - L.y.ascRate >= 1) why.push(`rychlejší výstup (${f1(L.x.ascRate)} vs. ${uR(L.y.ascRate, f1)})`);
         lines.push(`Inertní zátěž prakticky stejná (rozdíl ${f1(Math.abs(dIn), 0)} bar·min, ${f1(Math.abs(dIn) / mean * 100, 0)} %)` + (why.length ? ` – rozdíl dělá spíš ${why.join(" a ")}.` : "."));
       } else if (dIn > 0) {
         const depthPart = L.x.ambInt - L.y.ambInt, po2Part = L.y.po2Int - L.x.po2Int;
@@ -252,7 +253,7 @@ function conclusionSections0(A: string, B: string, a: DiveStats, b: DiveStats, d
           : (L.x.spUpVal ?? 0) < (L.y.spUpVal ?? 0) ? `nižší vysoký setpoint (${f1(L.x.spUpVal, 2)} vs. ${f1(L.y.spUpVal, 2)})`
           : `nižší průměrné pO₂ (${f1(L.x.po2All, 2)} vs. ${f1(L.y.po2All, 2)} bar)`]);
         if (depthPart > 0) {
-          const dw = deeper ? (() => { const who = (L.who === B) === (deeper.diff > 0) ? L.who : L.other; return who === L.who ? `v ${tpt(deeper.from)}–${tpt(deeper.to)} průměrně o ${f1(Math.abs(deeper.diff))} m hlouběji` : null; })() : null;
+          const dw = deeper ? (() => { const who = (L.who === B) === (deeper.diff > 0) ? L.who : L.other; return who === L.who ? `v ${tpt(deeper.from)}–${tpt(deeper.to)} průměrně o ${uD(Math.abs(deeper.diff), f1)} hlouběji` : null; })() : null;
           const why = depthWhy(L.x, L.y, dw);
           if (why) parts.push([depthPart / tot, why]);
         }
@@ -289,9 +290,9 @@ function conclusionSections0(A: string, B: string, a: DiveStats, b: DiveStats, d
       const hi = a.co2Max > b.co2Max ? { who: A, x: a, y: b } : { who: B, x: b, y: a };
       const why: string[] = [];
       if (hi.x.scrubLeftStart < hi.y.scrubLeftStart - 30) why.push(`méně zbývajícího scrubberu na začátku (${hi.x.scrubLeftStart} vs. ${hi.y.scrubLeftStart} min)`);
-      if (hi.x.vMove > hi.y.vMove * 1.2) why.push(`víc pohybu ve vertikále (${f1(hi.x.vMove)} vs. ${f1(hi.y.vMove)} m/min) – nejspíš vyšší zátěž`);
+      if (hi.x.vMove > hi.y.vMove * 1.2) why.push(`víc pohybu ve vertikále (${f1(hi.x.vMove)} vs. ${uR(hi.y.vMove, f1)}) – nejspíš vyšší zátěž`);
       if (hi.x.dens52 > hi.y.dens52 + 3) why.push(`delší dýchání husté směsi nad 5,2 g/l (${f1(hi.x.dens52, 0)} vs. ${f1(hi.y.dens52, 0)} min)`);
-      if (hi.x.tempMin < hi.y.tempMin - 1) why.push(`nižší teplota (${hi.x.tempMin} vs. ${hi.y.tempMin} °C)`);
+      if (hi.x.tempMin < hi.y.tempMin - 1) why.push(`nižší teplota (${numQ("temp", hi.x.tempMin, String)} vs. ${uT(hi.y.tempMin, String)})`);
       lines.push(`${hi.who}: vyšší CO₂ (max. ${f1(hi.x.co2Max)} vs. ${f1(hi.y.co2Max)} mbar, alarmy ${hi.x.co2Alarms}× vs. ${hi.y.co2Alarms}×).`);
       lines.push(why.length ? `Souvisí nejspíš s: ${why.join(", ")}.` : "Z profilu ani scrubberu jasná příčina neplyne – zkontroluj sorbent a smyčku.");
       level = hi.x.co2Alarms > 0 || (hi.x.co2Max ?? 0) >= 5 ? 2 : 1;
@@ -308,10 +309,10 @@ function conclusionSections0(A: string, B: string, a: DiveStats, b: DiveStats, d
   // ---- profil
   {
     const lines: string[] = []; let level: 0 | 1 | 2 = 0;
-    if (Math.abs(a.avgDepth - b.avgDepth) >= 1) { lines.push(`Průměrná hloubka ${A} ${f1(a.avgDepth)} m, ${B} ${f1(b.avgDepth)} m.`); level = 1; }
-    if (Math.abs(a.maxDepth - b.maxDepth) >= 3) { lines.push(`Max. hloubka ${A} ${f1(a.maxDepth)} m, ${B} ${f1(b.maxDepth)} m.`); level = 1; }
+    if (Math.abs(a.avgDepth - b.avgDepth) >= 1) { lines.push(`Průměrná hloubka ${A} ${uD(a.avgDepth, f1)}, ${B} ${uD(b.avgDepth, f1)}.`); level = 1; }
+    if (Math.abs(a.maxDepth - b.maxDepth) >= 3) { lines.push(`Max. hloubka ${A} ${uD(a.maxDepth, f1)}, ${B} ${uD(b.maxDepth, f1)}.`); level = 1; }
     if (Math.abs(a.durMin - b.durMin) >= 3) { lines.push(`Délka ponoru ${A} ${f1(a.durMin, 0)} min, ${B} ${f1(b.durMin, 0)} min.`); level = 1; }
-    if (Math.abs(a.ascRate - b.ascRate) >= 1.5) { const f = a.ascRate > b.ascRate ? { who: A, x: a, y: b } : { who: B, x: b, y: a }; lines.push(`${f.who}: rychlejší výstup (${f1(f.x.ascRate)} vs. ${f1(f.y.ascRate)} m/min od nejhlubšího bodu).`); level = 1; }
+    if (Math.abs(a.ascRate - b.ascRate) >= 1.5) { const f = a.ascRate > b.ascRate ? { who: A, x: a, y: b } : { who: B, x: b, y: a }; lines.push(`${f.who}: rychlejší výstup (${f1(f.x.ascRate)} vs. ${uR(f.y.ascRate, f1)} od nejhlubšího bodu).`); level = 1; }
     out.push(sec("profile", level, lines));
   }
   // ---- plyny
@@ -337,7 +338,7 @@ function groupSections0(names: string[], st: DiveStats[]): Section[] {
     if (Math.abs(dIn) >= 10 && Math.abs(dIn) / (inert || 1) >= 0.05) {
       const dDepth = s.ambInt - amb, dPo2 = po2 - s.po2Int, tot = Math.abs(dDepth) + Math.abs(dPo2) || 1;
       if (dPo2 > 0 && dPo2 / tot >= 0.3) why.push(s.spUp && upAvg != null && s.spUp.t - upAvg >= 120 ? `pozdější přepnutí SP (${tpt(s.spUp.t)}, průměr ${tpt(upAvg)})` : !s.spUp ? "nepřepnutý vysoký SP" : `nižší pO₂ (${f1(s.po2All, 2)} bar)`);
-      if (dDepth > 0 && dDepth / tot >= 0.3) { const w = Math.abs(s.avgDepth - avg((x) => x.avgDepth)) >= 0.3 ? `vyšší průměrná hloubka (${f1(s.avgDepth)} vs. ${f1(avg((x) => x.avgDepth))} m)` : Math.abs(s.durMin - avg((x) => x.durMin)) >= 2 ? `delší ponor (${f1(s.durMin, 0)} min)` : null; if (w) why.push(w); }
+      if (dDepth > 0 && dDepth / tot >= 0.3) { const w = Math.abs(s.avgDepth - avg((x) => x.avgDepth)) >= 0.3 ? `vyšší průměrná hloubka (${f1(s.avgDepth)} vs. ${uD(avg((x) => x.avgDepth), f1)})` : Math.abs(s.durMin - avg((x) => x.durMin)) >= 2 ? `delší ponor (${f1(s.durMin, 0)} min)` : null; if (w) why.push(w); }
     } else if (s.po2Deco != null) { const pd = avg((x) => x.po2Deco ?? s.po2Deco!); if (pd - s.po2Deco >= 0.03) why.push(`nižší pO₂ během deko (${f1(s.po2Deco, 2)} bar)`); }
     deco.push([d >= 4 || dz >= 4 ? 2 : 1, `${names[i]}: ${d >= 2 ? `delší dekomprese (TTS ${s.ttsMax} min, průměr ${f1(tts)})` : `delší čas na zastávkách (${f1(s.decoMin, 0)} min, průměr ${f1(decoAvg, 0)})`}${why.length ? " – " + why.join(", ") : ""}.`]);
   });
@@ -358,7 +359,7 @@ function groupSections0(names: string[], st: DiveStats[]): Section[] {
   const br: [number, string][] = [];
   st.forEach((s, i) => { if (s.vents - avg((x) => x.vents) >= 3) br.push([1, `${names[i]}: častěji upouštěl smyčku (${s.vents}×).`]); if (s.densMax - avg((x) => x.densMax) >= 0.3) br.push([s.densMax > 6.2 ? 2 : 1, `${names[i]}: hustší směs (max. ${f1(s.densMax)} g/l).`]); });
   const pr: [number, string][] = [];
-  st.forEach((s, i) => { if (s.ascRate - avg((x) => x.ascRate) >= 1.5) pr.push([1, `${names[i]}: rychlejší výstup (${f1(s.ascRate)} m/min).`]); if (Math.abs(s.avgDepth - avg((x) => x.avgDepth)) >= 1) pr.push([1, `${names[i]}: průměrná hloubka ${f1(s.avgDepth)} m (skupina ${f1(avg((x) => x.avgDepth))} m).`]); });
+  st.forEach((s, i) => { if (s.ascRate - avg((x) => x.ascRate) >= 1.5) pr.push([1, `${names[i]}: rychlejší výstup (${uR(s.ascRate, f1)}).`]); if (Math.abs(s.avgDepth - avg((x) => x.avgDepth)) >= 1) pr.push([1, `${names[i]}: průměrná hloubka ${uD(s.avgDepth, f1)} (skupina ${uD(avg((x) => x.avgDepth), f1)}).`]); });
   const dils = new Set(st.map((s) => s.dil));
   return sortSec([
     mk("deco", deco, `Max. TTS: ${st.map((s, i) => `${names[i]} ${s.ttsMax}`).join(", ")} min.`),
@@ -426,7 +427,7 @@ export function computerDiff(a: Dive, b: Dive, off: number, clockS: number): { l
   const nf = (v: number, k = 1) => v.toLocaleString(LOC, { maximumFractionDigits: k });
   const out: { level: "ok" | "warn"; text: string }[] = [];
   const dep = stat(pairs((d) => d.s.depth).filter(([x]) => x > 1.5));
-  if (dep) out.push(Math.abs(dep.mean) > 0.5 ? { level: "warn", text: `Hloubka: druhý počítač ukazuje v průměru o ${nf(Math.abs(dep.mean))} m ${dep.mean > 0 ? "víc" : "míň"} (max. rozdíl ${nf(dep.max)} m) – možná odchylka tlakového čidla.` } : { level: "ok", text: `Hloubka sedí (průměrný rozdíl ${nf(Math.abs(dep.mean), 2)} m).` });
+  if (dep) out.push(Math.abs(dep.mean) > 0.5 ? { level: "warn", text: `Hloubka: druhý počítač ukazuje v průměru o ${uD(Math.abs(dep.mean), nf)} ${dep.mean > 0 ? "víc" : "míň"} (max. rozdíl ${uD(dep.max, nf)}) – možná odchylka tlakového čidla.` } : { level: "ok", text: `Hloubka sedí (průměrný rozdíl ${uD(Math.abs(dep.mean), (n) => nf(n, 2))}).` });
   const po2 = stat(pairs((d) => d.s.ppo2));
   if (po2) out.push(Math.abs(po2.mean) > 0.05 ? { level: "warn", text: `pO₂: rozdíl v průměru ${nf(po2.mean, 2)} bar (max. ${nf(po2.max, 2)}) – jiná kalibrace nebo zapojení čidel.` } : { level: "ok", text: `pO₂ sedí (průměrný rozdíl ${nf(Math.abs(po2.mean), 2)} bar).` });
   for (const k of [1, 2, 3] as const) {
@@ -435,7 +436,7 @@ export function computerDiff(a: Dive, b: Dive, off: number, clockS: number): { l
     if (mv && Math.abs(mv.mean) > 2) out.push({ level: "warn", text: `Čidlo ${k}: rozdíl ${nf(mv.mean)} mV – u stejné hlavy ukazuje na komunikaci nebo připojení.` });
   }
   const tmp = stat(pairs((d) => d.s.temp));
-  if (tmp) out.push(Math.abs(tmp.mean) > 1.5 ? { level: "warn", text: `Teplota: rozdíl ${nf(tmp.mean)} °C – jiné umístění počítače nebo čidlo teploty.` } : { level: "ok", text: `Teplota sedí (rozdíl ${nf(Math.abs(tmp.mean))} °C).` });
+  if (tmp) out.push(Math.abs(tmp.mean) > 1.5 ? { level: "warn", text: `Teplota: rozdíl ${fmtDeltaQ("temp", tmp.mean, nf)} – jiné umístění počítače nebo čidlo teploty.` } : { level: "ok", text: `Teplota sedí (rozdíl ${fmtDeltaQ("temp", Math.abs(tmp.mean), nf)}).` });
   const da = Math.max(0, ...a.s.stopt.map((v, i) => (a.s.stop[i] > 0 ? v : 0))), db = Math.max(0, ...b.s.stopt.map((v, i) => (b.s.stop[i] > 0 ? v : 0)));
   const ga = `${a.h.gfLo}/${a.h.gfHi}`, gb = `${b.h.gfLo}/${b.h.gfHi}`;
   if (ga !== gb) out.push({ level: "ok", text: `Deko: různé GF (${ga} vs ${gb}) – rozdíl deko je očekávaný.` });

@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50-dev.1";
+export const APP_VERSION = "1.50-dev.2";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.50-dev.2", date: "2026-12-21", title: "Imperiální jednotky", items: [
+    "Nastavení → Zobrazení → Jednotky: metrické nebo imperiální (ft, psi, °F, cuft, lb). Převádí se texty, upozornění, grafy i zadávání tlaků a hloubek; uložená data zůstávají metrická.",
+    "pO₂ a parciální tlaky (bar), CO₂ (mbar), hustota plynu (g/l) a objem lahve (l) zůstávají v původních jednotkách.",
+  ] },
   { version: "1.50-dev.1", date: "2026-12-21", title: "Nové jádro: společný model ponoru", items: [
     "Jádro aplikace přestavěno: logy se převádějí do společného modelu ponoru, dekódování Shearwater je samostatný adaptér – další výrobci (např. Divesoft) půjdou přidat bez zásahu do analýz.",
     "Analýzy se řídí tím, co log obsahuje: chybí-li v logu údaj (napětí čidel, setpoint, CO₂, tlačítka), příslušná analýza se skryje místo chybného výsledku.",

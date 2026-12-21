@@ -1,6 +1,7 @@
 // Upozornění ponoru, která závisí na údajích uživatele (lahve v „Lahve a spotřeba“, nastavení): bailout a SurfGF při vynoření.
 import { tankMix, tankVol, type DiveNote, type Meta, type Settings } from "./model";
 import { NO_GAS, bailoutPlan, gasLabelOf, gasMaxDepth, type BoPlan } from "../core/bailout";
+import { uD, uG, uV } from "../core/units";
 
 export const BO_SAC = 20, BO_AIR_MAX = 40, BO_TTS_MUL = 1.5, SURF_GF_LIM = 70;
 export const boOpts = (m: Meta, set: Settings) => ({ sac: set.boSac || BO_SAC, airMax: set.boAirMax || BO_AIR_MAX, ttsMul: set.boTtsMul || BO_TTS_MUL, surfP: m.h.surfP, sal: m.h.salinity });
@@ -55,11 +56,11 @@ export function noteWarns(m: Meta, note: DiveNote | undefined, set: Settings): {
       const lim = Math.floor(Math.max(0, ...mixes.map((x) => gasMaxDepth(x, airMax))));
       const k = m.sum.boP!.t.findIndex((t) => t >= bo.t), z = Math.round(m.sum.boP!.z[k < 0 ? m.sum.boP!.z.length - 1 : k]);
       const air = mixes.some((x) => gasLabelOf(x) === "AIR");
-      const why = air && lim === airMax ? `vzduch je jako bailout povolen jen do ${airMax} m (Nastavení → Výbava → Bailout: AIR dýchat do hloubky)` : `žádný plyn s sebou tam nejde dýchat (MOD při pO₂ 1,6)`;
-      out.push({ level: "warn", title: `Chybí bailout pod ${lim} m`, text: `V ${mmss(bo.t)} (${z} m) by bylo potřeba asi ${bo.short.need} l plynu, který tam jde dýchat – ${why}.` });
+      const why = air && lim === airMax ? `vzduch je jako bailout povolen jen do ${uD(airMax, String)} (Nastavení → Výbava → Bailout: AIR dýchat do hloubky)` : `žádný plyn s sebou tam nejde dýchat (MOD při pO₂ 1,6)`;
+      out.push({ level: "warn", title: `Chybí bailout pod ${uD(lim, String)}`, text: `V ${mmss(bo.t)} (${uD(z, String)}) by bylo potřeba asi ${uV(bo.short.need, String)} plynu, který tam jde dýchat – ${why}.` });
     } else {
       const g = `${gasLabelOf(bo.short.gas)}:`;
-      out.push({ level: "warn", title: "Bailout by nestačil", text: `${g} při problému v ${mmss(bo.t)} by došel v ${bo.short.depth ?? "?"} m i po využití ostatních lahví – potřeba asi ${bo.short.need} l, s sebou ${bo.short.have} l, chybělo ${bo.short.short} l (spotřeba ${set.boSac || BO_SAC} l/min, deko × ${set.boTtsMul || BO_TTS_MUL}).` });
+      out.push({ level: "warn", title: "Bailout by nestačil", text: `${g} při problému v ${mmss(bo.t)} by došel v ${bo.short.depth != null ? uD(bo.short.depth, String) : "? m"} i po využití ostatních lahví – potřeba asi ${uV(bo.short.need, String)}, s sebou ${uV(bo.short.have, String)}, chybělo ${uV(bo.short.short, String)} (spotřeba ${uG(set.boSac || BO_SAC, String)}, deko × ${set.boTtsMul || BO_TTS_MUL}).` });
     }
   }
   const sg = surfGfOf(m, set);

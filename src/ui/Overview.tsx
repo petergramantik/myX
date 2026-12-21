@@ -15,6 +15,7 @@ import { BleDownload } from "./BleDownload";
 import { OcPrompt } from "./Dives";
 import { LineChart } from "./Chart";
 import { SURF_GF_LIM } from "../app/noteWarns";
+import { U, fmtQ, numQ, uD, uV } from "../core/units";
 
 export function ImportButton({ label = "Importovat export ze Shearwater Cloud" }: { label?: string }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -136,7 +137,7 @@ function DeepestTile() {
   const tmx = pick(false), air = pick(true);
   const cell = (lbl: string, m: Meta | null) => (
     <span className={"dp" + (m ? " link" : "")} onClick={(e) => { e.stopPropagation(); if (m) go({ t: "dive", id: m.id }); }}>
-      {m ? `${num(m.h.maxDepth)} m` : "–"}<small className="sub">{lbl}</small>
+      {m ? `${uD(m.h.maxDepth, num)}` : "–"}<small className="sub">{lbl}</small>
     </span>
   );
   return <span className="dp2">{cell("TMX", tmx)}{cell("AIR", air)}</span>;
@@ -217,7 +218,7 @@ export function OverviewScreen() {
             ? <p className="last-site link where" onClick={() => go({ t: "site", id: lastNote.siteId! })}><span className="lp-pin"><PinIcon size={18} /></span><span>{lb.sites[lastNote.siteId].name}</span></p>
             : <p className="last-site muted link" onClick={() => go({ t: "dive", id: last.id })}>lokalita nezadaná ›</p>}
           <Tiles hide={isCC(last.h) ? [] : ["Diluent", "O₂", "Max. CO₂"]} items={[
-            ["Hloubka", <>{num(last.h.maxDepth)} m<small className="sub">prům. {num(last.sum.avgDepth)} m</small></>],
+            ["Hloubka", <>{uD(last.h.maxDepth, num)}<small className="sub">prům. {uD(last.sum.avgDepth, num)}</small></>],
             ["Doba", <><span className="toggle" onClick={() => setHmDur(!hmDur)}>{hmDur ? hm(last.h.diveTimeS / 60) : `${Math.round(last.h.diveTimeS / 60)} min`}</span><small className="sub">{last.sum.decoMin ? `deko ${last.sum.decoMin} min` : "bez deko"}</small></>],
             ["Diluent", <LastGas m={last} gas="dil" />],
             ["O₂", <LastGas m={last} gas="o2" />],
@@ -248,9 +249,9 @@ export function OverviewScreen() {
       <Card title="Kde jsem" onTitle={egg.tap} id="where">
         {egg.text && <div className="egg"><span>{egg.text}</span><button className="egg-x" aria-label="Zavřít" onClick={egg.close}>✕</button></div>}
         {st.pos ? (
-          here ? <p className="where"><span className="lp-pin"><PinIcon size={18} /></span><span><a onClick={() => go({ t: "site", id: here.id })}>{here.name}</a> <small className="muted">({num(near!.km * 1000, 0)} m)</small></span></p> : (
+          here ? <p className="where"><span className="lp-pin"><PinIcon size={18} /></span><span><a onClick={() => go({ t: "site", id: here.id })}>{here.name}</a> <small className="muted">({fmtQ("elev", near!.km * 1000, (n) => num(n, 0))})</small></span></p> : (
             <>
-              <p className="muted where"><span className="lp-pin dim"><PinIcon size={18} /></span><span>{near ? <>Nejbližší známá lokalita: <a onClick={() => go({ t: "site", id: near.site.id })}>{near.site.name}</a> ({num(near.km, 1)} km)</> : "Zatím nemáš lokality s polohou."}</span></p>
+              <p className="muted where"><span className="lp-pin dim"><PinIcon size={18} /></span><span>{near ? <>Nejbližší známá lokalita: <a onClick={() => go({ t: "site", id: near.site.id })}>{near.site.name}</a> ({fmtQ("dist", near.km, (n) => num(n, 1))})</> : "Zatím nemáš lokality s polohou."}</span></p>
               <NewSiteHere lat={st.pos.lat} lon={st.pos.lon} />
             </>
           )
@@ -274,8 +275,8 @@ function LastGas({ m, gas }: { m: Meta; gas: "dil" | "o2" }) {
   const closed = (s0 ?? 99) < 20 && (s1 ?? 99) < 20;
   return (<>
     {hasExt(m, note, gas) && <span className="extflag">EXT</span>}
-    <span className="nw">{g.ob ? `${g.ob.start} → ${g.ob.end}` : `${num(s0, 0)} → ${num(s1, 0)}`}</span>
-    <small className="sub">bar{g.ob?.src === "typed" ? " · zadáno" : closed ? " · nejspíš mezitlak" : ""}{g.total != null ? ` · ${Math.round(g.total)} l` : ""}</small>
+    <span className="nw">{g.ob ? `${numQ("pressure", g.ob.start, String)} → ${numQ("pressure", g.ob.end, String)}` : `${numQ("pressure", s0, (n) => num(n, 0))} → ${numQ("pressure", s1, (n) => num(n, 0))}`}</span>
+    <small className="sub">{U.p}{g.ob?.src === "typed" ? " · zadáno" : closed ? " · nejspíš mezitlak" : ""}{g.total != null ? ` · ${uV(g.total, (n) => String(Math.round(n)))}` : ""}</small>
   </>);
 }
 
@@ -288,7 +289,7 @@ function SuitUse() {
   const last = xs[xs.length - 1];
   return (
     <Card title="Oblek">
-      <p><b>{Math.round(avg)} l</b> na ponor · {Math.round(perH)} l/h <span className="muted small">({xs.length} {xs.length === 1 ? "ponor" : xs.length < 5 ? "ponory" : "ponorů"} s lahví „jenom oblek“; poslední {fmtDate(last.m.start)}: {Math.round(last.s!.l)} l)</span></p>
+      <p><b>{uV(avg, (n) => String(Math.round(n)))}</b> na ponor · {uV(perH, (n) => String(Math.round(n)))}/h <span className="muted small">({xs.length} {xs.length === 1 ? "ponor" : xs.length < 5 ? "ponory" : "ponorů"} s lahví „jenom oblek“; poslední {fmtDate(last.m.start)}: {uV(last.s!.l, (n) => String(Math.round(n)))})</span></p>
     </Card>
   );
 }

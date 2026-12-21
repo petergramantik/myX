@@ -11,6 +11,7 @@ import { ownMetas, rbAssign, saveSettings, saveTank, tankCheck } from "../app/st
 import { diveDilMix, onboardPress, rbMatch, tankEvents } from "../app/gearSync";
 import { ask } from "../app/dialog";
 import { num, useStore } from "./common";
+import { U, imperial, inQ, numQ, parseQ, uP, uV, unitOf } from "../core/units";
 
 /** Pod touto hodnotou počítač měří jen středotlak – lahev nebyla otevřená (P). */
 const CLOSED = 20;
@@ -19,11 +20,12 @@ const CAL_GASES = ["AIR", "O₂", "kalibrační plyn"];
 const lvl = (bar?: number | null) => (bar == null ? "" : bar < 50 ? "c-bad" : bar < 100 ? "c-warn" : "");
 const todayIso = () => new Date().toLocaleDateString("sv-SE");
 const fmtAt = (ms: number) => new Date(ms).toLocaleString(LOC, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
-const parseBar = (v: string) => { const n = Math.round(+v.replace(",", ".")); return v.trim() && n >= 0 && n < 400 ? n : undefined; };
+// v imperiálních jednotkách se tlak zadává v psi a ukládá v bar na 0,01 (bez zaokrouhlení na celé bary)
+const parseBar = (v: string) => { const p = parseQ("pressure", v); if (p == null) return undefined; const n = imperial() ? p : Math.round(p); return n >= 0 && n < 400 ? n : undefined; };
 
 function BarInput({ value, onSave, placeholder }: { value?: number; onSave: (v?: number) => void; placeholder?: string }) {
-  const [t, setT] = useState(value != null ? String(value) : "");
-  return <input className={"bar-in " + lvl(parseBar(t))} type="number" inputMode="numeric" value={t} placeholder={placeholder || "bar"}
+  const [t, setT] = useState(inQ("pressure", value));
+  return <input className={"bar-in " + lvl(parseBar(t))} type="number" inputMode="numeric" value={t} placeholder={placeholder || unitOf("pressure")}
     onChange={(e) => setT(e.target.value)} onBlur={() => { const v = parseBar(t); if (v !== value) onSave(v); }} />;
 }
 
@@ -46,9 +48,9 @@ function barBefore(lb: Logbook, id: string, t0?: number): number | undefined {
 /** Tlak do výběru lahve: před ponorem, bez historie před ponorem aktuální („nyní“). */
 function optBar(lb: Logbook, id: string, t0?: number): string {
   const b = barBefore(lb, id, t0);
-  if (b != null) return ` · ${b} bar`;
+  if (b != null) return ` · ${uP(b, String)}`;
   const now = lb.tanks?.[id]?.bar;
-  return now != null && t0 != null ? ` · ${now} bar (nyní)` : "";
+  return now != null && t0 != null ? ` · ${uP(now, String)} (nyní)` : "";
 }
 
 /** Novější záznam lahve než konec ponoru (plnění, kontrola, jiný ponor) – tlak po ponoru se do Výstroje nepřepíše. */
@@ -60,15 +62,15 @@ function laterNote(lb: Logbook, id: string | undefined, diveId?: string): string
   const e = tankEvents(lb, ownMetas(), id).find((x) => x.at > t1 && x.diveId !== diveId);
   if (!e) return null;
   const d = new Date(e.at).toLocaleDateString(LOC, { day: "numeric", month: "numeric" });
-  return `Ve Výstroji se nepřepíše – ${e.kind === "fill" ? `${d} plnění na ${e.bar} bar` : e.kind === "check" ? `${d} kontrola ${e.bar} bar` : `použita v ponoru ${d}`}`;
+  return `Ve Výstroji se nepřepíše – ${e.kind === "fill" ? `${d} plnění na ${uP(e.bar, String)}` : e.kind === "check" ? `${d} kontrola ${uP(e.bar, String)}` : `použita v ponoru ${d}`}`;
 }
 
 /** Tlak před ponorem: potvrzený z Výstroje (✓, klepnutím upravit), jinak pole s nabídkou tlaku z Výstroje. */
 function StartBar({ value, mg, onSave }: { value?: number; mg?: number; onSave: (v?: number) => void }) {
   const [edit, setEdit] = useState(false);
-  if (value != null && value === mg && !edit) return <span className="pv ro" onClick={() => setEdit(true)}>{value} <span className="c-ok">✓</span></span>;
+  if (value != null && value === mg && !edit) return <span className="pv ro" onClick={() => setEdit(true)}>{numQ("pressure", value, String)} <span className="c-ok">✓</span></span>;
   return (<>
-    <BarInput key={value ?? "x"} value={value} placeholder={mg != null ? String(mg) : "?"} onSave={(v) => { setEdit(false); onSave(v); }} />
+    <BarInput key={value ?? "x"} value={value} placeholder={mg != null ? numQ("pressure", mg, String) : "?"} onSave={(v) => { setEdit(false); onSave(v); }} />
     {mg != null && value == null && <button className="btn small ok-btn" onClick={() => onSave(mg)}>✓</button>}
   </>);
 }
@@ -83,7 +85,7 @@ export function GasChip({ gas }: { gas: string }) {
 function Use({ a, b, vol, suit }: { a?: number | null; b?: number | null; vol?: number | null; suit?: boolean }) {
   if (a == null || b == null) return <span className="pt-use" />;
   const d = a - b;
-  return <span className="pt-use"><b>{d > 0 ? `${d} bar` : d === 0 ? "0" : `+${-d}`}</b><small>{d > 0 && vol ? `${num(d * vol, 0)} l` : d < 0 ? "ohřátí" : ""}{d > 0 && vol && suit ? <> · oblek</> : null}</small></span>;
+  return <span className="pt-use"><b>{d > 0 ? `${uP(d, String)}` : d === 0 ? "0" : `+${numQ("pressure", -d, String)}`}</b><small>{d > 0 && vol ? `${uV(d * vol, (n) => num(n, 0))}` : d < 0 ? "ohřátí" : ""}{d > 0 && vol && suit ? <> · oblek</> : null}</small></span>;
 }
 
 /** Úpravy externí lahve (po klepnutí): lahev z Výstroje nebo vlastní, plyn, role, oblek, beze změny, odebrání. */
@@ -157,11 +159,11 @@ function TankRow({ t, set, del, t0, diveId }: { t: PrepTank; set: (p: Partial<Pr
       </div>
       <div className="pt-v">
         <StartBar value={t.bar} mg={mg} onSave={(b) => set({ bar: b, ...(t.same ? { end: b } : {}) })} />
-        {diveId && <><span className="arr">→</span>{t.same ? <span className="pv ro">= {t.bar ?? "?"}</span> : <BarInput key={"e" + (t.end ?? "x")} value={t.end} placeholder="?" onSave={(b) => set({ end: b })} />}</>}
-        <span className="muted small">bar</span>
+        {diveId && <><span className="arr">→</span>{t.same ? <span className="pv ro">= {t.bar != null ? numQ("pressure", t.bar, String) : "?"}</span> : <BarInput key={"e" + (t.end ?? "x")} value={t.end} placeholder="?" onSave={(b) => set({ end: b })} />}</>}
+        <span className="muted small">{U.p}</span>
         {diveId && (miss ? <span className="chip warn pt-use">doplň</span> : <Use a={t.bar} b={end} vol={tankVol(t)} suit={suitOnly} />)}
       </div>
-      {mg != null && t.bar != null && t.bar !== mg && <div className="pt-mini">{`Výstroj ${mg} → uloží se ${t.bar}`}</div>}
+      {mg != null && t.bar != null && t.bar !== mg && <div className="pt-mini">{`Výstroj ${numQ("pressure", mg, String)} → uloží se ${numQ("pressure", t.bar, String)}`}</div>}
       {later && <div className="pt-mini">{later}</div>}
       {g?.check && <div className="pt-mini c-warn">Ve Výstroji: ověřit tlak ({g.check.text}).</div>}
       {open && <TankEdit t={t} set={set} del={del} t0={t0} post={!!diveId} />}
@@ -174,8 +176,8 @@ const ROLE: Record<PrepTank["role"], string> = { bo: "BO", o2: "O₂", dil: "Dil
 function summary(p?: Prep): string {
   if (!p) return "nevyplněno";
   const parts: string[] = [];
-  if (p.o2 != null) parts.push(`O₂ ${p.o2} bar`);
-  if (p.dil != null) parts.push(`diluent ${p.dil} bar`);
+  if (p.o2 != null) parts.push(`O₂ ${uP(p.o2, String)}`);
+  if (p.dil != null) parts.push(`diluent ${uP(p.dil, String)}`);
   if (p.tanks?.length) parts.push(`${p.tanks.length} ${p.tanks.length === 1 ? "externí lahev" : p.tanks.length < 5 ? "externí lahve" : "externích lahví"}`);
   return parts.join(" · ") || "nevyplněno";
 }
@@ -244,15 +246,15 @@ export function PrepCard({ prep, onChange, real, closed, cc = true, diveId, foot
           <span className="pt-tg">{rbOpen === key ? "▴" : "▾"}</span>
         </div>
         <div className="pt-v">
-          {rr != null ? <span className="pv ro">{rr}</span> : <StartBar value={p[key]} mg={mg} onSave={(v) => upd({ [key]: v })} />}
-          {post && <><span className="arr">→</span>{ob?.src === "log" ? <span className="pv ro">{ob.end}</span> : <BarInput key={"e" + (p[endKey] ?? "x")} value={p[endKey]} placeholder="?" onSave={(v) => upd({ [endKey]: v })} />}</>}
-          <span className="muted small">bar</span>
+          {rr != null ? <span className="pv ro">{numQ("pressure", rr, String)}</span> : <StartBar value={p[key]} mg={mg} onSave={(v) => upd({ [key]: v })} />}
+          {post && <><span className="arr">→</span>{ob?.src === "log" ? <span className="pv ro">{numQ("pressure", ob.end, String)}</span> : <BarInput key={"e" + (p[endKey] ?? "x")} value={p[endKey]} placeholder="?" onSave={(v) => upd({ [endKey]: v })} />}</>}
+          <span className="muted small">{U.p}</span>
           {post && (miss ? <span className="chip warn pt-use">doplň</span> : <Use a={start} b={end} vol={vol} />)}
         </div>
         {rr != null && <div className="pt-mini">{ob?.src === "log" ? "před i po z logu" : "před z logu"}{mg != null && !diff ? <> · {`Výstroj ${mg}`}</> : null}</div>}
         {shut && rr == null && post && <div className="pt-mini">zavřená – počítač měřil jen tlak v hadicích, zadej tlaky lahve</div>}
         {diff && (p[confKey] === rr
-          ? <div className="pt-mini c-ok">{`✓ ${rr} bar potvrzeno (Výstroj ${mg})`}</div>
+          ? <div className="pt-mini c-ok">{`✓ ${uP(rr, String)} potvrzeno (Výstroj ${mg})`}</div>
           : <div className="pt-mini c-warn">{`Výstroj ${mg} ≠ log ${rr}`} <button className="btn small" onClick={async () => { upd({ [confKey]: rr }); if (cur && t0 != null) await tankCheck(cur.id, rr!, false, undefined, t0 - 60000); }}>Potvrdit {rr}</button></div>)}
         {why && <div className="pt-mini c-warn">{why}</div>}
         {later && <div className="pt-mini">{later}</div>}

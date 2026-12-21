@@ -6,6 +6,7 @@ import { distKm, norm, siteCoords } from "../app/model";
 import { loadSpDetail, loadSpList, parseSpRef, searchSp, spUrl, type SpListItem } from "../app/sp";
 import { BLSwitch, Card, ClearInput, KV, Picker, back, fmtDate, go, num, tab, useStore } from "./common";
 import { WeatherCard } from "./Weather";
+import { fmtQ, uD } from "../core/units";
 
 const MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
@@ -64,7 +65,7 @@ function OwnSites() {
       <ClearInput className="search" placeholder="Hledat lokalitu" value={q} onChange={setQ} />
       {list.map(({ s, c, km }) => (
         <div key={s.id} className="list-item" onClick={() => go({ t: "site", id: s.id })}>
-          <div className="li-main"><b>{s.name}</b><small>{c ? `${c.n} ponorů · naposledy ${fmtDate(c.last)}` : "bez ponorů"}{km != null ? ` · ${num(km, 1)} km` : ""}{s.spId ? " · SP" : ""}</small></div>
+          <div className="li-main"><b>{s.name}</b><small>{c ? `${c.n} ponorů · naposledy ${fmtDate(c.last)}` : "bez ponorů"}{km != null ? ` · ${fmtQ("dist", km, (n) => num(n, 1))}` : ""}{s.spId ? " · SP" : ""}</small></div>
         </div>
       ))}
       {!list.length && <p className="muted center">Lokality vznikají, když je zadáš u ponoru.</p>}
@@ -148,7 +149,7 @@ export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
         <KV rows={[
           ["Ponorů", <a onClick={() => go({ t: "dives", site: id })}>{dives.length} ›</a>],
           ["Poloha", c ? <a href={`https://mapy.com/?q=${c.lat},${c.lon}`} target="_blank" rel="noreferrer">{c.lat.toFixed(5)}, {c.lon.toFixed(5)}</a> : "neznámá"],
-          ["Vzdálenost", st.pos && c ? `${num(distKm(st.pos, c), 1)} km` : "–"],
+          ["Vzdálenost", st.pos && c ? `${fmtQ("dist", distKm(st.pos, c), (n) => num(n, 1))}` : "–"],
         ]} />
         <div className="row two">
           <button className="btn" onClick={myPos}>Moje poloha</button>
@@ -165,8 +166,8 @@ export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
             {s.sp && <KV rows={[
               ...(s.sp.type ? [["Typ", s.sp.type] as [string, string]] : []),
               ...(s.sp.region ? [["Region", s.sp.region] as [string, string]] : []),
-              ...(s.sp.maxDepth ? [["Max. hloubka", `${s.sp.maxDepth} m`] as [string, string]] : []),
-              ...(s.sp.visibility ? [["Prům. viditelnost", `${s.sp.visibility} m`] as [string, string]] : []),
+              ...(s.sp.maxDepth ? [["Max. hloubka", `${uD(s.sp.maxDepth, String)}`] as [string, string]] : []),
+              ...(s.sp.visibility ? [["Prům. viditelnost", `${uD(s.sp.visibility, String)}`] as [string, string]] : []),
               ...(s.sp.rating ? [["Hodnocení", s.sp.rating] as [string, string]] : []),
               ["Načteno", fmtDate(s.sp.fetched / 1000 - new Date().getTimezoneOffset() * 60)],
             ]} />}

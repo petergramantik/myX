@@ -7,6 +7,7 @@ import { boProfile, type BoProfile } from "./bailout";
 import { has, type Dive, type Header } from "./dive";
 import { scrubState, type FillSrc, type ScrubDive } from "./scrubber";
 import { ocSegments, ocSegText, type OcSeg } from "./ocswitch";
+import { numQ, uD, uP } from "./units";
 
 export interface Summary {
   avgDepth: number; tempMin: number; tempMax: number; ppo2Min: number; ppo2Max: number; co2Max: number | null; co2Avg: number | null; co2AlarmN: number; co2AlarmS: number; gases: { mix: string; s: number }[]; dilUse: GasUse; o2Use: GasUse; pn2Max: number;
@@ -229,9 +230,9 @@ export function spWarnings(d: Dive, sum: Pick<Summary, "sp">, r: SpRules = SP_RU
     const p = plateauStart(d, j, r.osc);
     const delay = (c.t - s.t[p]) / 60;
     const short = allUps.filter((x) => x.t > prevT && x.t < c.t && heldS(x) < 120)
-      .map((x) => { const back = sum.sp.find((y) => y.t > x.t && y.to < 1.0); return `Krátce: ${tpt(x.t)} → ${fmt(x.to)} (${fmt(x.depth)} m)${back ? `, po ${dur(back.t - x.t)} zpět na ${fmt(back.to)}` : ""}.`; });
+      .map((x) => { const back = sum.sp.find((y) => y.t > x.t && y.to < 1.0); return `Krátce: ${tpt(x.t)} → ${fmt(x.to)} (${uD(x.depth, fmt)})${back ? `, po ${dur(back.t - x.t)} zpět na ${fmt(back.to)}` : ""}.`; });
     prevT = c.t;
-    const txt = [...short, `${tpt(c.t)} → ${fmt(c.to)} (${fmt(c.depth)} m), ${dur(c.t - s.t[p])} po dosažení dna (${fmt(s.depth[p])} m)${c.manual ? ", ručně v menu Petrelu" : ""}.`].join(" ");
+    const txt = [...short, `${tpt(c.t)} → ${fmt(c.to)} (${uD(c.depth, fmt)}), ${dur(c.t - s.t[p])} po dosažení dna (${uD(s.depth[p], fmt)})${c.manual ? ", ručně v menu Petrelu" : ""}.`].join(" ");
     // hodnotí se jen první přepnutí nahoru; další (po návratu na nízký SP) se nehodnotí – jsou v tabulce Setpoint
     if (k > 0) continue;
     // odkaz do grafu (posuvník na okamžik přepnutí) jen u varování; modré informace zůstávají v Událostech
@@ -261,8 +262,8 @@ export function spWarnings(d: Dive, sum: Pick<Summary, "sp">, r: SpRules = SP_RU
       const po2 = Math.max(...s.ppo2.slice(minI, j2 < 0 ? n : j2));
       const bad = po2 > (r.po2Bad ?? 1.6);
       if (dd > r.descM || bad) {
-        descB.push({ head: `${tpt(s.t[minI])}–${tpt(s.t[peakI])}: ${fmt(s.depth[minI])} → ${fmt(s.depth[peakI])} m, SP ${fmt(s.sp[minI])}, max pO₂ ${fmt(po2)} bar`, steps: [], from: s.t[minI], to: s.t[peakI], chart: "po2" });
-        descT.push(`${tpt(s.t[minI])}–${tpt(s.t[peakI])} z ${fmt(s.depth[minI])} na ${fmt(s.depth[peakI])} m (max pO₂ ${fmt(po2)} bar)`);
+        descB.push({ head: `${tpt(s.t[minI])}–${tpt(s.t[peakI])}: ${numQ("depth", s.depth[minI], fmt)} → ${uD(s.depth[peakI], fmt)}, SP ${fmt(s.sp[minI])}, max pO₂ ${fmt(po2)} bar`, steps: [], from: s.t[minI], to: s.t[peakI], chart: "po2" });
+        descT.push(`${tpt(s.t[minI])}–${tpt(s.t[peakI])} z ${numQ("depth", s.depth[minI], fmt)} na ${uD(s.depth[peakI], fmt)} (max pO₂ ${fmt(po2)} bar)`);
         descMax = Math.max(descMax, po2); descBad ||= bad;
       }
       warned = true;
@@ -272,7 +273,7 @@ export function spWarnings(d: Dive, sum: Pick<Summary, "sp">, r: SpRules = SP_RU
   if (descB.length) out.push({ level: "warn", title: "Klesání s vysokým setpointem", text: `Klesání se setpointem ${fmt(descB.length ? s.sp[s.t.findIndex((t) => t >= descB[0].from)] : 1.3)} – před klesáním nebylo přepnuto na nízký: ${descT.join(", ")}.${descBad ? ` pO₂ následně přesáhlo ${fmt(r.po2Bad ?? 1.6)} bar.` : ""}`, blocks: descB });
   for (const c of sum.sp.filter((c) => c.to < 0.3)) {
     const endPhase = c.depth <= 6 && c.t >= d.h.diveTimeS - 600;
-    if (!endPhase) out.push({ level: "warn", title: `Setpoint ${fmt(c.to)} mimo závěr ponoru`, blocks: [{ head: "", steps: [], from: c.t, to: c.t + 60, chart: "po2" }], text: `Přepnuto v ${tpt(c.t)} v ${fmt(c.depth)} m – nízký setpoint pod 6 m nebo dřív než v posledních 10 min.` });
+    if (!endPhase) out.push({ level: "warn", title: `Setpoint ${fmt(c.to)} mimo závěr ponoru`, blocks: [{ head: "", steps: [], from: c.t, to: c.t + 60, chart: "po2" }], text: `Přepnuto v ${tpt(c.t)} v ${uD(c.depth, fmt)} – nízký setpoint pod 6 m nebo dřív než v posledních 10 min.` });
   }
   return out;
 }
@@ -644,7 +645,7 @@ export function resolutionSteps(d: Dive, from: number, to: number | null, kind: 
   const past = (t: number) => { const i = at(t), v = kind === "co2" ? s.co2[i] ?? 0 : s.ppo2[i]; return kind === "po2low" ? v >= thr : v <= thr; };
   if (alarmKind) {
     const w = alarmWarn(d, kind, from);
-    out.push({ t: from, x: `alarm spuštěn, ${valAt(from)}, ${nf(s.depth[at(from)], 1)} m` });
+    out.push({ t: from, x: `alarm spuštěn, ${valAt(from)}, ${uD(s.depth[at(from)], (n) => nf(n, 1))}` });
     if (to != null && to < d.h.diveTimeS) out.push({ t: to, x: `alarm ztlumen, ${valAt(to)}` });
     if (w?.end != null && inW(w.end)) {
       const below = past(w.end), lim = `${kind === "co2" ? "CO₂" : "pO₂"} ${kind === "po2low" ? "nad" : "pod"} ${nf(thr)}${kind === "co2" ? " mbar" : " bar"}`;
@@ -664,7 +665,7 @@ export function resolutionSteps(d: Dive, from: number, to: number | null, kind: 
     else if (kind === "po2low") out.push({ t: x.t, x: `vstřik solenoidu (+${nf(x.rise)} bar) (P)` });
   }
   if (acts && kind !== "cell") for (const t of dilVents(d)) if (inW(t)) out.push({ t, x: "doplnění diluentu (ADV, proplach) (P)" });
-  if (acts && kind !== "cell") for (const [arr, g] of [[s.o2p, "O₂"], [s.dil, "diluent"]] as const) for (const v of pressureAnalysis(s.t, arr, d.h.diveTimeS).valve) if (inW(v.t)) out.push({ t: v.t, x: `on-board ${g} ${v.kind === "open" ? "otevřena" : "zavřena – přechod na externí"} (${v.from} → ${v.to} bar)` });
+  if (acts && kind !== "cell") for (const [arr, g] of [[s.o2p, "O₂"], [s.dil, "diluent"]] as const) for (const v of pressureAnalysis(s.t, arr, d.h.diveTimeS).valve) if (inW(v.t)) out.push({ t: v.t, x: `on-board ${g} ${v.kind === "open" ? "otevřena" : "zavřena – přechod na externí"} (${numQ("pressure", v.from, String)} → ${uP(v.to, String)})` });
   if (acts) for (let i = 1; i < s.t.length; i++) if (inW(s.t[i]) && s.sp[i - 1] >= 0.3 && s.sp[i] < 0.05 && s.depth[i] > 2) { out.push({ t: s.t[i], x: "přechod na OC (P)" }); break; }
   if (!alarmKind && to != null && to < d.h.diveTimeS && Math.abs(to - acked) > 2) {
     // sem se dostanou jen varování (press, cell, other) – alarmy CO₂/pO₂ mají vlastní větev výše
@@ -676,7 +677,7 @@ export function resolutionSteps(d: Dive, from: number, to: number | null, kind: 
     const j0 = at(Math.max(0, from - 300)), jf = at(from);
     let mn = -1; for (let k = j0; k <= jf; k++) if (s.sp[k] >= 1 && (mn < 0 || s.depth[k] < s.depth[mn])) mn = k;
     if (mn >= 0) { let pk = mn; for (let k = mn; k <= jf; k++) if (s.depth[k] > s.depth[pk]) pk = k;
-      if (s.depth[pk] - s.depth[mn] >= 2.5) out.push({ t: s.t[mn] - 0.5, x: `klesání ${nf(s.depth[mn], 1)} → ${nf(s.depth[pk], 1)} m (do ${mmssA(s.t[pk])}) se SP ${nf(s.sp[mn])} (P)` }); }
+      if (s.depth[pk] - s.depth[mn] >= 2.5) out.push({ t: s.t[mn] - 0.5, x: `klesání ${numQ("depth", s.depth[mn], (n) => nf(n, 1))} → ${uD(s.depth[pk], (n) => nf(n, 1))} (do ${mmssA(s.t[pk])}) se SP ${nf(s.sp[mn])} (P)` }); }
     for (const x of o2Doses(d)) if (x.kind === "man" && x.t >= from - 120 && x.t < from) out.push({ t: x.t, x: `ruční dávka O₂ (+${nf(x.rise)} bar) před nárůstem (P)` });
     const z = po2HighZones(d, th).filter((z) => z.to >= from - 60 && z.from <= end);
     const w = z.filter((x) => x.level === "warn").reduce((a, x) => a + x.to - x.from, 0);
@@ -822,7 +823,7 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
   const co2Bad = co2BadRanges(d);
   const co2V = co2Valid(d).filter((x): x is number => x != null), co2VMax = co2V.length ? Math.max(...co2V) : null;
   if (co2VMax != null && co2VMax >= th.co2Mbar) { const cv = co2Valid(d), ci = cv.findIndex((x) => x === co2VMax), ct = d.s.t[Math.max(0, ci)];
-    out.push({ level: "bad", title: "Vysoké CO₂", text: `Maximum ppCO₂ ${co2VMax.toLocaleString(LOC, { maximumFractionDigits: 1 })} mbar v ${tpt(ct)} (${d.s.depth[Math.max(0, ci)].toLocaleString(LOC, { maximumFractionDigits: 0 })} m).`, blocks: [{ head: "", steps: [], from: ct, to: ct + 60, chart: "co2" }] }); }
+    out.push({ level: "bad", title: "Vysoké CO₂", text: `Maximum ppCO₂ ${co2VMax.toLocaleString(LOC, { maximumFractionDigits: 1 })} mbar v ${tpt(ct)} (${uD(d.s.depth[Math.max(0, ci)], (n) => n.toLocaleString(LOC, { maximumFractionDigits: 0 }))}).`, blocks: [{ head: "", steps: [], from: ct, to: ct + 60, chart: "co2" }] }); }
   if (co2Bad.length) out.push({ level: "warn", title: "Čidlo CO₂ nejspíš chybné", text: `Hodnoty až ${Math.round(Math.max(...co2Bad.map((r) => r.max)))} mbar, celkem ${dur(co2Bad.reduce((x, r) => x + r.to - r.from, 0))} – fyziologicky nemožné. Pravděpodobná příčina: vlhkost / kondenzace na čidle (P) – zkontroluj a vysuš čidlo, případně ho vyměň.${co2Bad[0].from <= 180 ? " Nesmyslné hodnoty už od hladiny na začátku ponoru." : ""} Tyto úseky se do hlášení, souvislostí a srovnání nepočítají; v grafu zůstávají.`, blocks: co2Bad.map((r, k) => ({ head: co2Bad.length > 1 ? `${k + 1}. ${tpt(r.from)}–${tpt(r.to)}` : "", steps: [], from: r.from, to: r.to, chart: "co2" as ChartKey })) });
   // nízké pO₂ na začátku ponoru – podle průběhu (zavřený ventil O₂ = hypoxie)
   // jen počítač s čidly O₂ (CC mód): bez nich je pO₂ v logu jen vypočtené ze zásobního plynu
@@ -831,7 +832,7 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
   if (cc && sp0.level) {
     const lo = th.po2Lo ?? 0.4;
     const det = `Minimum ${fmtBar(sp0.min)} bar, pod ${fmtBar(lo)} bar ${dur(sp0.belowS)}${sp0.reachS >= 0 ? `, setpoint dosažen v ${Math.round(sp0.reachS)}. s` : ", setpoint nedosažen"}`
-      + (sp0.o2From != null ? `, tlak O₂ ${sp0.o2From === sp0.o2To ? `${Math.round(sp0.o2From)} bar` : `${Math.round(sp0.o2From)} → ${Math.round(sp0.o2To!)} bar${sp0.o2From > 20 && sp0.o2To! < 20 ? " – přechod na externí lahev?" : ""}`}` : "") + ".";
+      + (sp0.o2From != null ? `, tlak O₂ ${sp0.o2From === sp0.o2To ? `${uP(sp0.o2From, (n) => String(Math.round(n)))}` : `${numQ("pressure", sp0.o2From, (n) => String(Math.round(n)))} → ${uP(sp0.o2To!, (n) => String(Math.round(n)))}${sp0.o2From > 20 && sp0.o2To! < 20 ? " – přechod na externí lahev?" : ""}`}` : "") + ".";
     if (sp0.level === "bad") out.push({ level: "bad", title: "Podezření na hypoxii při zanoření – zkontroluj ventil O₂", text: `${sp0.reasons.join(", ")}. ${det}` });
     else out.push({ level: sp0.level, title: "Nízké pO₂ při zanoření", text: det + (sp0.level === "info" ? " Smyčka ještě dotahovala setpoint." : "") });
   }
@@ -850,12 +851,12 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
     const now = med(w.start - 5, w.start + 15);
     if (now != null && now >= 3 && now < 20 && !(settled != null && settled < 3)) {
       // v okamžiku varování byl v okruhu mezitlak – externí lahev nebo zavřená on-board lahev
-      out.push({ level: "info", title: `Nízký tlak ${gas} – externí lahev`, text: `Varování v ${mmss(w.start)}, ${ackTxt(w)}. Tlak ${Math.round(now)} bar je mezitlak externí lahve (on-board zavřená)${settled != null && settled >= 20 ? `, později ${Math.round(settled)} bar – on-board otevřena` : ""}.` });
+      out.push({ level: "info", title: `Nízký tlak ${gas} – externí lahev`, text: `Varování v ${mmss(w.start)}, ${ackTxt(w)}. Tlak ${uP(now, (n) => String(Math.round(n)))} je mezitlak externí lahve (on-board zavřená)${settled != null && settled >= 20 ? `, později ${uP(settled, (n) => String(Math.round(n)))} – on-board otevřena` : ""}.` });
     } else if (settled != null && settled >= 3 && settled < 20) {
-      if (before >= 50) out.push({ level: "info", title: `Přechod na externí lahev (${gas})`, text: `V ${tpt(w.start)} (${Math.round(before)} → ${Math.round(settled)} bar), varování ${ackTxt(w)}.` });
-      else out.push({ level: "info", title: `Nízký tlak ${gas} – externí lahev`, text: `Varování v ${mmss(w.start)}, ${ackTxt(w)}. Tlak ${Math.round(settled)} bar je mezitlak externí lahve – očekávané.` });
-    } else if (settled != null && settled < 3) out.push({ level: "warn", title: `Nízký tlak ${gas} (0 bar)`, text: withSteps(`Varování v ${mmss(w.start)} – tlak spadl k nule a neustálil se na mezitlaku externí lahve. Zdroj odpojený nebo prázdný? ${ackTxt(w)}.`, resolutionSteps(d, w.start, w.end, "press", th)), blocks: [oneBlock(d, w.start, w.end, "press", resolutionSteps(d, w.start, w.end, "press", th))] });
-    else out.push({ level: "warn", title: `Nízký tlak ${gas}${settled != null ? ` (${Math.round(settled)} bar)` : ""}`, text: withSteps(`On-board lahev – varování v ${tpt(w.start)} (${d.s.depth[i].toLocaleString(LOC, { maximumFractionDigits: 1 })} m), ${ackTxt(w)}.`, resolutionSteps(d, w.start, w.end, "press", th)), blocks: [oneBlock(d, w.start, w.end, "press", resolutionSteps(d, w.start, w.end, "press", th))] });
+      if (before >= 50) out.push({ level: "info", title: `Přechod na externí lahev (${gas})`, text: `V ${tpt(w.start)} (${numQ("pressure", before, (n) => String(Math.round(n)))} → ${uP(settled, (n) => String(Math.round(n)))}), varování ${ackTxt(w)}.` });
+      else out.push({ level: "info", title: `Nízký tlak ${gas} – externí lahev`, text: `Varování v ${mmss(w.start)}, ${ackTxt(w)}. Tlak ${uP(settled, (n) => String(Math.round(n)))} je mezitlak externí lahve – očekávané.` });
+    } else if (settled != null && settled < 3) out.push({ level: "warn", title: `Nízký tlak ${gas} (${uP(0, String)})`, text: withSteps(`Varování v ${mmss(w.start)} – tlak spadl k nule a neustálil se na mezitlaku externí lahve. Zdroj odpojený nebo prázdný? ${ackTxt(w)}.`, resolutionSteps(d, w.start, w.end, "press", th)), blocks: [oneBlock(d, w.start, w.end, "press", resolutionSteps(d, w.start, w.end, "press", th))] });
+    else out.push({ level: "warn", title: `Nízký tlak ${gas}${settled != null ? ` (${uP(settled, (n) => String(Math.round(n)))})` : ""}`, text: withSteps(`On-board lahev – varování v ${tpt(w.start)} (${uD(d.s.depth[i], (n) => n.toLocaleString(LOC, { maximumFractionDigits: 1 }))}), ${ackTxt(w)}.`, resolutionSteps(d, w.start, w.end, "press", th)), blocks: [oneBlock(d, w.start, w.end, "press", resolutionSteps(d, w.start, w.end, "press", th))] });
   }
   const outW = cws.find((w) => w.kind === "cellout"), outA = d.alarms.find((a) => a.label.startsWith("Vyřazené čidlo"));
   if (cc && (outW || outA)) {
@@ -958,7 +959,7 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
       if (!zl.length) continue;
       const lim = lvl === "bad" ? th.po2HiBad ?? 1.6 : th.po2HiWarn ?? 1.4;
       const around = (z: { from: number; to: number }) => { if (lvl !== "bad") return ""; const w = zs.find((x) => x.level === "warn" && x.from <= z.to && x.to >= z.from); return w ? ` (nad ${(th.po2HiWarn ?? 1.4).toLocaleString(LOC)} bar ${dur(w.to - w.from)})` : ""; };
-      const blocks: AlertBlock[] = zl.map((z, k) => ({ head: `${zl.length > 1 ? `${k + 1}. ` : ""}${mmss(z.from)}–${mmss(z.to)} (${dur(z.to - z.from)})${around(z)}, max ${z.max.toLocaleString(LOC, { maximumFractionDigits: 2 })} bar, ${d.s.depth[at(z.from)].toLocaleString(LOC, { maximumFractionDigits: 1 })} m`, steps: resolutionSteps(d, z.from, z.to, "po2high", th, zl[k + 1]?.from ?? Infinity).filter((x) => !/alarm|vlastní detekce/.test(x)), from: z.from, to: z.to, chart: "po2" }));
+      const blocks: AlertBlock[] = zl.map((z, k) => ({ head: `${zl.length > 1 ? `${k + 1}. ` : ""}${mmss(z.from)}–${mmss(z.to)} (${dur(z.to - z.from)})${around(z)}, max ${z.max.toLocaleString(LOC, { maximumFractionDigits: 2 })} bar, ${uD(d.s.depth[at(z.from)], (n) => n.toLocaleString(LOC, { maximumFractionDigits: 1 }))}`, steps: resolutionSteps(d, z.from, z.to, "po2high", th, zl[k + 1]?.from ?? Infinity).filter((x) => !/alarm|vlastní detekce/.test(x)), from: z.from, to: z.to, chart: "po2" }));
       out.push({ level: lvl, title: "Vysoké pO₂ (bez alarmu počítače)", text: withSteps(`Nad ${lim.toLocaleString(LOC)} bar${lvl === "warn" ? ` déle než ${dur(th.po2HiWarnS ?? 60)} mimo deko zastávky` : ""}: ${zl.map((z) => `${mmss(z.from)}–${mmss(z.to)}`).join(", ")}, celkem ${dur(zl.reduce((x, z) => x + z.to - z.from, 0))}.`, blocks.flatMap((b) => [`${b.head}:`, ...b.steps])), blocks });
     }
   }
@@ -972,7 +973,7 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
     else out.push({ level: "warn", title: `Podezření na nefunkční čidlo ${cs.kind.slice(1)}`, text: `Čidlo ${cs.kind.slice(1)} se odchyluje od ostatních – ${det}. Zkontroluj nebo vyměň čidlo.` });
   }
   const pl = co2Plausibility(d);
-  if (pl && !pl.ok) out.push({ level: "warn", title: "Čidlo CO₂ nejspíš podhodnocuje", text: `Pod 20 m ukazovalo přesnou nulu ${pl.zeroPct} % času (oříznutá nula) – malé hodnoty CO₂ nevidí. Zkontroluj kalibraci; nízké hodnoty ber s rezervou.` });
+  if (pl && !pl.ok) out.push({ level: "warn", title: "Čidlo CO₂ nejspíš podhodnocuje", text: `Pod ${uD(20, String)} ukazovalo přesnou nulu ${pl.zeroPct} % času (oříznutá nula) – malé hodnoty CO₂ nevidí. Zkontroluj kalibraci; nízké hodnoty ber s rezervou.` });
   const ef = effortOf(d, th.co2Mbar, base);
   if (ef.densOver62 >= 1) out.push({ level: "info", title: "Velmi hustý plyn", text: `Hustota plynu až ${ef.densMax.toLocaleString(LOC)} g/l, ${Math.round(ef.densOver62)} min nad 6,2 g/l – výrazně vyšší dechová práce a riziko hromadění CO₂.` });
   else if (ef.densOver52 >= 1) out.push({ level: "info", title: "Hustý plyn", text: `Hustota plynu až ${ef.densMax.toLocaleString(LOC)} g/l, ${Math.round(ef.densOver52)} min nad doporučenými 5,2 g/l.` });
@@ -983,7 +984,7 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
   }
   // doplňování diluentu (ADV, proplach smyčky / masky): jen výrazně nad osobním mediánem
   { const lim = base?.vents != null ? Math.max(4, Math.ceil(base.vents * 2) + 1) : 5;
-    if (ef.vents >= lim) { const vs = dilVents(d); out.push({ level: "info", title: "Časté doplňování diluentu", text: `${ef.vents}× doplnění diluentu bez klesání (ADV, proplach smyčky nebo masky, ruční přidání)${base?.vents != null ? ` – obvykle ${base.vents.toLocaleString(LOC)}× za ponor` : ""}: ${vs.map((t) => `${tpt(t)} (${d.s.depth[at(t)].toLocaleString(LOC, { maximumFractionDigits: 0 })} m)`).join(", ")}.`, blocks: vs.map((t, k) => ({ head: `${k + 1}. ${tpt(t)}`, steps: [], from: Math.max(0, t - 60), to: t + 60, chart: "effort" as ChartKey })) }); } }
+    if (ef.vents >= lim) { const vs = dilVents(d); out.push({ level: "info", title: "Časté doplňování diluentu", text: `${ef.vents}× doplnění diluentu bez klesání (ADV, proplach smyčky nebo masky, ruční přidání)${base?.vents != null ? ` – obvykle ${base.vents.toLocaleString(LOC)}× za ponor` : ""}: ${vs.map((t) => `${tpt(t)} (${uD(d.s.depth[at(t)], (n) => n.toLocaleString(LOC, { maximumFractionDigits: 0 }))})`).join(", ")}.`, blocks: vs.map((t, k) => ({ head: `${k + 1}. ${tpt(t)}`, steps: [], from: Math.max(0, t - 60), to: t + 60, chart: "effort" as ChartKey })) }); } }
   // zvýšená zátěž (skutečná námaha)
   if (cc && ef.high.length) out.push({ level: "info", title: `Zvýšená zátěž${ef.high.length > 1 ? ` – ${ef.high.length}×` : ""}`, text: ef.high.map((h) => `${tpt(h.from)}–${tpt(h.to)} až ${h.max.toLocaleString(LOC)}× obvyklé${h.o2 != null ? `, spotřeba O₂ ${h.o2.toLocaleString(LOC)}×` : ""}${h.co2 ? ", následně nárůst CO₂" : ""}`).join("; ") + ".", blocks: ef.high.map((h) => ({ head: `${tpt(h.from)}–${tpt(h.to)} (${dur(h.to - h.from)}), až ${h.max.toLocaleString(LOC)}×${h.co2 ? ", nárůst CO₂" : ""}`, steps: [], from: h.from, to: h.to, chart: "effort" as ChartKey })) });
   if (cc) out.push(...spWarnings(d, sum, { ...SP_RULES, lateMin: th.spLateMin ?? 2, lateWarn: !!th.spLateWarn, osc: th.spOsc ?? 3, descM: th.spDescM ?? 6, po2Bad: th.po2HiBad ?? 1.6 }));

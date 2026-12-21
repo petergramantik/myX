@@ -2,13 +2,14 @@ import { LOC } from "../app/i18n";
 import { createPortal } from "react-dom";
 // Jednoduché SVG grafy s dotykovým popiskem (bez knihoven).
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { imperial, toDisplay, type Qty, unitOf } from "../core/units";
 
 /** Výchozí nastavení grafů v sekci (linka profilu, zoom). */
 export const ChartDefs = createContext<{ profile?: (number | null)[]; zoom?: boolean } | null>(null);
 /** Společný výřez (zoom) pro grafy jednoho ponoru: [od, do] v sekundách, null = celý ponor. */
 export const ZoomCtx = createContext<{ z: [number, number] | null; setZ: React.Dispatch<React.SetStateAction<[number, number] | null>> } | null>(null);
 
-export interface Series { label: string; color: string; values: (number | null)[]; unit?: string; right?: boolean; width?: number; dash?: string; fillUp?: boolean; noTip?: boolean; nullText?: string }
+export interface Series { label: string; color: string; values: (number | null)[]; unit?: string; /** veličina pro převod jednotek (jinak podle unit: m, °C, m/min, l/min, l) */ q?: Qty; right?: boolean; width?: number; dash?: string; fillUp?: boolean; noTip?: boolean; nullText?: string }
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
@@ -32,6 +33,24 @@ function ticks(lo: number, hi: number, n = 5): number[] {
   const out: number[] = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
   return out;
+}
+
+/** Veličina řady podle jednotky (tlak v lahvích je nejednoznačný s pO₂ – musí mít q). */
+const AUTO_Q: Record<string, Qty> = { m: "depth", "°C": "temp", "m/min": "vrate", "l/min": "gasRate", l: "volume" };
+const qOf = (s: { unit?: string; q?: Qty }) => s.q ?? (s.unit ? AUTO_Q[s.unit] : undefined);
+/** Převod řad grafu do imperiálních jednotek; left = veličina levé osy, je-li jednotná. */
+function imperialChart(series: Series[], extra: { label: string; values: (number | string | null)[]; unit?: string; q?: Qty }[] | undefined, profile: (number | null)[] | undefined) {
+  const conv = <T extends { unit?: string; q?: Qty; values: (number | string | null)[] }>(s: T): T => {
+    const q = qOf(s); if (!q) return s;
+    return { ...s, unit: unitOf(q), values: s.values.map((v) => (typeof v === "number" ? toDisplay(q, v) : v)) };
+  };
+  const left = [...new Set(series.filter((s) => !s.right).map(qOf))];
+  return {
+    series: series.map((s) => conv(s as Series & { values: (number | null)[] })) as Series[],
+    extra: extra?.map(conv),
+    profile: profile?.map((v) => (v == null ? v : toDisplay("depth", v))),
+    left: left.length === 1 ? left[0] : undefined,
+  };
 }
 
 /** Hodnota v popisku s desetinnou čárkou. */
@@ -66,7 +85,7 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
   /** Svislé čáry od horního okraje grafu k hodnotě `to` (levá osa). */
   vlines?: { t: number; to: number; color: string }[];
   xFmt?: (v: number) => string; xTitle?: (v: number) => string;
-  extra?: { label: string; values: (number | string | null)[]; unit?: string }[];
+  extra?: { label: string; values: (number | string | null)[]; unit?: string; q?: Qty }[];
   /** Svislé čárkované značky přes celý graf s popiskem nahoře (např. přepnutí setpointu). */
   pins?: { t: number; label: string; color: string }[];
   /** Krátké barevné značky u spodní osy (např. dávky O₂ podle druhu). */
@@ -80,6 +99,12 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
   const zc = useContext(ZoomCtx), defs = useContext(ChartDefs);
   if (profile === undefined && defs?.profile && !series0.some((x) => x.label === "Hloubka") && !invert) profile = defs.profile;
   if (zoomable === undefined) zoomable = defs?.zoom;
+  // imperiální jednotky: řady, popisky a hodnoty levé osy převést z SI (data zůstávají v SI)
+  if (imperial()) {
+    const cv = imperialChart(series0, extra, profile);
+    series0 = cv.series; extra = cv.extra; profile = cv.profile;
+    if (cv.left) { const q = cv.left; hlines = hlines?.map((h) => ({ ...h, v: toDisplay(q, h.v) })); yInclude = yInclude?.map((v) => toDisplay(q, v)); vlines = vlines?.map((v) => ({ ...v, to: toDisplay(q, v.to) })); }
+  }
   const [zLocal, setZLocal] = useState<[number, number] | null>(null);
   const clipId = useId().replace(/:/g, "");
   const pts = useRef(new Map<number, number>());
@@ -294,7 +319,7 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
       <div className={"chart-info" + (hover == null ? " empty" : "")}>
         {hover == null ? <span className="ci-hint">{zoomable ? "Táhni: hodnoty (u okraje posun) · +/−: přiblížení · Dvojklep: zpět" : "Táhni: hodnoty · Dvojklep: zrušit"}</span> : <>
           <button className="ci-x" aria-label="Zrušit" onClick={() => setHover(null)}>✕</button>
-          <div className="ci-r"><b>{xTitle ? xTitle(t[hover]) : fmtTime(t[hover])}</b>{profile && profile[hover] != null && <span> · {fmtCs(profile[hover], 1)} m</span>}
+          <div className="ci-r"><b>{xTitle ? xTitle(t[hover]) : fmtTime(t[hover])}</b>{profile && profile[hover] != null && <span> · {fmtCs(profile[hover], 1)} {unitOf("depth")}</span>}
             {bands?.filter((b) => b.label && t[hover] >= b.from && t[hover] <= b.to).map((b, i) => <span key={"bl" + i} className="tip-alarm" style={{ color: b.color }}> ⚠ {b.label}</span>)}</div>
           <div className="ci-v">
             {series.filter((s) => s.label && !s.noTip).map((s, i) => { const v = s.values[hover]; return <span key={i}><i style={{ background: s.color }} />{s.label} <b>{v == null && s.nullText ? s.nullText : fmtCs(v)}</b>{v == null && s.nullText ? "" : s.unit ? " " + s.unit : ""}</span>; })}

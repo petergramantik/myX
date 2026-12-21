@@ -27,6 +27,7 @@ import { NO_GAS, bailoutPlan, boProfile, gasLabelOf } from "../core/bailout";
 import { co2BadRanges, co2Valid, dilVents, effortOf, gasDensity, workloadIndex, workloadSkip, type EffortBase } from "../core/effort";
 import { BuddyDivesCard, commonDives, type Common } from "./Compare";
 import { ChartDefs, LineChart, TissueMap, ZoomCtx } from "./Chart";
+import { U, inQ, numQ, parseQ, uD, uG, uP, uR, uT, uV, unitOf } from "../core/units";
 
 const C = ["#4fc3f7", "#ffb74d", "#81c784", "#ce93d8", "#fff176", "#ef5350"];
 
@@ -182,7 +183,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
         if (compact) return (
           <div key={m.id} className={"dive-row compact " + rowLevel(diveTagsOfMeta(st.metas, m, lb.settings.th)) + (pickMode ? " pickable" : "") + (isPicked ? " picked" : "")} onClick={open}>
             <div className="dr-main"><b>{siteEl}</b><small>č. {no} · {fmtDate(m.start)}{m.parts ? ` · ${m.parts.length} části` : ""}{buds ? " · " + buds : ""}</small></div>
-            <div className="dr-num fixed"><span>{num(m.h.maxDepth)}<small>m</small></span><span>{Math.round(m.h.diveTimeS / 60)}<small>min</small></span></div>
+            <div className="dr-num fixed"><span>{numQ("depth", m.h.maxDepth, num)}<small>{U.d}</small></span><span>{Math.round(m.h.diveTimeS / 60)}<small>min</small></span></div>
             <div className="dr-rate">{rate}{badge}</div>
           </div>
         );
@@ -190,7 +191,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
           <div key={m.id} className={"dive-row full" + (pickMode ? " pickable" : "") + (isPicked ? " picked" : "")} onClick={open}>
             <div className="dr-mid">
               <div className="dr-main"><b>{siteEl}</b><small>č. {no} · {fmtDate(m.start)}{m.alt ? " · 2 počítače" : ""}{m.parts ? ` · ${m.parts.length} části` : ""}</small></div>
-              <div className="dr-num"><span>{num(m.h.maxDepth)}<small>m</small></span><span>{Math.round(m.h.diveTimeS / 60)}<small>min</small></span></div>
+              <div className="dr-num"><span>{numQ("depth", m.h.maxDepth, num)}<small>{U.d}</small></span><span>{Math.round(m.h.diveTimeS / 60)}<small>min</small></span></div>
             </div>
             {(buds || badge) && <div className="dr-bud"><span className="dr-bnames">{buds}</span>{badge}</div>}
             <div className="dr-top"><span className="dr-chips"><DilChip m={m} /><DiveTags m={m} /></span>{rate}</div>
@@ -549,7 +550,7 @@ function Co2Card({ d, focusT, warns, focus }: { d: Dive; focusT?: number; warns:
 function SpTile({ meta }: { meta: Meta }) {
   const up = meta.sum.sp.find((c) => c.to >= 1);
   const man = meta.sum.sp.filter((c) => c.manual).length;
-  return <span className="use">{up ? `${fmtSp(up.to)} v ${tpt(up.t)}` : "beze změny"}<small>{up ? `${num(up.depth)} m · ` : ""}{meta.sum.sp.length}× přepnuto{man ? `, ${man}× ručně` : ""}</small></span>;
+  return <span className="use">{up ? `${fmtSp(up.to)} v ${tpt(up.t)}` : "beze změny"}<small>{up ? `${uD(up.depth, num)} · ` : ""}{meta.sum.sp.length}× přepnuto{man ? `, ${man}× ručně` : ""}</small></span>;
 }
 
 /** Dvě hodnoty v jedné dlaždici: vlevo a vpravo, každá s malým popiskem. */
@@ -561,7 +562,7 @@ export function GasChips({ mixes }: { mixes: string[] }) {
   return <span className="gas-chips">{mixes.map((m) => { const g = gasLabel(m); return <span key={m} className={"gchip " + g.cls}>{g.label}</span>; })}</span>;
 }
 
-const fmtL = (l: number) => `${Math.round(l)} l`;
+const fmtL = (l: number) => `${uV(l, (n) => String(Math.round(n)))}`;
 
 /** Osobní rychlost spotřeby O₂ (l/min) z ponorů se známou spotřebou: měřený tlak on-board lahve nebo zadaná externí lahev. */
 export function personalO2Rate(metas: Meta[], notes: Record<string, DiveNote>, cylO2: number): { lo: number; hi: number; n: number } | null {
@@ -639,11 +640,11 @@ function UseVal({ gas, meta, note }: { gas: "dil" | "o2"; meta: Meta; note?: Div
   const g = gasUseOf(gas, meta, note, vol, rate);
   if (g.total != null) {
     // velkým písmem bary (on-board lahev + off-board), malým spotřeba v litrech
-    const bars = [g.ob && g.ownL ? `${g.ob.bar} bar${g.ob.src === "typed" ? " zadáno" : ""}` : "", ...g.ext.filter((e) => e.start != null && e.end != null).map((e) => `${Math.max(0, e.start! - e.end!)} bar ${e.kind}`)].filter(Boolean);
+    const bars = [g.ob && g.ownL ? `${uP(g.ob.bar, String)}${g.ob.src === "typed" ? " zadáno" : ""}` : "", ...g.ext.filter((e) => e.start != null && e.end != null).map((e) => `${uP(Math.max(0, e.start! - e.end!), String)} ${e.kind}`)].filter(Boolean);
     const tk = note?.prep?.tanks || [], full = tk.length > 0 && tk.every((t) => t.bar != null && (t.same || t.end != null) && tankVol(t));
-    return <span className="use">{bars.length ? bars.join(" + ") : fmtL(g.total)}<small>{full ? "skutečná · " : ""}{fmtL(g.total)} · {num(g.total / g.min, 1)} l/min</small></span>;
+    return <span className="use">{bars.length ? bars.join(" + ") : fmtL(g.total)}<small>{full ? "skutečná · " : ""}{fmtL(g.total)} · {uG(g.total / g.min, (n) => num(n, 1))}</small></span>;
   }
-  if (gas === "o2") return <span className="use">~{Math.round(g.metab[0])}–{Math.round(g.metab[1])} l<small>{g.u.noisy ? "tlak nespolehlivý · " : ""}{g.personal ? "osobní odhad" : "odhad z doby"}</small></span>;
+  if (gas === "o2") return <span className="use">~{numQ("volume", g.metab[0], (n) => String(Math.round(n)))}–{uV(g.metab[1], (n) => String(Math.round(n)))}<small>{g.u.noisy ? "tlak nespolehlivý · " : ""}{g.personal ? "osobní odhad" : "odhad z doby"}</small></span>;
   return <span className="use">–<small>{g.u.noisy ? "tlak nespolehlivý" : "zadej lahev v Lahve a spotřeba"}</small></span>;
 }
 
@@ -654,8 +655,8 @@ function GasSum({ meta, note }: { meta: Meta; note?: DiveNote }) {
   const rate = personalO2Rate(st.metas, st.lb.notes, cyl.o2);
   const cell = (gas: "dil" | "o2", name: string) => {
     const g = gasUseOf(gas, meta, note, cyl[gas], gas === "o2" ? rate : null);
-    return <div><small>{name}</small>{g.total != null ? <><b>{fmtL(g.total)}</b><i>{num(g.total / g.min, 1)} l/min</i></>
-      : gas === "o2" ? <><b>~{Math.round(g.metab[0])}–{Math.round(g.metab[1])} l</b><i>{g.personal ? "osobní odhad" : "odhad z doby"}</i></> : <><b>–</b><i>{g.u.noisy ? "tlak nespolehlivý" : "doplň tlaky"}</i></>}</div>;
+    return <div><small>{name}</small>{g.total != null ? <><b>{fmtL(g.total)}</b><i>{uG(g.total / g.min, (n) => num(n, 1))}</i></>
+      : gas === "o2" ? <><b>~{numQ("volume", g.metab[0], (n) => String(Math.round(n)))}–{uV(g.metab[1], (n) => String(Math.round(n)))}</b><i>{g.personal ? "osobní odhad" : "odhad z doby"}</i></> : <><b>–</b><i>{g.u.noisy ? "tlak nespolehlivý" : "doplň tlaky"}</i></>}</div>;
   };
   const su = suitUseOf(note);
   const ext = (["dil", "o2"] as const).flatMap((k) => (k === "dil" ? meta.sum.dilUse : meta.sum.o2Use).ext.map(([a, b]) => `${k === "dil" ? "diluent" : "O₂"} ${a === b ? tpt(a * 60) : `${tpt(a * 60)}–${tpt(b * 60)}`}`));
@@ -673,14 +674,14 @@ function GasUseCard({ meta, note }: { id: string; meta: Meta; note?: DiveNote })
     const g = gasUseOf(gas, meta, note, cyl[gas], gas === "o2" ? rate : null);
     const u = g.u;
     // hlavní údaj: úbytek tlaku (on-board lahev + off-board) větším písmem, litry menším pod ním
-    const bars = [g.ob ? `${g.ob.bar} bar` : "", ...g.ext.map((e) => `${Math.max(0, e.start! - e.end!)} bar ${e.kind}`)].filter(Boolean);
+    const bars = [g.ob ? `${uP(g.ob.bar, String)}` : "", ...g.ext.map((e) => `${uP(Math.max(0, e.start! - e.end!), String)} ${e.kind}`)].filter(Boolean);
     return (
       <div className="pcell ptile">
         <div className="pcell-h"><b>{name}</b><span className="muted">on-board lahev {num(cyl[gas], 1)} l</span></div>
         <div className="use-big">{bars.length ? bars.join(" + ") : "–"}</div>
-        <small>{g.total != null ? `${fmtL(g.total)} · ${num(g.total / g.min, 1)} l/min` : gas === "o2" ? `odhad ${Math.round(g.metab[0])}–${Math.round(g.metab[1])} l (${g.personal ? "osobní" : "z doby ponoru"})` : "litry spočítám po zadání lahve"}</small>
-        {g.ob?.src === "typed" ? <small className="muted">On-board lahev {g.ob.start} → {g.ob.end} bar · zadáno v Lahve a spotřeba (počítač měřil jen mezitlak)</small>
-          : u.ok ? <small className="muted">On-board lahev {num(u.start ?? 0, 0)} → {num(u.end ?? 0, 0)} bar · z logu{u.noisy ? " · rozkmitaný tlak, spotřeba nespolehlivá" : ""}</small>
+        <small>{g.total != null ? `${fmtL(g.total)} · ${uG(g.total / g.min, (n) => num(n, 1))}` : gas === "o2" ? `odhad ${numQ("volume", g.metab[0], (n) => String(Math.round(n)))}–${uV(g.metab[1], (n) => String(Math.round(n)))} (${g.personal ? "osobní" : "z doby ponoru"})` : "litry spočítám po zadání lahve"}</small>
+        {g.ob?.src === "typed" ? <small className="muted">On-board lahev {numQ("pressure", g.ob.start, String)} → {uP(g.ob.end, String)} · zadáno v Lahve a spotřeba (počítač měřil jen mezitlak)</small>
+          : u.ok ? <small className="muted">On-board lahev {numQ("pressure", u.start ?? 0, (n) => num(n, 0))} → {uP(u.end ?? 0, (n) => num(n, 0))} · z logu{u.noisy ? " · rozkmitaný tlak, spotřeba nespolehlivá" : ""}</small>
           : <small className="muted">On-board lahev off – snímač ukazuje jen mezitlak (zavřená lahev nebo plyn z externí lahve).{!g.ext.length ? " Tlak po ponoru nebo externí lahev zadej v sekci Lahve a spotřeba." : ""}</small>}
         {u.ext.length > 0 && <small className="c-warn">Externí plyn nebo zavřená lahev nejspíš: {u.ext.map(([a, b]) => (a === b ? tpt(a * 60) : `${tpt(a * 60)}–${tpt(b * 60)}`)).join(", ")}</small>}
       </div>
@@ -704,7 +705,7 @@ function AllTanks({ meta, note, cyl, rate }: { meta: Meta; note?: DiveNote; cyl:
   const dilIds = new Set(prepExt("dil", meta, note).map((e) => e.id)), o2Ids = new Set(prepExt("o2", meta, note).map((e) => e.id));
   const onb = (gas: "dil" | "o2", name: string) => {
     const u = gas === "dil" ? meta.sum.dilUse : meta.sum.o2Use, ob = obUse(gas, meta, note);
-    return <tr key={gas}><td>{name} on-board</td><td>{num(cyl[gas], 1)} l</td><td>{ob ? `${ob.start} → ${ob.end}${ob.src === "typed" ? " (zadáno)" : ""}` : u.ok ? `${num(u.start ?? 0, 0)} → ${num(u.end ?? 0, 0)}` : "off"}</td><td>{ob ? `${ob.bar} bar · ${fmtL(ob.bar * cyl[gas])}` : "–"}</td></tr>;
+    return <tr key={gas}><td>{name} on-board</td><td>{num(cyl[gas], 1)} l</td><td>{ob ? `${numQ("pressure", ob.start, String)} → ${numQ("pressure", ob.end, String)}${ob.src === "typed" ? " (zadáno)" : ""}` : u.ok ? `${numQ("pressure", u.start ?? 0, (n) => num(n, 0))} → ${numQ("pressure", u.end ?? 0, (n) => num(n, 0))}` : "off"}</td><td>{ob ? `${uP(ob.bar, String)} · ${fmtL(ob.bar * cyl[gas])}` : "–"}</td></tr>;
   };
   const missing = tanks.filter((t) => t.bar == null || (!t.same && t.end == null) || !tankVol(t));
   const g = (gas: "dil" | "o2") => gasUseOf(gas, meta, note, cyl[gas], gas === "o2" ? rate : null);
@@ -717,8 +718,8 @@ function AllTanks({ meta, note, cyl, rate }: { meta: Meta; note?: DiveNote; cyl:
         <tbody>
           {onb("o2", "O₂")}{onb("dil", "Diluent")}
           {tanks.map((t) => { const v = tankVol(t), end = t.same ? t.bar : t.end, used = t.bar != null && end != null ? Math.max(0, t.bar - end) : null;
-            return <tr key={t.id} className={o2Ids.has(t.id) || dilIds.has(t.id) ? "" : "muted"} title={o2Ids.has(t.id) ? "počítá se do O₂" : dilIds.has(t.id) ? "počítá se do diluentu" : "jen informativně"}><td>{prepSuitOnly(t) ? "Oblek" : role[t.role]} {t.name} <span className="muted">{gasDisp(t.gas)}</span></td><td>{v ? `${num(v, 1)} l` : "?"}</td><td>{t.bar ?? "–"} → {t.same ? "beze změny" : end ?? "–"}</td>
-              <td>{used != null ? `${used} bar${v ? ` · ${fmtL(used * v)}` : ""}` : "–"}</td></tr>; })}
+            return <tr key={t.id} className={o2Ids.has(t.id) || dilIds.has(t.id) ? "" : "muted"} title={o2Ids.has(t.id) ? "počítá se do O₂" : dilIds.has(t.id) ? "počítá se do diluentu" : "jen informativně"}><td>{prepSuitOnly(t) ? "Oblek" : role[t.role]} {t.name} <span className="muted">{gasDisp(t.gas)}</span></td><td>{v ? `${num(v, 1)} l` : "?"}</td><td>{t.bar != null ? numQ("pressure", t.bar, String) : "–"} → {t.same ? "beze změny" : end != null ? numQ("pressure", end, String) : "–"}</td>
+              <td>{used != null ? `${uP(used, String)}${v ? ` · ${fmtL(used * v)}` : ""}` : "–"}</td></tr>; })}
         </tbody>
       </table>
       {missing.length ? <p className="note c-warn">Skutečnou spotřebu spočítám po vyplnění všech lahví – chybí {missing.map((t) => `${role[t.role]} ${t.name}: ${t.bar == null ? "tlak před" : !tankVol(t) ? "objem" : "tlak po ponoru (nebo beze změny)"}`).join(", ")}.</p>
@@ -768,7 +769,7 @@ function PartsCard({ meta }: { meta: Meta }) {
     <Card title={ps ? `Ponor z ${ps.length} částí` : "Části ponoru"}>
       {ps && ps.map((p, k) => (
         <div key={p.id} className="row between">
-          <span className="small">{k + 1}. část {hhmm(p.start)} · {mm(p.h.diveTimeS)} · max {num(p.h.maxDepth)} m{k > 0 ? ` · po ${mm(p.start - (ps[k - 1].start + ps[k - 1].h.diveTimeS))} na hladině` : ""}</span>
+          <span className="small">{k + 1}. část {hhmm(p.start)} · {mm(p.h.diveTimeS)} · max {uD(p.h.maxDepth, num)}{k > 0 ? ` · po ${mm(p.start - (ps[k - 1].start + ps[k - 1].h.diveTimeS))} na hladině` : ""}</span>
           {k > 0 && <button className="btn small" onClick={() => setSegOverride(p.id, false)}>Oddělit</button>}
         </div>
       ))}
@@ -807,9 +808,9 @@ function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<Return
       <h2>Bailout</h2>
       <LineChart t={d.s.t} focusT={focusT} extra={extra}
         series={series.length ? series : [{ label: "Potřeba", color: "#ffb74d", values: pad(plan.total), unit: "l", width: 2 }]} />
-      {w && <p className="small">{bo.short ? <span className="c-warn">Nejhůř v {dur(w.t)}: {`${gasLabelOf(bo.short.gas)} dojde v ${bo.short.depth ?? "?"} m`} – potřeba {bo.short.need} l, s sebou {bo.short.have} l, chybí {bo.short.short} l.</span>
-        : <>Nejhůř v {dur(w.t)}: celkem {w.total} l{bo.have != null ? `, s sebou ${bo.have} l` : " – bailout lahve nezadány"}.</>}</p>}
-      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup 9 m/min a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách, spotřeba {o.sac} l/min. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, EAN a O₂ podle MOD při pO₂ 1,6, trimix v celé hloubce; červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou spotřeba z každého plynu, čárkovaně co máš s sebou (BO a deko lahve z „Lahve a spotřeba“, tlak před × objem; externí O₂ a diluent s tlakem po ponoru). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.</p></Desc>
+      {w && <p className="small">{bo.short ? <span className="c-warn">Nejhůř v {dur(w.t)}: {`${gasLabelOf(bo.short.gas)} dojde v ${bo.short.depth != null ? uD(bo.short.depth, String) : "? m"}`} – potřeba {uV(bo.short.need, String)}, s sebou {uV(bo.short.have, String)}, chybí {uV(bo.short.short, String)}.</span>
+        : <>Nejhůř v {dur(w.t)}: celkem {uV(w.total, String)}{bo.have != null ? `, s sebou ${uV(bo.have, String)}` : " – bailout lahve nezadány"}.</>}</p>}
+      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup {uR(9, String)} a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách, spotřeba {uG(o.sac, String)}. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, EAN a O₂ podle MOD při pO₂ 1,6, trimix v celé hloubce; červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou spotřeba z každého plynu, čárkovaně co máš s sebou (BO a deko lahve z „Lahve a spotřeba“, tlak před × objem; externí O₂ a diluent s tlakem po ponoru). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.</p></Desc>
     </section>
   );
 }
@@ -876,10 +877,10 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
       <PartsCard meta={meta} />
       <Card title="V kostce" right={<GasChips mixes={meta.sum.gases.map((g) => g.mix)} />}>
         <Tiles cols={2} hide={meta.h ? tilesHidden(meta, lb.settings.th) : []} cls={{ "Scrubber": scr.cls, "Max. pO₂": meta.sum.ppo2Max > (lb.settings.th.po2HiBad ?? 1.6) ? "bad" : po2HiLevel(meta.sum, lb.settings.th) === "warn" ? "hot" : "", "Max. pN₂": meta.sum.pn2Max > (lb.settings.th.pn2Hot ?? 3.16) ? "hot" : "", "Hustota plynu": meta.sum.densMax > 5.2 ? "hot" : "" }} items={orderTiles([
-          ["Hloubka", <Pair l={`${num(meta.h.maxDepth)} m`} ll="max" r={`${num(meta.sum.avgDepth)} m`} rl="průměr" />],
+          ["Hloubka", <Pair l={`${uD(meta.h.maxDepth, num)}`} ll="max" r={`${uD(meta.sum.avgDepth, num)}`} rl="průměr" />],
           ["Doba", <Pair l={`${Math.round(meta.h.diveTimeS / 60)} min`} ll="ponor" r={meta.sum.decoMin ? `${meta.sum.decoMin} min` : "–"} rl="deko" />],
           ["Plyny", <span className="gas-list">{meta.sum.gases.map((g) => <span key={g.mix}><b>{gasLabel(g.mix).label}</b><small>{Math.round(g.s / 60)} min</small></span>)}</span>],
-          ["Teplota", <Pair l={`${meta.sum.tempMin} °C`} ll="min" r={`${meta.sum.tempMax} °C`} rl="max" />],
+          ["Teplota", <Pair l={`${uT(meta.sum.tempMin, String)}`} ll="min" r={`${uT(meta.sum.tempMax, String)}`} rl="max" />],
           ["Max. pO₂", isCC(meta.h) ? `${num(meta.sum.ppo2Max, 2)} bar` : (() => { const ri = rigInfo(meta.h.serial, meta.id, meta.h), f = ri.supplyO2 ?? +(meta.sum.gases[0]?.mix.split("/")[0] || 21); const p = (f / 100) * ((meta.h.surfP || 1013) / 1000 + meta.h.maxDepth * (meta.h.salinity || 1000) / 1000 * 0.0981);
             return <span className="use">{num(Math.round(p * 100) / 100, 2)} bar<small>zásobní plyn{ri.rig === "pSCR" || ri.rig === "aSCR" ? ", smyčka nižší" : " (vypočteno)"}</small></span>; })()],
           ["Max. pN₂", `${num(meta.sum.pn2Max, 2)} bar`],
@@ -891,11 +892,11 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
           ["Dávkování O₂", <Pair l={meta.sum.dose.sol} ll="solenoid" r={meta.sum.dose.man} rl="ručně" />],
           ["Setpoint", <SpTile meta={meta} />],
           ["Hustota plynu", <span className="use">{num(meta.sum.densMax, 1)} g/l<small>max · hranice 5,2 / 6,2</small></span>],
-          ["Proplach", <span className="use">{meta.sum.vents}×<small>{meta.sum.dilDesc != null ? `sestup ${num(meta.sum.dilDesc, 0)} bar` : "sestup –"}</small></span>],
+          ["Proplach", <span className="use">{meta.sum.vents}×<small>{meta.sum.dilDesc != null ? `sestup ${uP(meta.sum.dilDesc, (n) => num(n, 0))}` : "sestup –"}</small></span>],
           ...(sg ? [["SurfGF", <span className="use"><span className={sg.over ? "c-warn" : ""}>{sg.gf} %</span><small>při vynoření · hranice {sg.lim} %{sg.shallowMin != null ? ` · mělko ${sg.shallowMin} min` : ""}</small></span>] as [string, React.ReactNode]] : []),
           ...(bo && !st.guest ? [["Bailout", bo.have == null ? <span className="use">–<small>{bo.tanks ? "doplň tlak a lahev v Lahve a spotřeba" : "bailout nezadán"}</small></span>
-            : bo.short ? <span className="use"><span className="c-warn">chybí {bo.short.short} l</span><small>{gasLabelOf(bo.short.gas)} · potřeba {bo.short.need} l, s sebou {bo.short.have} l</small></span>
-            : <span className="use"><span>{bo.reserve! >= 0 ? "+" : ""}{bo.reserve} %</span><small>potřeba {bo.need} l · s sebou {bo.have} l</small></span>, () => showInChart({ chart: "bailout", from: bo.t, to: bo.t })] as [string, React.ReactNode, () => void]] : []),
+            : bo.short ? <span className="use"><span className="c-warn">chybí {uV(bo.short.short, String)}</span><small>{gasLabelOf(bo.short.gas)} · potřeba {uV(bo.short.need, String)}, s sebou {uV(bo.short.have, String)}</small></span>
+            : <span className="use"><span>{bo.reserve! >= 0 ? "+" : ""}{bo.reserve} %</span><small>potřeba {uV(bo.need, String)} · s sebou {uV(bo.have, String)}</small></span>, () => showInChart({ chart: "bailout", from: bo.t, to: bo.t })] as [string, React.ReactNode, () => void]] : []),
         ])} />
       </Card>
       {view === "tech" && (d ? <ProfileCard d={d} /> : <p className="muted center">Dekóduji…</p>)}
@@ -951,8 +952,8 @@ function SupplyRows({ id, note, add }: { id: string; note?: DiveNote; add?: bool
             {Object.keys(SUP_KINDS).map((k) => <option key={k}>{k}</option>)}
           </select>
           <input inputMode="decimal" defaultValue={e.vol} title="Objem (l)" onBlur={(ev) => parseN(ev.target.value) !== e.vol && setRow(e, { vol: parseN(ev.target.value) ?? e.vol })} /><span>l</span>
-          <input inputMode="decimal" defaultValue={e.start ?? ""} placeholder="před bar" onBlur={(ev) => parseN(ev.target.value) !== e.start && setRow(e, { start: parseN(ev.target.value) })} />
-          <input inputMode="decimal" defaultValue={e.end ?? ""} placeholder="po bar" onBlur={(ev) => parseN(ev.target.value) !== e.end && setRow(e, { end: parseN(ev.target.value) })} />
+          <input inputMode="decimal" defaultValue={inQ("pressure", e.start)} placeholder={`před ${unitOf("pressure")}`} onBlur={(ev) => parseQ("pressure", ev.target.value) !== e.start && setRow(e, { start: parseQ("pressure", ev.target.value) })} />
+          <input inputMode="decimal" defaultValue={inQ("pressure", e.end)} placeholder={`po ${unitOf("pressure")}`} onBlur={(ev) => parseQ("pressure", ev.target.value) !== e.end && setRow(e, { end: parseQ("pressure", ev.target.value) })} />
           {mine.length > 0 && <button className="btn small" onClick={() => save(ext.filter((x) => x.id !== e.id))}>✕</button>}
         </div>
       ))}
@@ -971,7 +972,7 @@ function SupplyGasCard({ id, meta, note }: { id: string; meta: Meta; note?: Dive
   return (
     <Card title="Spotřeba plynu">
       {mine.some((e) => e.start != null && e.end != null)
-        ? <p>Spotřeba <b>{Math.round(litres)} l</b>{ri.supplyO2 ? ` (${ri.supplyO2} % O₂)` : ""} · {num(litres / Math.max(1, min), 1)} l/min za ponor</p>
+        ? <p>Spotřeba <b>{uV(litres, (n) => String(Math.round(n)))}</b>{ri.supplyO2 ? ` (${ri.supplyO2} % O₂)` : ""} · {uG(litres / Math.max(1, min), (n) => num(n, 1))} za ponor</p>
         : <p className="muted">{st.guest ? "Tlaky lahví v cizím logu nejsou." : "Počítač tlak lahve neměří – zadej lahev a tlak před a po ponoru."}</p>}
       <SupplyRows id={id} note={note} add />
       <p className="note">Spotřeba = (tlak před − tlak po) × objem lahve. U pSCR vypouští přístroj část vydechovaného plynu, spotřeba proto roste s hloubkou.</p>
@@ -986,7 +987,7 @@ function rigAlerts(d: Dive, th: { po2HiWarn?: number; po2HiBad?: number }): Aler
   const fo2 = ri.supplyO2 ?? s.o2[0] ?? 21, sup = supplyPo2(d, fo2);
   // vysoké pO₂ zásobního plynu (smyčka víc mít nemůže)
   const bad = th.po2HiBad ?? 1.6, mx = Math.max(...sup.filter((_, i) => s.t[i] <= d.h.diveTimeS));
-  if (mx > bad) { const i = sup.findIndex((v) => v > bad); out.push({ level: "bad", title: "Vysoké pO₂ zásobního plynu", text: `${fo2} % O₂ dává v ${num(s.depth[i])} m (${tpt(s.t[i])}) pO₂ ${num(mx, 2)} bar – nad ${num(bad, 1)} bar.`, blocks: [{ head: "", steps: [], from: s.t[i], to: s.t[i] + 60, chart: "po2" }] }); }
+  if (mx > bad) { const i = sup.findIndex((v) => v > bad); out.push({ level: "bad", title: "Vysoké pO₂ zásobního plynu", text: `${fo2} % O₂ dává v ${uD(s.depth[i], num)} (${tpt(s.t[i])}) pO₂ ${num(mx, 2)} bar – nad ${num(bad, 1)} bar.`, blocks: [{ head: "", steps: [], from: s.t[i], to: s.t[i] + 60, chart: "po2" }] }); }
   if (ri.rig !== "pSCR" || !ri.supplyO2) return out;
   const lo = pscrLoopPo2(d, ri.supplyO2, ri.ratio, 20);
   const spans: { from: number; to: number; min: number }[] = [];
@@ -1037,7 +1038,7 @@ function LogPage({ meta, note }: { meta: Meta; note: DiveNote }) {
   const ri = rigInfo(h.serial, meta.id, h);
   const sps = [...new Set(s.sp.map((c) => c.to))].sort((a, b) => a - b);
   const pp = note.prep;
-  const pr = (a: number | null | undefined, b: number | null | undefined) => (a != null ? `${a}→${b ?? "?"} bar` : "");
+  const pr = (a: number | null | undefined, b: number | null | undefined) => (a != null ? `${numQ("pressure", a, String)}→${b != null ? uP(b, String) : `? ${U.p}`}` : "");
   const dilSh = obShut(meta, pp, "dil"), o2Sh = obShut(meta, pp, "o2");
   const dilP = dilSh ? pr(pp?.dil, pp?.dilEnd) : pr(s.dilStart, s.dilEnd), o2P = o2Sh ? pr(pp?.o2, pp?.o2End) : pr(s.o2Start, s.o2End);
   const dil = s.gases.find((g) => !/^(99|100)\//.test(g.mix))?.mix;
@@ -1049,10 +1050,10 @@ function LogPage({ meta, note }: { meta: Meta; note: DiveNote }) {
       <div className="r"><small>Vynoření</small><b>{hhmm(meta.start + h.diveTimeS)}</b></div>
     </div>
     <div className="lp-grid">
-      <div><small>Max. hloubka</small><b>{num(h.maxDepth)} m</b></div>
-      <div><small>Prům. hloubka</small><b>{num(s.avgDepth)} m</b></div>
+      <div><small>Max. hloubka</small><b>{uD(h.maxDepth, num)}</b></div>
+      <div><small>Prům. hloubka</small><b>{uD(s.avgDepth, num)}</b></div>
       <div><small>Deko</small><b>{s.decoMin ? `${s.decoMin} min` : "–"}</b></div>
-      <div><small>Voda</small><b>{s.tempMin} °C</b></div>
+      <div><small>Voda</small><b>{uT(s.tempMin, String)}</b></div>
       <div><small>Na lokalitě</small><b>{here ? `${here}. ponor` : "–"}</b></div>
       <div><small>Povrch. interval</small><b>{h.siMin != null ? siText(h.siMin) : "–"}</b></div>
     </div>
@@ -1120,7 +1121,7 @@ function ProfileCard({ d }: { d: Dive }) {
           { label: "Zastávka", color: C[1], values: stops, unit: "m", width: 3 }] : []),
       ]} vlines={first >= 0 ? [{ t: s.t[first], to: stops[first]!, color: C[1] }] : undefined} strip={segs} pins={isCC(d.h) ? spPins(d) : undefined} marks={btns ? d.buttons.filter((b) => b.t >= 0 && b.t <= d.h.diveTimeS).map((b) => ({ t: b.t, color: b.btn === 2 ? "#ffb74d" : "#b0bec5", label: BTN_NAMES[b.btn] ?? "tlačítko" })) : undefined} extra={[{ label: "Plyn", values: gasAt }, { label: "Teplota", values: s.temp, unit: "°C" }, { label: "pO₂", values: s.ppo2, unit: "bar" }, { label: "TTS", values: s.tts, unit: "min" }]} />
       {d.buttons.length > 0 && <div className="chart-under"><label className="inline" style={{ display: "inline-flex", alignItems: "center", gap: 6, width: "auto" }}><input type="checkbox" checked={btns} onChange={(e) => setBtns(e.target.checked)} /> stisky tlačítek</label></div>}
-      <Desc k="profile"><p className="note">Zastávka = úseky, kdy jsi byl na dekompresní zastávce (nejvýš 3 m pod její hloubkou). Vyplněná plocha nad stropem je zakázaná zóna. Barevný pruh dole = použitý plyn. Svislé čárkované značky SP = přepnutí setpointu (? = bez potvrzené obsluhy Petrelu).</p></Desc>
+      <Desc k="profile"><p className="note">{`Zastávka = úseky, kdy jsi byl na dekompresní zastávce (nejvýš ${uD(3, String)} pod její hloubkou). Vyplněná plocha nad stropem je zakázaná zóna. Barevný pruh dole = použitý plyn. Svislé čárkované značky SP = přepnutí setpointu (? = bez potvrzené obsluhy Petrelu).`}</p></Desc>
     </Card>
   );
 }
@@ -1220,7 +1221,7 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
           { label: "Čas na zastávce", color: C[2], values: s.stopt.map((v, i) => (s.stop[i] > 0 && s.t[i] <= d.h.diveTimeS ? v : null)), unit: "min" },
           { label: "TTS", color: C[1], values: s.tts, unit: "min", width: 2 }, { label: "@+5", color: C[3], values: s.at5, unit: "min", dash: "4 3" },
           { label: "", color: "transparent", values: s.t.map((_, i) => (i === 0 ? 10 : null)), noTip: true }, // měřítko aspoň 0–10 min (krátké TTS nevypadá dramaticky)
-        ]} extra={[{ label: "NDL", values: s.stopt.map((v, i) => (s.stop[i] > 0 || s.t[i] > d.h.diveTimeS ? "–" : v >= 99 ? "> 99 min" : `${v} min`)) }, { label: "Zastávka", values: s.stop.map((v) => (v > 0 ? `${v} m` : "–")) }]} />
+        ]} extra={[{ label: "NDL", values: s.stopt.map((v, i) => (s.stop[i] > 0 || s.t[i] > d.h.diveTimeS ? "–" : v >= 99 ? "> 99 min" : `${v} min`)) }, { label: "Zastávka", values: s.stop.map((v) => (v > 0 ? `${uD(v, String)}` : "–")) }]} />
         <Desc k="deco"><p className="note"><b>Deko údaje rostou dolů</b> (levá osa, 0 nahoře), NDL nahoru – dokud máš rezervu, je NDL nahoře a deko čáry leží u horního okraje; když NDL dojde k nule, deko čáry začnou klesat. <b>NDL</b> (tenká čára, pravá osa omezená na 30 min – vyšší hodnoty jsou u horního okraje, přesná hodnota v pruhu pod grafem) – kolik minut můžeš zůstat v aktuální hloubce bez povinné zastávky. <b>Čas na zastávce</b> – zbývající čas na aktuální deko zastávce (hloubka zastávky v popisku posuvníku). <b>TTS</b> – celkový čas výstupu na hladinu včetně zastávek, kdybys začal stoupat hned. <b>@+5</b> – jaké by bylo TTS, kdybys v aktuální hloubce zůstal ještě 5 min (rozdíl proti TTS = jak rychle deko roste).</p></Desc>
       </Card>
       <Card title="Tkáně a kyslík">
@@ -1233,9 +1234,9 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
       </>}
       {hasPress && <>
       <div data-chart="press"><Card title="Tlak v láhvích">
-        <LineChart t={s.t} focusT={fT("press")} series={[{ label: "Diluent", color: GAS_COLOR[gasLabel(gasSegments(d).map((g) => g.mix).find((m) => m !== "100/0") || "21/0").cls], values: pressGaps(s.dil), unit: "bar" }, { label: "O₂", color: GAS_COLOR.o2, values: pressGaps(s.o2p), unit: "bar" }]} extra={depthExtra} />
+        <LineChart t={s.t} focusT={fT("press")} series={[{ label: "Diluent", color: GAS_COLOR[gasLabel(gasSegments(d).map((g) => g.mix).find((m) => m !== "100/0") || "21/0").cls], values: pressGaps(s.dil), unit: "bar", q: "pressure" }, { label: "O₂", color: GAS_COLOR.o2, values: pressGaps(s.o2p), unit: "bar", q: "pressure" }]} extra={depthExtra} />
         <ChartEvents warns={warns} keys={["press"]} focus={focus} />
-        <Desc k="press"><p className="note">Hodnota kolem 8–11 bar u O₂ odpovídá mezitlaku prvního stupně, ne tlaku v láhvi.</p></Desc>
+        <Desc k="press"><p className="note">{`Hodnota kolem ${numQ("pressure", 8, String)}–${uP(11, String)} u O₂ odpovídá mezitlaku prvního stupně, ne tlaku v láhvi.`}</p></Desc>
       </Card></div>
       </>}
       {boC && <div data-chart="bailout"><BailoutCard d={d} bo={boC} extra={depthExtra} focusT={fT("bailout")} /></div>}
@@ -1268,19 +1269,19 @@ function ValuesTab({ d }: { d: Dive }) {
         ["Začátek", fmtDateTime(h.start), "J"], ["Konec", fmtDateTime(h.end), "J"], ["Režim", h.mode, "J"],
         ["Povrchový interval", h.siMin == null ? ">45 dní" : `${Math.floor(h.siMin / 60)} h ${h.siMin % 60} min`, "J"],
         ["GF", `${h.gfLo}/${h.gfHi}`, "J"], ["CNS začátek / konec", `${h.cnsStart} / ${h.cnsEnd} %`, "J"],
-        ["Max. strop / TTS", `${sm.ceilMax} m / ${sm.ttsMax} min`, "J"],
+        ["Max. strop / TTS", `${uD(sm.ceilMax, String)} / ${sm.ttsMax} min`, "J"],
         ["Deko na zastávkách / v deko režimu", `${sm.decoMin} / ${sm.decoModeMin} min`, "J"], ["GF99 na konci", sm.gf99End ?? "–", "J"],
-        ["Max. klesání / výstup", `${sm.descMax} / ${sm.ascMax} m/min`, "J"],
+        ["Max. klesání / výstup", `${numQ("vrate", sm.descMax, String)} / ${uR(sm.ascMax, String)}`, "J"],
         ["Setpointy", `${h.spLo} / ${h.spHi} bar`, "P"], ["OC plyny", h.ocGases.join(", ") || "–", "J"], ["Diluenty", h.ccGases.join(", ") || "–", "P"],
         ["pO₂ min / max", `${sm.ppo2Min} / ${sm.ppo2Max} bar`, "J"],
         ["Citlivost čidel (odvozená)", cal.map((c) => (c ? (c * 1000).toFixed(1) : "–")).join(" / ") + " mbar/mV", "P"],
         ["Max. ppCO₂", sm.co2Max != null ? `${sm.co2Max} mbar` : "–", "P"],
-        ["Teplota min / max", `${sm.tempMin} / ${sm.tempMax} °C`, "J"],
+        ["Teplota min / max", `${numQ("temp", sm.tempMin, String)} / ${uT(sm.tempMax, String)}`, "J"],
         ["Atmosférický tlak", `${h.surfP} → ${h.surfPEnd} mbar`, "J"], ["Salinita", `${h.salinity} kg/m³`, "J"],
         ...(h.bat ? [["Baterie", h.bat.type, "P"], ["Napětí začátek / min / konec", `${h.bat.vStart.toFixed(2)} / ${sm.batVMin.toFixed(2)} / ${h.bat.vEnd.toFixed(2)} V`, "P"],
           ["Baterie %", `${h.bat.pctStart} → ${h.bat.pctEnd} %`, "P"], ["Prahy varování / kritický", `${h.bat.warn} / ${h.bat.crit} V`, "H"]] as Row[] : []),
         ...(h.scrub ? [["Scrubber celkem", hm(h.scrub.totalMin), "P"], ["Scrubber zbývá na začátku / na konci", `${hm(h.scrub.leftStartMin)} / ${hm(h.scrub.leftEndMin)}`, "P"]] as Row[] : []),
-        ["Diluent začátek / konec", `${num(sm.dilStart, 0)} / ${num(sm.dilEnd, 0)} bar`, "J"], ["O₂ začátek / konec", `${num(sm.o2Start, 0)} / ${num(sm.o2End, 0)} bar`, "J"],
+        ["Diluent začátek / konec", `${numQ("pressure", sm.dilStart, (n) => num(n, 0))} / ${uP(sm.dilEnd, (n) => num(n, 0))}`, "J"], ["O₂ začátek / konec", `${numQ("pressure", sm.o2Start, (n) => num(n, 0))} / ${uP(sm.o2End, (n) => num(n, 0))}`, "J"],
         ...(h.sw ? [["Doba zapnutí počítače", `${h.sw.onTimeH} h`, "P"], ["Verze logu", h.sw.logVersion, "P"]] as Row[] : []), ["Vzorkování", `${h.rateS} s`, "J"],
         ["Sériové číslo", h.serial.toString(16).toUpperCase(), "J"], ["Vzorků / snímků tkání", `${d.s.t.length} / ${d.tissues.length}`],
       ]} />
@@ -1301,7 +1302,7 @@ function CompWarnCard({ d }: { d: Dive }) {
             <td>{w.how === "open" ? <span className="muted">nepotvrzeno</span> : `${w.how === "ack" ? "potvrzeno" : "zmizelo"} ${mmss(w.end!)} (${dur(w.end! - w.start)})`}</td></tr>)}</tbody>
         </table>
       ) : <p className="muted">Počítač v tomto ponoru nezapsal žádné varování.</p>}
-      {valve.length > 0 && <div className="valve-list">{valve.map((v, i) => <div key={i} className="small">{v.fromStart ? `On-board ${v.g} zavřena už od začátku – externí ${v.g} (pokles ${v.from} → ${v.to} bar je tlak v hadicích, ne spotřeba)` : <>On-board {v.g} {v.kind === "close" ? "zavřena (přechod na externí)" : "otevřena"} v {mmss(v.t)} ({v.from} → {v.to} bar)</>}</div>)}</div>}
+      {valve.length > 0 && <div className="valve-list">{valve.map((v, i) => <div key={i} className="small">{v.fromStart ? `On-board ${v.g} zavřena už od začátku – externí ${v.g} (pokles ${numQ("pressure", v.from, String)} → ${uP(v.to, String)} je tlak v hadicích, ne spotřeba)` : <>On-board {v.g} {v.kind === "close" ? "zavřena (přechod na externí)" : "otevřena"} v {mmss(v.t)} ({numQ("pressure", v.from, String)} → {uP(v.to, String)})</>}</div>)}</div>}
       <p className="note">Z událostí 0 (zobrazeno), 1 a 2 (potvrzeno / zmizelo). „Potvrzeno“ = pravé tlačítko na hlavní obrazovce. (P) pravděpodobný význam, (?) hypotéza.</p>
     </Card>
   );
@@ -1315,7 +1316,7 @@ function OpsCard({ d }: { d: Dive }) {
   return (
     <Card title="Obsluha počítače">
       <table className="kv"><thead><tr><th>Čas</th><th>Hloubka</th><th>Krok</th></tr></thead>
-        <tbody>{ops.map((o, i) => <tr key={i}><td>{tpt(o.t)}</td><td>{num(o.depth)} m</td><td className={CLS[o.kind]}>{o.text}{o.manual ? "" : <span className="muted"> (ze vzorků)</span>}</td></tr>)}</tbody>
+        <tbody>{ops.map((o, i) => <tr key={i}><td>{tpt(o.t)}</td><td>{uD(o.depth, num)}</td><td className={CLS[o.kind]}>{o.text}{o.manual ? "" : <span className="muted"> (ze vzorků)</span>}</td></tr>)}</tbody>
       </table>
       <p className="note">Z tlačítek (záznam 0x51) a změn ve vzorcích: přepnutí na OC (bailout) a zpět, výběr plynu, setpoint.</p>
     </Card>
@@ -1373,7 +1374,7 @@ function EventsTab({ d }: { d: Dive }) {
     <Card title="Setpoint">
       {(() => { const sp = setpointChanges(d); return sp.length ? (
         <table className="kv"><thead><tr><th>Čas</th><th>Hloubka</th><th>Setpoint</th><th>Obsluha</th></tr></thead>
-          <tbody>{sp.map((c, i) => <tr key={i}><td>{tpt(c.t)}</td><td>{num(c.depth)} m</td><td>{fmtSp(c.from)} → {fmtSp(c.to)}{c.to < 0.3 && c.depth <= 6 ? " (před výstupem)" : ""}</td><td>{c.manual ? "ručně (menu Petrelu)" : "bez potvrzené obsluhy"}</td></tr>)}</tbody>
+          <tbody>{sp.map((c, i) => <tr key={i}><td>{tpt(c.t)}</td><td>{uD(c.depth, num)}</td><td>{fmtSp(c.from)} → {fmtSp(c.to)}{c.to < 0.3 && c.depth <= 6 ? " (před výstupem)" : ""}</td><td>{c.manual ? "ručně (menu Petrelu)" : "bez potvrzené obsluhy"}</td></tr>)}</tbody>
         </table>) : <p className="muted">Setpoint se během ponoru neměnil.</p>; })()}
       <p className="note">Ruční přepnutí = levé tlačítko (menu) a pravé (potvrzení první položky) 0–25 s před změnou ve vzorcích. Ruční dávky O₂ před přepnutím na vysoký setpoint: {o2Doses(d).filter((x) => x.preSw && x.kind === "man").length}×.</p>
     </Card>

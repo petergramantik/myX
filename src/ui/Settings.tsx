@@ -19,6 +19,7 @@ import { computerCfg, openTempOwn, ownHidden, ownLb, rigChoices, setAiDil, setCo
 import type { Rig } from "../core/rig";
 import { Card, KV, fmtDate, go, tab, useBackLayer, useStore, useFocusSetting } from "./common";
 import { ImportButton } from "./Overview";
+import { imperial, inQ, numQ, parseQ, setUnitSystem, type Qty, type UnitSystem, uD, uP, unitOf, unitSystem } from "../core/units";
 
 export function SettingsScreen({ focus }: { focus?: string } = {}) {
   useFocusSetting(focus);
@@ -28,10 +29,14 @@ export function SettingsScreen({ focus }: { focus?: string } = {}) {
   const th = st.lb.settings.th;
   const fileRef = useRef<HTMLInputElement>(null);
   const setTh = (k: keyof typeof th, v: string) => { const n = parseFloat(v.replace(",", ".")); if (!Number.isNaN(n)) saveSettings({ th: { ...th, [k]: n } }); };
+  /** práh ve veličině s jednotkou (zadání v zobrazované soustavě, uložení v SI) */
+  const setThQ = (k: keyof typeof th, q: Qty, v: string) => { const n = parseQ(q, v); if (n != null) saveSettings({ th: { ...th, [k]: n } }); };
   return (
     <div className="screen">
       <Sec title="Zobrazení">
         <label>Jazyk / Language<select data-noi18n value={LANG} onChange={(e) => setLang(e.target.value as Lang)}>{LANGS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+        <label>Jednotky<select value={unitSystem()} onChange={(e) => { setUnitSystem(e.target.value as UnitSystem, true); location.reload(); }}>
+          <option value="metric">Metrické (m, bar, °C, l, kg)</option><option value="imperial">Imperiální (ft, psi, °F, cuft, lb)</option></select></label>
         <label>Detail ponoru – výchozí zobrazení<select value={st.lb.settings.diveView || "tech"} onChange={(e) => saveSettings({ diveView: e.target.value as "tech" | "log" })}><option value="tech">Tech – technická data nahoře</option><option value="log">Log – lokalita, parťáci a hodnocení nahoře</option></select></label>
         <label className="check"><input type="checkbox" checked={!!st.lb.settings.mottoNeutral} onChange={(e) => saveSettings({ mottoNeutral: e.target.checked })} /> Hlášky neutrálně (bez humoru)</label>
         <label className="check"><input type="checkbox" checked={st.lb.settings.motto !== false} onChange={(e) => saveSettings({ motto: e.target.checked })} /> Hláška nad scrubberem („Všecko v cajku…“ / „Mám warningy…“)</label>
@@ -41,11 +46,11 @@ export function SettingsScreen({ focus }: { focus?: string } = {}) {
       <Sec title="Výbava">
         <p className="note">Objemy on-board lahví a seznam lahví a automatik najdeš ve Výstroji.</p>
         <button className="btn" onClick={() => tab({ t: "gear" })}>Výstroj ›</button>
-        <label data-set="bo">Spotřeba ve stresu pro výpočet bailoutu (l/min)<input inputMode="decimal" defaultValue={st.lb.settings.boSac ?? 20} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v > 0) saveSettings({ boSac: v }); }} /></label>
+        <label data-set="bo">{`Spotřeba ve stresu pro výpočet bailoutu (${unitOf("gasRate")})`}<input inputMode="decimal" defaultValue={inQ("gasRate", st.lb.settings.boSac ?? 20)} onBlur={(e) => { const v = parseQ("gasRate", e.target.value) ?? NaN; if (v > 0) saveSettings({ boSac: v }); }} /></label>
         <label>Lahve: „Doplnit“ pod (% plnicího tlaku)<input inputMode="numeric" defaultValue={st.lb.settings.fillPct ?? 85} onBlur={(e) => { const v = Math.round(+e.target.value); if (v >= 30 && v <= 100) saveSettings({ fillPct: v }); }} /></label>
-        <label>Lahve: výchozí plnicí tlak (bar)<input inputMode="numeric" defaultValue={st.lb.settings.fillBar ?? 200} onBlur={(e) => { const v = Math.round(+e.target.value); if (v >= 50 && v <= 350) saveSettings({ fillBar: v }); }} /></label>
-        <p className="note">Platí pro lahve ve Výstroji mimo on-board lahve rebreatheru (ty „Doplnit“ pod 100 bar) a lahve na plnění. Plnicí tlak jde u lahve zadat zvlášť (např. ocel 232 nebo 300 bar). Prázdná pod 50 bar.</p>
-        <label data-set="boAir">Bailout: AIR dýchat do hloubky (m)<input inputMode="numeric" defaultValue={st.lb.settings.boAirMax ?? 40} onBlur={(e) => { const v = Math.round(+e.target.value); if (v > 0 && v <= 70) saveSettings({ boAirMax: v }); }} /></label>
+        <label>{`Lahve: výchozí plnicí tlak (${unitOf("pressure")})`}<input inputMode="numeric" defaultValue={inQ("pressure", st.lb.settings.fillBar ?? 200)} onBlur={(e) => { const p = parseQ("pressure", e.target.value) ?? NaN, v = imperial() ? p : Math.round(p); if (v >= 50 && v <= 350) saveSettings({ fillBar: v }); }} /></label>
+        <p className="note">{`Platí pro lahve ve Výstroji mimo on-board lahve rebreatheru (ty „Doplnit“ pod ${uP(100, String)}) a lahve na plnění. Plnicí tlak jde u lahve zadat zvlášť (např. ocel ${numQ("pressure", 232, String)} nebo ${uP(300, String)}). Prázdná pod ${uP(50, String)}.`}</p>
+        <label data-set="boAir">{`Bailout: AIR dýchat do hloubky (${unitOf("depth")})`}<input inputMode="numeric" defaultValue={inQ("depth", st.lb.settings.boAirMax ?? 40)} onBlur={(e) => { const p = parseQ("depth", e.target.value) ?? NaN, v = imperial() ? p : Math.round(p); if (v > 0 && v <= 70) saveSettings({ boAirMax: v }); }} /></label>
         <label>Bailout: násobek TTS pro dekompresi na otevřeném okruhu<input inputMode="decimal" defaultValue={st.lb.settings.boTtsMul ?? 1.5} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v >= 1 && v <= 4) saveSettings({ boTtsMul: v }); }} /></label>
         <p className="note">Bailout po ponoru: potřeba plynu v nejhorším okamžiku ponoru proti BO a deko lahvím z „Lahve a spotřeba“, po plynech (AIR do nastavené hloubky, EAN a O₂ podle MOD při pO₂ 1,6, trimix všude). TTS z počítače platí pro CCR – dekomprese na otevřeném okruhu je delší, proto násobek (P, prozatím; přesněji až s vlastním modelem dekomprese).</p>
         <label className="check" data-set="surfgf"><input type="checkbox" checked={!st.lb.settings.surfGfOff} onChange={(e) => saveSettings({ surfGfOff: !e.target.checked })} /> SurfGF při vynoření (dlaždice, trend a upozornění)</label>
@@ -90,14 +95,14 @@ export function SettingsScreen({ focus }: { focus?: string } = {}) {
           <label>Vysoké pO₂ – žlutě nad (bar; zaokrouhlí se na 0,05, 1,3–1,6)<input inputMode="decimal" defaultValue={th.po2HiWarn ?? 1.4} onBlur={(e) => setTh("po2HiWarn", e.target.value)} /></label>
           <label>Vysoké pO₂ – žlutě, když déle než (s, mimo deko zastávky)<input inputMode="decimal" defaultValue={th.po2HiWarnS ?? 60} onBlur={(e) => setTh("po2HiWarnS", e.target.value)} /></label>
           <label>Vysoké pO₂ – červeně nad (bar, kdykoli)<input inputMode="decimal" defaultValue={th.po2HiBad ?? 1.6} onBlur={(e) => setTh("po2HiBad", e.target.value)} /></label>
-          <label>pN₂ – zvýraznit nad (bar; END ≈ {Math.round(((th.pn2Hot ?? 3.16) / 0.79 - 1) * 10)} m)<input inputMode="decimal" defaultValue={th.pn2Hot ?? 3.16} onBlur={(e) => setTh("pn2Hot", e.target.value)} /></label>
+          <label>pN₂ – zvýraznit nad (bar; END ≈ {uD(((th.pn2Hot ?? 3.16) / 0.79 - 1) * 10, (n) => String(Math.round(n)))})<input inputMode="decimal" defaultValue={th.pn2Hot ?? 3.16} onBlur={(e) => setTh("pn2Hot", e.target.value)} /></label>
         <h3 className="subh" data-set="co2">CO₂</h3>
           <label>Podezřelé maximum (mbar)<input inputMode="decimal" defaultValue={th.co2Mbar ?? 5} onBlur={(e) => setTh("co2Mbar", e.target.value)} /></label>
         <h3 className="subh" data-set="sp">Setpoint</h3>
           <label>Pozdní přepnutí na vysoký: víc než (minuty) po dosažení dna<input inputMode="decimal" defaultValue={th.spLateMin ?? 2} onBlur={(e) => { const n = parseFloat(e.target.value.replace(",", ".")); if (!Number.isNaN(n)) saveSettings({ th: { ...th, spLateMin: n }, spLateSet: true }); }} /></label>
           <label className="check"><input type="checkbox" checked={!!th.spLateWarn} onChange={(e) => saveSettings({ th: { ...th, spLateWarn: e.target.checked } })} /> Pozdní přepnutí jako varování (žlutě v detailu ponoru a tag SP; vypnuto = jen informace v Událostech)</label>
-          <label>Oscilace hloubky na dně (m)<input inputMode="decimal" defaultValue={th.spOsc ?? 3} onBlur={(e) => setTh("spOsc", e.target.value)} /></label>
-          <label>Výraznější klesání s vysokým SP (m)<input inputMode="decimal" defaultValue={th.spDescM ?? 6} onBlur={(e) => setTh("spDescM", e.target.value)} /></label>
+          <label>{`Oscilace hloubky na dně (${unitOf("depth")})`}<input inputMode="decimal" defaultValue={inQ("depth", th.spOsc ?? 3)} onBlur={(e) => setThQ("spOsc", "depth", e.target.value)} /></label>
+          <label>{`Výraznější klesání s vysokým SP (${unitOf("depth")})`}<input inputMode="decimal" defaultValue={inQ("depth", th.spDescM ?? 6)} onBlur={(e) => setThQ("spDescM", "depth", e.target.value)} /></label>
         <h3 className="subh">Srovnání</h3>
           <label>Pod setpointem o víc než (bar)<input inputMode="decimal" defaultValue={th.spBelow ?? 0.15} onBlur={(e) => setTh("spBelow", e.target.value)} /></label>
           <label>Nad setpointem o víc než (bar, mimo deko)<input inputMode="decimal" defaultValue={th.spAbove ?? 0.2} onBlur={(e) => setTh("spAbove", e.target.value)} /></label>

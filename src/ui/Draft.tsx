@@ -2,6 +2,7 @@ import { ask, askText } from "../app/dialog";
 import { deleteDraft, draftCandidates, linkDraft, locate, moveDraft, myNum, toast, updateDraft } from "../app/store";
 import { Card, back, fmtDate, fmtDateTime, num, useStore } from "./common";
 import { NoteEditor } from "./NoteEditor";
+import { uD } from "../core/units";
 
 export function DraftScreen({ id }: { id: string }) {
   const st = useStore();
@@ -19,7 +20,7 @@ export function DraftScreen({ id }: { id: string }) {
         {cands.length > 1 && <p>Časově odpovídá víc ponorů – vyber, ke kterému patří:</p>}
         {[...cands, ...sameDay].map((m) => (
           <button key={m.id} className="btn block" onClick={async () => { await linkDraft(id, m.id); back(); }}>
-            Ponor č. {myNum(m.id)} · {fmtDateTime(m.start)} · {num(m.h.maxDepth)} m · {Math.round(m.h.diveTimeS / 60)} min
+            Ponor č. {myNum(m.id)} · {fmtDateTime(m.start)} · {uD(m.h.maxDepth, num)} · {Math.round(m.h.diveTimeS / 60)} min
           </button>
         ))}
       </Card>

@@ -6,6 +6,7 @@ import { co2State, type Meta } from "../app/model";
 import { compModel, getState, loadDive, myNum, rigInfo, toast } from "../app/store";
 import { isCC } from "../core/rig";
 import { obUse } from "./Dives";
+import { numQ, uD, uP, uT } from "../core/units";
 
 const W = 1080, H = 1350, PAD = 56;
 const C = { bg: "#0b1626", panel: "#13223a", panel2: "#1a2d4a", line: "#24395c", fg: "#e8eef7", muted: "#8fa3bf", accent: "#4fc3f7", warn: "#ffb74d", ok: "#66bb6a", po2: "#81c784" };
@@ -79,10 +80,10 @@ export async function drawDiveImage(meta: Meta): Promise<HTMLCanvasElement> {
   // velké hodnoty 3 × 2
   y += 34;
   const tiles: [string, string][] = [
-    [tr("Max. hloubka"), `${nf(meta.h.maxDepth)} m`],
+    [tr("Max. hloubka"), `${uD(meta.h.maxDepth, nf)}`],
     [tr("Čas"), `${Math.round(meta.h.diveTimeS / 60)} min`],
-    [tr("Prům. hloubka"), `${nf(meta.sum.avgDepth)} m`],
-    [tr("Voda"), `${nf(meta.sum.tempMin, 0)} °C`],
+    [tr("Prům. hloubka"), `${uD(meta.sum.avgDepth, nf)}`],
+    [tr("Voda"), `${uT(meta.sum.tempMin, (n) => nf(n, 0))}`],
     [tr("Deko"), meta.sum.decoMin ? `${meta.sum.decoMin} min` : tr("bez deko")],
     [tr("Max. TTS"), meta.sum.ttsMax ? `${meta.sum.ttsMax} min` : "–"],
   ];
@@ -117,7 +118,7 @@ export async function drawDiveImage(meta: Meta): Promise<HTMLCanvasElement> {
     const pp = (v: number) => y + ch - 46 - (Math.min(1.8, v) / 1.8) * (ch - 90);
     g.beginPath(); idx.forEach((i, k) => (k ? g.lineTo(px(s.t[i]), pp(s.ppo2[i])) : g.moveTo(px(s.t[i]), pp(s.ppo2[i])))); g.strokeStyle = C.po2; g.lineWidth = 2; g.globalAlpha = 0.8; g.stroke(); g.globalAlpha = 1;
   }
-  text(g, `${D} m`, cx + 24, y + ch - 14, 24, C.muted);
+  text(g, `${uD(D, String)}`, cx + 24, y + ch - 14, 24, C.muted);
   text(g, `${Math.round(T / 60)} min`, cx + cw - 24, y + ch - 14, 24, C.muted, 400, "right");
   const leg = [cc ? tr("pO₂") : "", meta.sum.decoMin ? tr("deko zastávky") : ""].filter(Boolean);
   if (leg.length) {
@@ -132,9 +133,9 @@ export async function drawDiveImage(meta: Meta): Promise<HTMLCanvasElement> {
   const mixes = meta.sum.gases.map((x) => x.mix).join(", ");
   if (mixes) rows.push([cc ? tr("Diluent / plyny") : tr("Plyny"), mixes]);
   const dil = obUse("dil", meta, note), o2 = obUse("o2", meta, note);
-  if (dil && dil.bar > 0) rows.push([cc ? tr("Diluent") : tr("Lahev"), `${dil.start} → ${dil.end} bar`]);
+  if (dil && dil.bar > 0) rows.push([cc ? tr("Diluent") : tr("Lahev"), `${numQ("pressure", dil.start, String)} → ${uP(dil.end, String)}`]);
   if (cc) {
-    if (o2 && o2.bar > 0) rows.push([tr("O₂"), `${o2.start} → ${o2.end} bar`]);
+    if (o2 && o2.bar > 0) rows.push([tr("O₂"), `${numQ("pressure", o2.start, String)} → ${uP(o2.end, String)}`]);
     const sps = [...new Set(meta.sum.sp.map((x) => x.to).filter((v) => v >= 0.3))].sort((a, b) => a - b);
     if (sps.length) rows.push([tr("Setpoint"), sps.map((v) => nf(v, 2)).join(" / ")]);
     if (meta.sum.co2Max != null && co2State(meta, note) === "ok") rows.push([tr("Max. CO₂"), `${nf(meta.sum.co2Max, 1)} mbar`]);

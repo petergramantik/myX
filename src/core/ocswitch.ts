@@ -1,6 +1,7 @@
 // Přepnutí CC → OC (bailout) během CC ponoru: úseky z logu a úprava ponoru, když potápěč potvrdí, že šlo o omyl.
 // Stavový příznak vzorku bit 0x10 = počítač v režimu OC (ověřeno: ponor 18. 12. 2026 + tlačítko Switch CC>OC, Radek #76, #88).
 import type { Dive } from "./dive";
+import { uD } from "./units";
 
 export const OC_BIT = 0x10;
 /** Obrazovka „Switch CC>OC / OC>CC“ v záznamu tlačítek (pravé tlačítko na ní = přepnutí). */
@@ -89,5 +90,5 @@ export function applyOcMistake(d: Dive, segs: OcSeg[]): Dive {
 /** Text úseku pro kartu a dotaz: „0′07″–6′34″ na plyn 99/0, potápěč přitom až v 40 m“. */
 export function ocSegText(g: OcSeg, mmss: (t: number) => string): string {
   const a = g.on ?? g.from, b = g.off ?? g.to;
-  return `${mmss(a)}–${mmss(b)} na plyn ${g.o2}/${g.he}, potápěč přitom až v ${Math.round(g.maxDepth)} m`;
+  return `${mmss(a)}–${mmss(b)} na plyn ${g.o2}/${g.he}, potápěč přitom až v ${uD(g.maxDepth, (n) => String(Math.round(n)))}`;
 }
