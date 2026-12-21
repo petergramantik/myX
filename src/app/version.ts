@@ -1,11 +1,11 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50-dev.4";
+export const APP_VERSION = "1.50-dev.5";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
-  { version: "1.50-dev.4", date: "2026-12-21", title: "Oprava ztráty údajů posledního ponoru", items: [
-    "Oprava z produkce 1.49.4 (viz níže).",
+  { version: "1.50-dev.5", date: "2026-12-21", title: "Oprava ztráty údajů posledního ponoru a obnova", items: [
+    "Opravy z produkce 1.49.4 a 1.49.5 (viz níže).",
   ] },
   { version: "1.50-dev.3", date: "2026-12-21", title: "Kontrola čidel proplachem a scrubber podle zátěže", items: [
     "Proplach diluentem: po plném proplachu smyčky reLog porovná čidla s hodnotou diluentu v dané hloubce – upozornění u ponoru a tabulka na obrazovce čidel.",
@@ -20,6 +20,9 @@ export const RELEASES: Release[] = [
     "Analýzy se řídí tím, co log obsahuje: chybí-li v logu údaj (napětí čidel, setpoint, CO₂, tlačítka), příslušná analýza se skryje místo chybného výsledku.",
     "Spojený ponor (víc záznamů počítače) bere stav baterie, scrubberu a CNS na konci z poslední části.",
     "Všechny výsledky analýz ověřeny na 339 ponorech proti předchozí verzi – beze změny. Ponory se po spuštění jednou přepočítají.",
+  ] },
+  { version: "1.49.5", date: "2026-12-21", title: "Obnova doplní chybějící údaje ponoru", items: [
+    "Obnova ze zálohy doplní u ponorů změněných po vytvoření zálohy údaje, které v záznamu chybí (příprava a tlaky, lahve, poloha…); co jsi zadal mezitím, zůstane.",
   ] },
   { version: "1.49.4", date: "2026-12-21", title: "Oprava ztráty údajů posledního ponoru", items: [
     "Oprava: na novém zařízení (nebo po přesunu na novou adresu) mohlo automatické rozpoznání on-board lahví vytvořit u posledního ponoru prázdný záznam, který přepsal lokalitu, lahve a tlaky. Teď se lahve rozpoznávají až po načtení logbooku a prázdný automatický záznam nikdy nepřebije záznam s údaji.",
