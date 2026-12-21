@@ -1647,6 +1647,7 @@ export const EN_REL: Record<string, string> = {
 "Režim Log bez dvojího názvu lokality": "Log mode without the duplicate site name",
 "Režim Log: stránka logbooku": "Log mode: logbook page",
 "Synchronizace i s číslem ponoru z Cloudu (dev)": "Sync now includes the Cloud dive number (dev)",
+"Synchronizace i s číslem ponoru z Cloudu": "Sync now includes the Cloud dive number",
 "Detail ponoru: Tech | Log a nový panel B&L": "Dive detail: Tech | Log and a new B&L panel",
 "Detail ponoru: upozornění v jednom řádku": "Dive detail: warnings in one row",
 "Upozornění s odkazem na nastavení": "Warnings with a link to settings",
