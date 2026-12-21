@@ -781,6 +781,39 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(U.uD(25.4, f1) === "25,4 m", "zpět na metriku");
 }
 
+// N5: proplach diluentem, N7: zátěž vápna
+{
+  const { emptySamples } = await import("../src/core/dive");
+  const { dilFlushes, flushBad } = await import("../src/core/flush");
+  const { flushWarnings } = await import("../src/core/analysis");
+  const { scrubLoad } = await import("../src/core/scrubber");
+  // syntetický CC ponor: 20 m, SP 1,3, v 600 s plný proplach vzduchem (očekávané pO₂ ≈ 0,62), čidlo 3 ukazuje o 0,15 víc
+  const mk = (bad3: number, dilDrop: number, depthJump = 0) => {
+    const s = emptySamples();
+    for (let i = 0; i < 240; i++) {
+      const t = i * 5, fl = t >= 600 && t < 630, dep = 20 + (fl ? depthJump : 0);
+      const amb = 1.013 + dep * 0.0981, po2 = fl ? 0.21 * amb : 1.3;
+      s.t.push(t); s.depth.push(dep); s.ppo2.push(po2); s.sp.push(1.3); s.o2.push(21); s.he.push(0); s.st.push(0);
+      s.mv1.push(po2 * 50); s.mv2.push(po2 * 52); s.mv3.push((po2 + (fl ? bad3 : 0)) * 48);
+      s.dil.push(t < 600 ? 150 : 150 - dilDrop); s.o2p.push(120);
+      for (const k of ["ceil", "stop", "stopt", "tts", "at5", "temp", "cns", "gf99", "co2", "co2raw", "bv"] as const) (s as any)[k].push(0);
+    }
+    return { id: "f", h: { vendor: "shearwater", mode: "CCR", diveTimeS: 1200, surfP: 1013, salinity: 1000, rateS: 5, start: 0 } as any, s, tissues: [], events: [], alarms: [], buttons: [], caps: { cellsMv: true } as any } as any;
+  };
+  const ok1 = dilFlushes(mk(0, 8));
+  ok(ok1.length === 1 && Math.abs(ok1[0].exp - 0.21 * (1.013 + 20 * 0.0981)) < 0.006 && ok1[0].t === 595 && ok1[0].dev.every((v) => v != null && Math.abs(v) <= 0.02), "proplach: nalezen, očekávané pO₂ = FO₂ × okolní tlak, čidla sedí");
+  const b3 = dilFlushes(mk(0.15, 8));
+  ok(b3.length === 1 && flushBad(b3[0].dev[2], b3[0].exp) && !flushBad(b3[0].dev[0], b3[0].exp), "proplach: vadné čidlo 3 (+0,15 bar)");
+  const w = flushWarnings(b3);
+  ok(w.length === 1 && w[0].level === "warn" && w[0].title.includes("čidlo 3"), "proplach: varování na čidlo 3");
+  ok(flushWarnings(ok1)[0].level === "info", "proplach v pořádku = informace");
+  ok(dilFlushes(mk(0, 0)).length === 0, "bez poklesu tlaku diluentu to proplach není (dávka nebo výkyv)");
+  ok(dilFlushes(mk(0, 8, 4)).length === 0, "změna hloubky během „proplachu“ = sestup/výstup, ne proplach");
+  const L = scrubLoad([{ o2L: 100, measured: true }, { o2L: 60, measured: false }], 240)!;
+  ok(L.capL === 384 && L.co2L === 144 && L.usedPct === 38 && L.leftPct === 62 && L.measured === 1 && L.estimated === 1, "zátěž vápna: CO₂ = O₂ × 0,9 proti 240 min × 1,6 l");
+  ok(scrubLoad([], 0) === null, "zátěž vápna: bez kapacity nic");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 

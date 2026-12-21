@@ -4,11 +4,27 @@ import { ask, askText, choose } from "../app/dialog";
 import { addManualFill, manualFills, removeManualFill, scrubDiveOfMeta, scrubMetas } from "../app/scrub";
 import { compName, computerCfg, localNow, rigInfo, saveSettings, setComputerRig } from "../app/store";
 import { COLD_C, DEEP_M } from "../core/analysis";
-import { co2VsBatch, scrubBatches, scrubState, scrubStats, type Batch } from "../core/scrubber";
+import { RQ, co2VsBatch, scrubBatches, scrubLoad, scrubState, scrubStats, type Batch, type ScrubLoad } from "../core/scrubber";
+import { ccrModel } from "../app/model";
+import { diveO2Load, personalO2Rate } from "./Dives";
 import { Card, KV, fmtDate, go, hm, num, useFocusSetting, useStore } from "./common";
 import { uD, uT } from "../core/units";
 
 const DAY = 86400;
+
+/** N7: zátěž náplně podle spotřeby O₂ (odhad) vedle časovače. Kapacita z testu výdrže výrobce (EN 14143), jinak z výdrže časovače. */
+export function scrubLoadOf(st: ReturnType<typeof useStore>, b: Batch | null | undefined, serial: number | null): (ScrubLoad & { basis: string }) | null {
+  if (!b || !b.dives.length) return null;
+  const spec = ccrModel(computerCfg(serial ?? 0)?.ccr).scrub;
+  const enMin = spec?.enMin ?? b.ratedMin;
+  const cylO2 = st.lb.settings.cyl?.o2 ?? 3, rate = personalO2Rate(st.metas, st.lb.notes, cylO2);
+  const byId = new Map(st.metas.map((m) => [m.id, m]));
+  const ld = b.dives.map((d) => byId.get(d.id)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => diveO2Load(m, st.lb.notes[m.id], cylO2, rate));
+  const r = scrubLoad(ld, enMin);
+  return r && { ...r, basis: spec ? `test výrobce ${enMin} min (${spec.src})` : `výdrž časovače ${enMin} min` };
+}
+/** Druhý pruh: zbývá podle zátěže (šrafovaný). */
+export const LoadBar = ({ l }: { l: ScrubLoad }) => <div className="sc-bar load" title="podle zátěže (odhad)"><i style={{ width: `${Math.max(0, Math.min(100, l.leftPct))}%` }} /></div>;
 /** Části textu oddělené tečkou – každá jako samostatný text (kvůli překladu). */
 const Dots = ({ parts }: { parts: (string | false | null | undefined)[] }) => <>{parts.filter(Boolean).map((p, i) => <span key={i}>{i ? " · " : ""}<span>{p}</span></span>)}</>;
 /** Datum „d. m. rrrr“ → místní čas jako UTC s (poledne není potřeba – výměna se počítá ode dne). */
@@ -50,6 +66,7 @@ export function ScrubScreen({ focus }: { focus?: string } = {}) {
   const noOf = new Map(st.metas.map((m, i) => [m.id, i + 1]));
   if (!s) return null;
   const cur = s.batch;
+  const load = scrubLoadOf(st, cur, serial);
   const timeLvl = s.left < 30 ? "bad" : s.pct <= th.scrubPct ? "warn" : "ok";
   const ageLvl = s.days != null && s.days >= th.scrubDays ? "warn" : "ok";
   const co2Top = cur?.dives.reduce<{ id: string; v: number } | null>((b, d) => (d.co2Max != null && (!b || d.co2Max > b.v) ? { id: d.id, v: d.co2Max } : b), null);
@@ -73,6 +90,7 @@ export function ScrubScreen({ focus }: { focus?: string } = {}) {
           <div className="r"><b className={"c-" + ageLvl}>{s.days != null ? `${s.days} dní` : "–"}</b><small>stáří</small></div>
         </div>
         <div className={"sc-bar " + timeLvl}><i style={{ width: `${Math.max(0, Math.min(100, s.pct))}%` }} /></div>
+        {load && <><LoadBar l={load} /><div className="sc-s"><Dots parts={[`podle zátěže (odhad) zbývá ${load.leftPct} %`, `CO₂ ~${load.co2L} l z ~${load.capL} l`, load.measured ? `O₂ změřený u ${load.measured} z ${load.measured + load.estimated} ponorů` : "O₂ odhadnutý z doby"]} /></div></>}
         <div className="sc-s"><Dots parts={[s.fill != null ? `vyměněno ${fmtDate(s.fill)}` : "datum výměny neznámé", s.fill != null && SRC[s.src], `výdrž ${hm(s.total)}`]} /></div>
         {cur && cur.dives.length > 0 && <div className="sc-s"><Dots parts={[`Ponory: ${cur.dives.length}`, `pod vodou ${hm(cur.usedMin)}`]} />{co2Top ? <> · <a onClick={() => go({ t: "dive", id: co2Top.id })}>{`max. CO₂ ${num(co2Top.v, 1)} mbar`}</a></> : null}</div>}
         {cur && (cur.coldMin || cur.deepMin) ? <div className="sc-s muted"><Dots parts={[cur.coldMin ? `ve studené vodě ${hm(cur.coldMin)}` : "", cur.deepMin ? `hlouběji než ${uD(DEEP_M, String)} ${hm(cur.deepMin)}` : ""]} /></div> : null}
@@ -82,11 +100,12 @@ export function ScrubScreen({ focus }: { focus?: string } = {}) {
           <button className="btn" onClick={change}>Vyměnit náplň…</button>
           {isManualCur && <button className="btn" onClick={undo}>Zrušit ruční výměnu</button>}
         </div>}
-        <p className="note muted">Připravujeme: odhad podle skutečné zátěže (spotřeba O₂) a zásoba vápna.</p>
+        {load && <LoadNote load={load} />}
+        <p className="note muted">Připravujeme: zásoba vápna.</p>
       </section>
 
       <Card title="Historie náplní">
-        {[...bs].reverse().map((b, i) => <BatchRow key={(b.from ?? 0) + ":" + i} b={b} now={now} noOf={noOf} src={SRC[b.src]} />)}
+        {[...bs].reverse().map((b, i) => <BatchRow key={(b.from ?? 0) + ":" + i} b={b} now={now} noOf={noOf} src={SRC[b.src]} load={scrubLoadOf(st, b, serial)} />)}
         <p className="note">{`Náplň začíná ponorem s plným časovačem na počítači nebo ruční výměnou. Studená voda = pod ${uT(COLD_C, String)}, hloubka = pod ${uD(DEEP_M, String)} – obojí snižuje účinnost vápna.`}</p>
       </Card>
 
@@ -121,7 +140,7 @@ function Corr({ label, r }: { label: string; r: number | null }) {
   return <p><b>{label}</b>: <span>{v}</span>{r != null ? <> <span>{`(r ${num(Math.round(r * 100) / 100, 2)})`}</span></> : null}</p>;
 }
 
-function BatchRow({ b, now, noOf, src }: { b: Batch; now: number; noOf: Map<string, number>; src: string }) {
+function BatchRow({ b, now, noOf, src, load }: { b: Batch; now: number; noOf: Map<string, number>; src: string; load: ScrubLoad | null }) {
   const [open, setOpen] = useState(false);
   const end = b.to ?? now;
   const days = b.from != null ? Math.max(0, Math.floor((end - b.from) / DAY)) : null;
@@ -133,7 +152,7 @@ function BatchRow({ b, now, noOf, src }: { b: Batch; now: number; noOf: Map<stri
         <div><b>{range}</b> <small className="muted"><Dots parts={[days != null ? `${days} dní` : "", src, b.resetMissed ? "počítač neresetován" : ""]} /></small></div>
         <span className="muted">{open ? "▾" : "▸"}</span>
       </div>
-      <div className="batch-s"><Dots parts={[b.dives.length ? `Ponory: ${b.dives.length}` : "Zatím bez ponoru", b.dives.length ? (pct != null ? `${hm(b.usedMin)} z ${hm(b.ratedMin)} (${pct} %)` : hm(b.usedMin)) : "",
+      <div className="batch-s"><Dots parts={[b.dives.length ? `Ponory: ${b.dives.length}` : "Zatím bez ponoru", b.dives.length ? (pct != null ? `${hm(b.usedMin)} z ${hm(b.ratedMin)} (${pct} %)` : hm(b.usedMin)) : "", load ? `zátěž ~${load.usedPct} %` : "",
         b.co2Max != null ? `max. CO₂ ${num(b.co2Max, 1)} mbar` : "", b.co2Dives ? `CO₂ upozornění ${b.co2Dives}×` : "",
         b.coldMin ? `studená ${hm(b.coldMin)}` : "", b.deepMin ? `hloubka ${hm(b.deepMin)}` : ""]} /></div>
       {open && <div className="batch-d">
@@ -184,4 +203,11 @@ function ManualScrub() {
       </section>
     </div>
   );
+}
+
+/** Vysvětlení odhadu podle zátěže. */
+function LoadNote({ load }: { load: ScrubLoad & { basis: string } }) {
+  const [open, setOpen] = useState(false);
+  return <p className="note"><a onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Jak se počítá odhad podle zátěže</a>{open && <><br />
+    {`Šrafovaný pruh: CO₂ vyprodukované na této náplni proti kapacitě vápna. CO₂ ≈ spotřeba O₂ × ${RQ.toLocaleString("cs-CZ")} (poměr CO₂/O₂ je 0,7–1,0 podle stravy, při těžké práci i víc). Kapacita = ${load.basis} × 1,6 l/min CO₂ (EN 14143: 40 l/min, 4 °C). Spotřeba O₂ z tlaku lahví (s ručně zadanými externími lahvemi), jinak odhad z doby ponoru (medián tvé změřené spotřeby O₂, bez ní 1,15 l/min). Neřeší vodu studenější než 4 °C, hloubku pod 40 m ani tvrdou práci – tam vápno funguje hůř, než by odpovídalo vyprodukovanému CO₂. Proto je to jen odhad vedle časovače, ne náhrada.`}</>}</p>;
 }

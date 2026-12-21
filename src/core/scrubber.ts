@@ -120,3 +120,22 @@ export function co2VsBatch(bs: Batch[]) {
   const n = co2.length;
   return { n, batches, rUsed: n >= 8 && batches >= 2 ? pearson(used, co2) : null, rAge: n >= 8 && batches >= 2 ? pearson(age, co2) : null };
 }
+
+// N7: zátěž vápna podle spotřeby O₂. CO₂ ≈ O₂ × RQ; test výdrže EN 14143 dodává 1,6 l/min CO₂ (40 l/min, 4 °C, nitrox 40 m),
+// takže kapacita náplně ≈ výdrž v testu × 1,6 l. RQ 0,9 – horní část rozsahu 0,7–1,0 (tuky–cukry), tedy spíš víc CO₂ (bezpečnější).
+// Spotřeba O₂ z tlaku lahví zahrnuje i ztráty (odpouštění, proplachy) → CO₂ spíš nadhodnocuje. Neřeší chlad pod 4 °C, hloubku
+// pod 40 m ani tvrdou práci (účinnost vápna pak klesá) – proto jde jen o odhad vedle časovače. Literatura: znalostní báze (N7).
+export const RQ = 0.9;
+export const EN_CO2 = 1.6;
+/** Spotřeba O₂ ponoru (l) a zda je změřená (tlak lahví), nebo odhadnutá z doby. */
+export interface LoadDive { o2L: number; measured: boolean }
+export interface ScrubLoad { co2L: number; capL: number; usedPct: number; leftPct: number; measured: number; estimated: number }
+
+/** Zátěž náplně: vyprodukované CO₂ proti kapacitě podle testu výdrže (enMin × 1,6 l/min). */
+export function scrubLoad(dives: LoadDive[], enMin: number): ScrubLoad | null {
+  if (!(enMin > 0)) return null;
+  const capL = enMin * EN_CO2;
+  const co2L = dives.reduce((a, d) => a + d.o2L * RQ, 0);
+  const usedPct = Math.round((co2L / capL) * 100);
+  return { co2L: Math.round(co2L), capL: Math.round(capL), usedPct, leftPct: Math.max(0, 100 - usedPct), measured: dives.filter((d) => d.measured).length, estimated: dives.filter((d) => !d.measured).length };
+}

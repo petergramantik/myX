@@ -740,3 +740,7 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .prep-x .prep-row .seg { flex: none; }
 .pt-edit select.pt-role { flex: 0 0 92px; width: 92px; }
 .movedbar { flex-direction: column; align-items: stretch; gap: 8px; }
+
+/* N7: zbývá podle zátěže – šrafovaný pruh pod časovým */
+.sc-bar.load { height: 8px; margin-top: 4px; }
+.sc-bar.load i { background: repeating-linear-gradient(135deg, #4fc3f7 0 4px, transparent 4px 8px) !important; border: 1px solid #4fc3f7; box-sizing: border-box; }

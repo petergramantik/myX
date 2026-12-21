@@ -1,6 +1,23 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+// N5 + N7
+"Proplach diluentem: po plném proplachu smyčky reLog porovná čidla s hodnotou diluentu v dané hloubce – upozornění u ponoru a tabulka na obrazovce čidel.": "Diluent flush: after a full loop flush reLog compares the sensors with the diluent value at that depth – a warning on the dive and a table on the sensors screen.",
+"Scrubber: pod časovačem šrafovaný pruh „podle zátěže“ – CO₂ ze spotřeby O₂ proti kapacitě vápna podle testu výrobce (EN 14143). Jen odhad vedle časovače.": "Scrubber: a hatched “by load” bar under the timer – CO₂ from O₂ consumption against the sorb capacity from the manufacturer's test (EN 14143). Only an estimate next to the timer.",
+"Proplach diluentem: po plném proplachu smyčky má pO₂ odpovídat diluentu (FO₂ × okolní tlak). Bere se jen proplach, kdy pO₂ rychle dojde k hodnotě diluentu beze změny hloubky (a s poklesem tlaku diluentu, je-li v logu); částečný proplach se nedá odlišit od vadného čidla, proto se vynechá. Čidlo mimo = odchylka aspoň 0,1 bar a 10 %.": "Diluent flush: after a full loop flush the pO₂ should match the diluent (FO₂ × ambient pressure). Only flushes where the pO₂ quickly reaches the diluent value without a depth change (and with a diluent pressure drop, if logged) are used; a partial flush can't be told apart from a bad sensor, so it is skipped. Sensor off = deviation of at least 0.1 bar and 10 %.",
+"Kontrola proplachem diluentem": "Diluent flush check",
+"Zatím žádný plný proplach diluentem v ponorech. Při proplachu smyčky (např. diluent flush při podezření na čidla) se tu ukáže, jestli čidla sedí na známé hodnotě.": "No full diluent flush in your dives yet. When you flush the loop (e.g. a diluent flush when you suspect the sensors), this shows whether the sensors read the known value.",
+"Očekávané": "Expected",
+"pO₂ v bar, v závorce odchylka od diluentu. Červeně čidlo mimo (0,1 bar a 10 %), žlutě odchylka nad 0,05 bar. Klepnutím otevřeš ponor.": "pO₂ in bar, deviation from the diluent in brackets. Red = sensor off (0.1 bar and 10 %), yellow = deviation over 0.05 bar. Tap to open the dive.",
+"sc-bar load": "sc-bar load",
+"podle zátěže (odhad)": "by load (estimate)",
+"O₂ odhadnutý z doby": "O₂ estimated from dive time",
+"Připravujeme: zásoba vápna.": "Coming: sorb stock.",
+"Jak se počítá odhad podle zátěže": "How the load estimate is calculated",
+"manuál X-CCR 2017 (EN 14143:2013)": "X-CCR manual 2017 (EN 14143:2013)",
+"axiální scrubber, EN 14143:2003": "axial scrubber, EN 14143:2003",
+"Proplach diluentem: všechna čidla mimo": "Diluent flush: all sensors off",
+"Proplach diluentem: čidla sedí": "Diluent flush: sensors match",
 // A86 jednotky
 "Nastavení → Zobrazení → Jednotky: metrické nebo imperiální (ft, psi, °F, cuft, lb). Převádí se texty, upozornění, grafy i zadávání tlaků a hloubek; uložená data zůstávají metrická.": "Settings → Display → Units: metric or imperial (ft, psi, °F, cuft, lb). Texts, warnings, charts and pressure and depth input are converted; stored data stay metric.",
 "pO₂ a parciální tlaky (bar), CO₂ (mbar), hustota plynu (g/l) a objem lahve (l) zůstávají v původních jednotkách.": "pO₂ and partial pressures (bar), CO₂ (mbar), gas density (g/l) and cylinder volume (l) keep their original units.",
@@ -1664,6 +1681,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Kontrola čidel proplachem a scrubber podle zátěže": "Sensor check by diluent flush and scrubber by load",
 "Imperiální jednotky": "Imperial units",
 "Nové jádro: společný model ponoru": "New core: common dive model",
 "Rekalibrace CO₂ skryje „podhodnocuje“": "CO₂ recalibration hides “under-reads”",
@@ -1822,6 +1840,22 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+// N5 + N7
+"podle zátěže (odhad) zbývá {0} %": "by load (estimate) {0} % left",
+"test výrobce {0} min ({1})": "manufacturer test {0} min ({1})",
+"výdrž časovače {0} min": "timer duration {0} min",
+"O₂ změřený u {0} z {1} ponorů": "O₂ measured on {0} of {1} dives",
+"zátěž ~{0} %": "load ~{0} %",
+"Šrafovaný pruh: CO₂ vyprodukované na této náplni proti kapacitě vápna. CO₂ ≈ spotřeba O₂ × {0} (poměr CO₂/O₂ je 0,7–1,0 podle stravy, při těžké práci i víc). Kapacita = {1} × 1,6 l/min CO₂ (EN 14143: 40 l/min, 4 °C). Spotřeba O₂ z tlaku lahví (s ručně zadanými externími lahvemi), jinak odhad z doby ponoru (medián tvé změřené spotřeby O₂, bez ní 1,15 l/min). Neřeší vodu studenější než 4 °C, hloubku pod 40 m ani tvrdou práci – tam vápno funguje hůř, než by odpovídalo vyprodukovanému CO₂. Proto je to jen odhad vedle časovače, ne náhrada.": "Hatched bar: CO₂ produced on this fill against the sorb capacity. CO₂ ≈ O₂ consumption × {0} (the CO₂/O₂ ratio is 0.7–1.0 depending on diet, higher during hard work). Capacity = {1} × 1.6 l/min CO₂ (EN 14143: 40 l/min, 4 °C). O₂ consumption from cylinder pressures (with manually entered external cylinders), otherwise estimated from the dive time (the median of your measured O₂ consumption, without it 1.15 l/min). It doesn't account for water colder than 4 °C, depth below 40 m or hard work – there the sorb works worse than the CO₂ produced would suggest. So it's only an estimate next to the timer, not a replacement.",
+"V {0} ({1}) plný proplach diluentem {2}: očekávané pO₂ {3} bar, počítač {4} bar, čidla {5} bar": "At {0} ({1}) full diluent flush {2}: expected pO₂ {3} bar, computer {4} bar, sensors {5} bar",
+"čidlo {0} reagovalo o ~{1} s později": "sensor {0} responded ~{1} s later",
+"{0} (rychlost odezvy se liší podle typu čidla).": "{0} (response speed differs by sensor type).",
+"{0}. Všechna čidla se odchylují stejným směrem ({1} bar) – nejspíš je v počítači nastavený jiný diluent, než byl v lahvi, nebo jde o chybu kalibrace. Ověř analýzu diluentu a kalibraci.{2}": "{0}. All sensors deviate in the same direction ({1} bar) – most likely the computer has a different diluent set than was in the cylinder, or it's a calibration error. Check the diluent analysis and the calibration.{2}",
+"Proplach diluentem: {0} mimo": "Diluent flush: {0} off",
+"čidlo {0}": "sensor {0}",
+"{0}. Odchylka {1} (hranice {2} bar a {3} %) – čidlo při známém pO₂ neukazuje správně. Zkontroluj ho (stáří, linearita), případně vyměň.{4}": "{0}. Deviation {1} (limit {2} bar and {3} %) – the sensor doesn't read correctly at a known pO₂. Check it (age, linearity) and replace it if needed.{4}",
+"čidla {0} {1} bar": "sensor {0} {1} bar",
+"{0}. Odchylky {1} bar – v toleranci.{2}": "{0}. Deviations {1} bar – within tolerance.{2}",
 // A86 jednotky
 "„≠ profil“ = profily se ani po posunu nekryjí (odchylka nad {0}), nejspíš jste nebyli celou dobu spolu – pro toho potápěče se používá čas podle hodin.": "“≠ profile” = the profiles don't match even after shifting (difference over {0}), you probably weren't together the whole time – the clock time is used for that diver.",
 "on-board {0} +": "on-board {0} +",

@@ -5,6 +5,7 @@ import { computerWarnings, deviatingCell, type CompWarn } from "./compwarn";
 import { co2BadRanges, co2Plausibility, co2Valid, dilVents, effortOf, gasDensity, o2RateWindows, workloadBase, type EffortBase } from "./effort";
 import { boProfile, type BoProfile } from "./bailout";
 import { has, type Dive, type Header } from "./dive";
+import { FLUSH_TOL, dilFlushes, flushBad, type Flush } from "./flush";
 import { scrubState, type FillSrc, type ScrubDive } from "./scrubber";
 import { ocSegments, ocSegText, type OcSeg } from "./ocswitch";
 import { numQ, uD, uP } from "./units";
@@ -21,6 +22,7 @@ export interface Summary {
   /** minuty ve vodě studenější než COLD_C a hlouběji než DEEP_M (zátěž vápna) */ coldMin?: number; deepMin?: number;
   /** úseky OC (bailout) v CC ponoru a odpověď potápěče (omyl / skutečný) */ oc?: OcSeg[]; ocAns?: "mistake" | "real";
   /** on-board lahev zavřená už od začátku (tlak v logu = hadice, ne lahev) */ o2Closed?: boolean; dilClosed?: boolean;
+  /** plné proplachy diluentem s kontrolou čidel (N5) */ flush?: Flush[];
 }
 /** Hranice zátěže vápna: studená voda (°C) a velká hloubka (m). */
 export const COLD_C = 8, DEEP_M = 40;
@@ -449,7 +451,7 @@ export function summarize(d: Dive): Summary {
     descMax: rates.length ? round(Math.max(...rates), 1) : 0, ascMax: rates.length ? round(-Math.min(...rates), 1) : 0,
     batVMin: Math.min(...s.bv), // deko = čas v dekompresní povinnosti nejvýš 3 m pod hloubkou zastávky (tam už odpočet běží); deko režim = celá doba s povinností
     decoMin: Math.round(idx.filter((i) => atStop(d, i)).length * (d.h.rateS || 5) / 60),
-    decoModeMin: Math.round(idx.filter((i) => s.stop[i] > 0).length * (d.h.rateS || 5) / 60), dilStart: firstNum(s.dil), dilEnd: lastNum(s.dil), o2Start: firstNum(s.o2p), o2End: lastNum(s.o2p), o2Closed: pressureAnalysis(s.t, s.o2p, d.h.diveTimeS).valve.some((v) => v.fromStart) || undefined, dilClosed: pressureAnalysis(s.t, s.dil, d.h.diveTimeS).valve.some((v) => v.fromStart) || undefined,
+    decoModeMin: Math.round(idx.filter((i) => s.stop[i] > 0).length * (d.h.rateS || 5) / 60), dilStart: firstNum(s.dil), dilEnd: lastNum(s.dil), o2Start: firstNum(s.o2p), o2End: lastNum(s.o2p), o2Closed: pressureAnalysis(s.t, s.o2p, d.h.diveTimeS).valve.some((v) => v.fromStart) || undefined, dilClosed: pressureAnalysis(s.t, s.dil, d.h.diveTimeS).valve.some((v) => v.fromStart) || undefined, flush: (() => { const f = dilFlushes(d); return f.length ? f : undefined; })(),
     dilUsed: [...new Set(s.o2.map((o, i) => `${o}/${s.he[i]}`))].join(", "),
     surfGF: sf.gf, shallowMin: sf.shallowMin, boP: boProfile(d, 30), oc: d.oc ? d.oc.segs : ocSegments(d), ocAns: d.oc?.ans,
     coldMin: Math.round(idx.filter((i) => s.depth[i] > 1 && s.temp[i] < COLD_C).length * (d.h.rateS || 5) / 60),
@@ -972,6 +974,7 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
     else if (cs.kind === "multi") out.push({ level: "warn", title: `Podezření na vadná čidla${cs.cells.length ? " " + list : ""}`, text: `Víc čidel se odchyluje, ${det}; do konce ponoru se nesrovnala. Zkontroluj čidla.` });
     else out.push({ level: "warn", title: `Podezření na nefunkční čidlo ${cs.kind.slice(1)}`, text: `Čidlo ${cs.kind.slice(1)} se odchyluje od ostatních – ${det}. Zkontroluj nebo vyměň čidlo.` });
   }
+  if (cc) out.push(...flushWarnings(dilFlushes(d)));
   const pl = co2Plausibility(d);
   if (pl && !pl.ok) out.push({ level: "warn", title: "Čidlo CO₂ nejspíš podhodnocuje", text: `Pod ${uD(20, String)} ukazovalo přesnou nulu ${pl.zeroPct} % času (oříznutá nula) – malé hodnoty CO₂ nevidí. Zkontroluj kalibraci; nízké hodnoty ber s rezervou.` });
   const ef = effortOf(d, th.co2Mbar, base);
@@ -999,6 +1002,28 @@ export function diveWarnings(d: Dive, sum: Summary, th: Thresholds, base?: Effor
     if (/při zanoření/.test(a.title)) { const r = d.s.t.findIndex((t, i) => t > 30 && d.s.ppo2[i] >= (th.po2Lo ?? 0.4)); a.blocks = [{ head: "", steps: [], from: 0, to: r > 0 ? d.s.t[r] : 300, chart: "po2" }]; }
     else if (/^Podezření na (vlhkost|vadná|nefunkční)/.test(a.title) && cs?.bands?.length) a.blocks = [{ head: "", steps: [], from: cs.bands[0].from, to: cs.bands[cs.bands.length - 1].to, chart: "po2" }];
     else if (/hustý plyn$/i.test(a.title)) { const g = gasDensity(d), lim = /Velmi/.test(a.title) ? 6.2 : 5.2; const i0 = g.findIndex((v) => v != null && v > lim); const i1 = g.length - 1 - [...g].reverse().findIndex((v) => v != null && v > lim); if (i0 >= 0) a.blocks = [{ head: "", steps: [], from: d.s.t[i0], to: d.s.t[i1], chart: "effort" }]; }
+  }
+  return out;
+}
+
+/** Výsledek proplachů diluentem (N5): čidlo mimo, všechna čidla mimo (diluent / kalibrace), nebo potvrzení, že sedí. */
+export function flushWarnings(fl: Flush[]): { level: "warn" | "info"; title: string; text: string; blocks?: AlertBlock[] }[] {
+  const out: { level: "warn" | "info"; title: string; text: string; blocks?: AlertBlock[] }[] = [];
+  const f2 = (v: number) => v.toLocaleString(LOC, { maximumFractionDigits: 2 });
+  const sg = (v: number) => (v > 0 ? "+" : "") + f2(v);
+  for (const f of fl) {
+    const head = `V ${tpt(f.t)} (${uD(f.depth, (n) => n.toLocaleString(LOC, { maximumFractionDigits: 1 }))}) plný proplach diluentem ${f.dil}: očekávané pO₂ ${f2(f.exp)} bar, počítač ${f2(f.comp)} bar, čidla ${f.cells.map((v) => (v == null ? "–" : f2(v))).join(" / ")} bar`;
+    const bad = f.dev.map((v, k) => (flushBad(v, f.exp) ? k + 1 : 0)).filter(Boolean);
+    const live = f.dev.filter((v): v is number => v != null);
+    const slow = f.lag.map((v, k) => (v != null && v >= 10 ? `čidlo ${k + 1} reagovalo o ~${v} s později` : "")).filter(Boolean);
+    const tail = slow.length ? ` ${slow.join(", ")} (rychlost odezvy se liší podle typu čidla).` : "";
+    const blocks: AlertBlock[] = [{ head: "", steps: [], from: Math.max(0, f.t - 30), to: f.t + 60, chart: "po2" }];
+    if (bad.length && bad.length === live.length && live.every((v) => Math.sign(v) === Math.sign(live[0])))
+      out.push({ level: "warn", title: "Proplach diluentem: všechna čidla mimo", text: `${head}. Všechna čidla se odchylují stejným směrem (${live.map(sg).join(" / ")} bar) – nejspíš je v počítači nastavený jiný diluent, než byl v lahvi, nebo jde o chybu kalibrace. Ověř analýzu diluentu a kalibraci.${tail}`, blocks });
+    else if (bad.length)
+      out.push({ level: "warn", title: `Proplach diluentem: ${bad.length > 1 ? `čidla ${bad.join(" a ")}` : `čidlo ${bad[0]}`} mimo`, text: `${head}. Odchylka ${bad.map((k) => `čidla ${k} ${sg(f.dev[k - 1]!)} bar`).join(", ")} (hranice ${f2(FLUSH_TOL.bar)} bar a ${Math.round(FLUSH_TOL.rel * 100)} %) – čidlo při známém pO₂ neukazuje správně. Zkontroluj ho (stáří, linearita), případně vyměň.${tail}`, blocks });
+    else
+      out.push({ level: "info", title: "Proplach diluentem: čidla sedí", text: `${head}. Odchylky ${live.map(sg).join(" / ")} bar – v toleranci.${tail}`, blocks });
   }
   return out;
 }

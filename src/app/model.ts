@@ -151,16 +151,18 @@ export interface Computer { id: string; model: string; buddyId?: string; primary
   /** model rebreatheru (určuje baterie v hlavě) */ ccr?: CcrModel;
   /** změny u jednotlivých ponorů */ dives?: Record<string, { rig?: Rig; supplyO2?: number }>; updated: number }
 
-export const META_V = 37;
+export const META_V = 38;
 
 /** Model rebreatheru – kolik baterií má hlava, jakého typu a co napájí. */
 export type CcrModel = "xccr" | "flex2" | "fx" | "jj" | "tp" | "other";
 export interface HeadBat { pos: 1 | 2; role?: string; /** krátce na dlaždici */ short?: string; type?: string }
-export const CCR_MODELS: { id: CcrModel; label: string; bats: HeadBat[]; note?: string }[] = [
-  { id: "xccr", label: "X-CCR (iQsub)", bats: [{ pos: 1, role: "solenoid", type: "Li-Ion 3,7 V 18650" }, { pos: 2, role: "HUD a výstup pO₂", short: "HUD", type: "Li-Ion 3,7 V 18650" }] },
+/** Scrubber výrobce: náplň (kg) a výdrž podle EN 14143 (min; 1,6 l/min CO₂, 40 l/min, 4 °C) a zdroj údaje. */
+export interface ScrubSpec { kg: number; enMin: number; src: string }
+export const CCR_MODELS: { id: CcrModel; label: string; bats: HeadBat[]; note?: string; scrub?: ScrubSpec }[] = [
+  { id: "xccr", label: "X-CCR (iQsub)", bats: [{ pos: 1, role: "solenoid", type: "Li-Ion 3,7 V 18650" }, { pos: 2, role: "HUD a výstup pO₂", short: "HUD", type: "Li-Ion 3,7 V 18650" }], scrub: { kg: 3.3, enMin: 240, src: "manuál X-CCR 2017 (EN 14143:2013)" } },
   { id: "flex2", label: "FLEX2 (iQsub)", bats: [{ pos: 1, role: "solenoid", type: "Li-Ion 18500" }, { pos: 2, role: "HUD a výstup pO₂", short: "HUD", type: "Li-Ion 18500" }] },
   { id: "fx", label: "FX CCR (iQsub)", bats: [{ pos: 1, role: "elektronika, solenoid a HUD", short: "vše" }], note: "Bateriový kontejner na kabelu – typ baterií neznáme (?)." },
-  { id: "jj", label: "JJ-CCR", bats: [{ pos: 1 }, { pos: 2 }], note: "Typ a funkce baterií neznáme (?)." },
+  { id: "jj", label: "JJ-CCR", bats: [{ pos: 1 }, { pos: 2 }], note: "Typ a funkce baterií neznáme (?).", scrub: { kg: 2.3, enMin: 180, src: "axiální scrubber, EN 14143:2003" } },
   { id: "tp", label: "Tres Presidentes (pSCR)", bats: [], note: "Bez elektroniky – žádné baterie v hlavě." },
   { id: "other", label: "Jiný", bats: [{ pos: 1 }, { pos: 2 }] },
 ];

@@ -565,21 +565,33 @@ export function GasChips({ mixes }: { mixes: string[] }) {
 const fmtL = (l: number) => `${uV(l, (n) => String(Math.round(n)))}`;
 
 /** Osobní rychlost spotřeby O₂ (l/min) z ponorů se známou spotřebou: měřený tlak on-board lahve nebo zadaná externí lahev. */
-export function personalO2Rate(metas: Meta[], notes: Record<string, DiveNote>, cylO2: number): { lo: number; hi: number; n: number } | null {
+export function personalO2Rate(metas: Meta[], notes: Record<string, DiveNote>, cylO2: number): { lo: number; hi: number; n: number; med: number } | null {
   const rates: number[] = [];
   for (const m of metas) {
     const min = m.h.diveTimeS / 60;
     if (min < 15) continue;
-    const n = notes[m.id];
-    const ob = obUse("o2", m, n);
-    const own = ob ? ob.bar * cylO2 : 0;
-    const ext = prepExt("o2", m, n).reduce((a, e) => a + Math.max(0, e.start! - e.end!) * e.vol, 0);
-    // on-board lahev musí být měřená (nebo zadaná) celý ponor bez externího plynu, nebo musí být zadaná externí lahev
-    if ((own && !(ob?.src === "log" && m.sum.o2Use.ext.length)) || ext) rates.push((own + ext) / min);
+    const l = measuredO2L(m, notes[m.id], cylO2);
+    if (l != null) rates.push(l / min);
   }
   const ok = rates.filter((r) => r > 0.4 && r < 3);
   if (ok.length < 2) return null;
-  return { lo: Math.min(...ok) * 0.95, hi: Math.max(...ok) * 1.05, n: ok.length };
+  const so = [...ok].sort((a, b) => a - b);
+  return { lo: Math.min(...ok) * 0.95, hi: Math.max(...ok) * 1.05, n: ok.length, med: so[so.length >> 1] };
+}
+
+/** Změřená spotřeba O₂ ponoru (l): on-board lahev měřená (nebo zadaná) celý ponor bez externího plynu, nebo zadaná externí lahev; jinak null. */
+export function measuredO2L(m: Meta, n: DiveNote | undefined, cylO2: number): number | null {
+  const ob = obUse("o2", m, n);
+  const own = ob ? ob.bar * cylO2 : 0;
+  const ext = prepExt("o2", m, n).reduce((a, e) => a + Math.max(0, e.start! - e.end!) * e.vol, 0);
+  return (own && !(ob?.src === "log" && m.sum.o2Use.ext.length)) || ext ? own + ext : null;
+}
+
+/** Spotřeba O₂ ponoru pro zátěž vápna: změřená, jinak odhad z doby (medián osobní rychlosti, bez ní 1,15 l/min – střed 0,8–1,5). */
+export function diveO2Load(m: Meta, n: DiveNote | undefined, cylO2: number, rate: { med: number } | null): { o2L: number; measured: boolean } {
+  const l = measuredO2L(m, n, cylO2), min = m.h.diveTimeS / 60;
+  if (l != null && l / Math.max(1, min) > 0.3 && l / Math.max(1, min) < 4) return { o2L: l, measured: true };
+  return { o2L: min * (rate ? rate.med : 1.15), measured: false };
 }
 
 /** Úbytek on-board lahve: z logu (otevřená lahev, spolehlivý tlak), jinak ručně zadaný tlak před a po ponoru. */

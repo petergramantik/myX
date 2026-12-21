@@ -8,6 +8,8 @@ import { answerCellPrompt, deleteCell, localNow, saveCell, saveSettings, toast }
 import { CO2_SUSPECT, co2RecalAfter, co2State, type Cell, type Meta } from "../app/model";
 import { Card, fmtDate, go, num, useStore } from "./common";
 import { LineChart } from "./Chart";
+import { flushBad } from "../core/flush";
+import { uD } from "../core/units";
 
 const DAY = 86400;
 const isoOf = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
@@ -370,6 +372,7 @@ export function CellsScreen({ pos, install }: { pos?: number; install?: string }
       {!pos && <Card title="Kalibrace čidel O₂"><O2CalBox c={c} /></Card>}
       {[1, 2, 3].filter((x) => !pos || x === pos).map((p) => <CellPosition key={p} pos={p as 1 | 2 | 3} c={c} metas={st.metas} install={p === pos ? install : undefined} />)}
       {pos && <button className="btn" onClick={() => go({ t: "cells" })}>Zobrazit všechny pozice</button>}
+      <FlushCard pos={pos} />
       <Card title="Jak se stav čidla počítá">
         <ul className="small">
           <li>Citlivost v mV/bar = mV čidla ÷ pO₂ podle řídicí jednotky, medián přes ponor. Ekvivalent na vzduchu = × 0,21.</li>
@@ -377,6 +380,7 @@ export function CellsScreen({ pos, install }: { pos?: number; install?: string }
           <li>Current limiting: čidlo při pO₂ nad 1,15 bar ukazuje vůči průměru méně než při 0,5–1,0 bar (pod {st.lb.settings.th.cellLinWarn} = podezření).</li>
           <li>Stáří: varování po životnosti čidla (výchozí {st.lb.settings.th.cellLifeM} měsíců), výměna po {st.lb.settings.th.cellMaxM} měsících od instalace nebo výroby.</li>
           <li>Výměna se pozná podle skoku citlivosti nahoru o 10 % a víc, kalibrace podle malého posunu u aspoň dvou čidel.</li>
+          <li>Proplach diluentem: po plném proplachu smyčky má pO₂ odpovídat diluentu (FO₂ × okolní tlak). Bere se jen proplach, kdy pO₂ rychle dojde k hodnotě diluentu beze změny hloubky (a s poklesem tlaku diluentu, je-li v logu); částečný proplach se nedá odlišit od vadného čidla, proto se vynechá. Čidlo mimo = odchylka aspoň 0,1 bar a 10 %.</li>
         </ul>
       </Card>
     </div>
@@ -474,5 +478,27 @@ function CellForm({ init, c, onDone }: { init: Partial<Cell>; c: ReturnType<type
         {f.id && <button className="btn danger" onClick={async () => { if (await ask("Smazat záznam o čidle?")) { await deleteCell(f.id!); onDone(); } }}>Smazat</button>}
       </div>
     </div>
+  );
+}
+
+/** N5: přehled plných proplachů diluentem napříč ponory (nejnovější nahoře). */
+function FlushCard({ pos }: { pos?: number }) {
+  const st = useStore();
+  const rows = st.metas.flatMap((m) => (m.sum.flush || []).map((f) => ({ m, f }))).reverse();
+  const f2 = (v: number) => v.toLocaleString(LOC, { maximumFractionDigits: 2 });
+  const show = [0, 1, 2].filter((k) => !pos || k === pos - 1);
+  return (
+    <Card title="Kontrola proplachem diluentem">
+      {!rows.length ? <p className="muted small">Zatím žádný plný proplach diluentem v ponorech. Při proplachu smyčky (např. diluent flush při podezření na čidla) se tu ukáže, jestli čidla sedí na známé hodnotě.</p> : <>
+        <table className="stats-t small">
+          <thead><tr><th>Ponor</th><th>Hloubka</th><th>Očekávané</th>{show.map((k) => <th key={k}>Č{k + 1}</th>)}</tr></thead>
+          <tbody>{rows.slice(0, 12).map(({ m, f }, i) => <tr key={m.id + i} className="link" onClick={() => go({ t: "dive", id: m.id })}>
+            <td>{fmtDate(m.start)}</td><td>{uD(f.depth, num)}</td><td>{f2(f.exp)}</td>
+            {show.map((k) => { const v = f.cells[k], d = f.dev[k]; return <td key={k} className={flushBad(d, f.exp) ? "c-bad" : d != null && Math.abs(d) >= 0.05 ? "c-warn" : ""}>{v == null ? "–" : `${f2(v)} (${d! > 0 ? "+" : ""}${f2(d!)})`}</td>; })}
+          </tr>)}</tbody>
+        </table>
+        <p className="note">pO₂ v bar, v závorce odchylka od diluentu. Červeně čidlo mimo (0,1 bar a 10 %), žlutě odchylka nad 0,05 bar. Klepnutím otevřeš ponor.</p>
+      </>}
+    </Card>
   );
 }

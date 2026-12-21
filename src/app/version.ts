@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50-dev.2";
+export const APP_VERSION = "1.50-dev.3";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.50-dev.3", date: "2026-12-21", title: "Kontrola čidel proplachem a scrubber podle zátěže", items: [
+    "Proplach diluentem: po plném proplachu smyčky reLog porovná čidla s hodnotou diluentu v dané hloubce – upozornění u ponoru a tabulka na obrazovce čidel.",
+    "Scrubber: pod časovačem šrafovaný pruh „podle zátěže“ – CO₂ ze spotřeby O₂ proti kapacitě vápna podle testu výrobce (EN 14143). Jen odhad vedle časovače.",
+  ] },
   { version: "1.50-dev.2", date: "2026-12-21", title: "Imperiální jednotky", items: [
     "Nastavení → Zobrazení → Jednotky: metrické nebo imperiální (ft, psi, °F, cuft, lb). Převádí se texty, upozornění, grafy i zadávání tlaků a hloubek; uložená data zůstávají metrická.",
     "pO₂ a parciální tlaky (bar), CO₂ (mbar), hustota plynu (g/l) a objem lahve (l) zůstávají v původních jednotkách.",
