@@ -1,6 +1,12 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Životopis: výběr položek jako kompaktní přepínací štítky ve skupinách (Obsah, Certifikace, Výstroj, Pojištění a kontakt); nevyplněné položky se neukazují.": "CV: item selection as compact toggle chips in groups (Content, Certifications, Equipment, Insurance and contact); empty items are hidden.",
+"Životopis: pojištění a kontakt pro případ nouze ve dvou sloupcích vedle sebe – víc místa pro fotky karet (dvě řady).": "CV: insurance and emergency contact in two columns side by side – more room for card photos (two rows).",
+"Obsah": "Content",
+"Statistiky": "Statistics",
+"Č. pojistky": "Policy no.",
+"Pojištění a kontakt": "Insurance and contact",
 "Profilová fotka": "Profile photo",
 "Fotka karty": "Card photo",
 "Posuň fotku prstem, zvětšení sevřením prstů nebo posuvníkem.": "Move the photo with a finger, zoom with a pinch or the slider.",
@@ -1847,6 +1853,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Životopis: kompaktní výběr a dva sloupce": "CV: compact selection and two columns",
 "Profil: výřez fotek, rozbalovací části, ponory před reLogem": "Profile: photo crop, collapsible sections, dives before reLog",
 "Profil a potápěčský životopis": "Profile and diver CV",
 "Zvýraznění položky legendy": "Legend item highlight",
@@ -2017,6 +2024,7 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Počet ponorů {0}": "Number of dives {0}",
 "V reLogu máš {0} ponorů, z toho {1} na CCR ({2} h). Ponory před reLogem se k nim připočtou.": "You have {0} dives in reLog, of which {1} on CCR ({2} h). Dives before reLog are added to them.",
 "Počet ponorů ({0}{1})": "Number of dives ({0}{1})",
 ", z toho CCR {0}": ", of which CCR {0}",

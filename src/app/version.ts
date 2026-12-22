@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51-dev.2";
+export const APP_VERSION = "1.51-dev.3";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51-dev.3", date: "2026-12-22", title: "Životopis: kompaktní výběr a dva sloupce", items: [
+    "Životopis: výběr položek jako kompaktní přepínací štítky ve skupinách (Obsah, Certifikace, Výstroj, Pojištění a kontakt); nevyplněné položky se neukazují.",
+    "Životopis: pojištění a kontakt pro případ nouze ve dvou sloupcích vedle sebe – víc místa pro fotky karet (dvě řady).",
+  ] },
   { version: "1.51-dev.2", date: "2026-12-22", title: "Profil: výřez fotek, rozbalovací části, ponory před reLogem", items: [
     "Profil: úprava výřezu fotky – profilová v kolečku, karta certifikace v obdélníku se zaoblenými rohy; posun prstem, zvětšení sevřením prstů nebo posuvníkem. Klepnutím na fotku: Upravit výřez, Změnit, Smazat.",
     "Profil: všechny části jsou rozbalovací (Bio, Certifikace, Pojištění, Počet ponorů, Kontakt pro případ nouze, Výstroj, Životopis, Sdílet profil) se souhrnem v záhlaví.",

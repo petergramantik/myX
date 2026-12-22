@@ -8,7 +8,7 @@ import { imgOf } from "../app/photo";
 import { imperial } from "../core/units";
 
 export const CV_W = 1240, CV_H = 1754; // A4 při 150 dpi
-const M = 90, FOOT = 280;
+const M = 90, LG = 170, FOOT = 50 + LG + 20;
 const C = { fg: "#14202e", muted: "#5d6b7c", accent: "#0277bd", line: "#d5dde6", soft: "#eef4f9" };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
@@ -101,42 +101,55 @@ export async function renderCv(p: Profile, o: ReturnType<typeof cvDefaults>): Pr
     txt(g, L.dives, bx + badgeW / 2, by + 120, 26, C.muted, 600, "center");
     if (dt.ccr) txt(g, `${L.ofCcr} ${fmtDives(dt.ccr, p.divesMode)}`, bx + badgeW / 2, by + 156, 23, C.fg, 600, "center");
   }
-  y += Math.max(ph ? 236 : 190, badgeW ? (dt.ccr ? 178 : 150) + 44 : 0);
+  y += Math.max(ph ? 226 : 180, badgeW ? (dt.ccr ? 178 : 150) + 44 : 0);
 
   // bio
   const bio = o.bio ? (o.lang === "en" && p.bioEn?.trim()) || p.bio?.trim() : "";
   if (bio) {
-    const lines = wrap(g, bio, 29, CV_W - 2 * M, 7);
-    for (const l of lines) { txt(g, l, M, y + 29, 29, C.fg); y += 42; }
-    y += 18;
+    const lines = wrap(g, bio, 27, CV_W - 2 * M, 7);
+    for (const l of lines) { txt(g, l, M, y + 27, 27, C.fg); y += 39; }
+    y += 10;
   }
 
-  const section = (title: string) => {
-    y += 18;
-    txt(g, title.toUpperCase(), M, y + 26, 24, C.accent, 700);
-    g.fillStyle = C.line; g.fillRect(M, y + 40, CV_W - 2 * M, 2);
-    y += 66;
+  // nadpis části: 12 + 54 px
+  const head = (title: string, x: number, w: number, yy: number) => {
+    txt(g, title.toUpperCase(), x, yy + 36, 22, C.accent, 700);
+    g.fillStyle = C.line; g.fillRect(x, yy + 48, w, 2);
   };
-  const kv = (k: string, v: string, size = 27) => {
-    txt(g, k, M, y + size, size, C.muted, 600);
-    g.font = `600 ${size}px ${FONT}`;
-    const kw = Math.max(250, g.measureText(k).width + 30);
-    txt(g, fit(g, v, size, 400, CV_W - 2 * M - kw), M + kw, y + size, size, C.fg);
-    y += size + 16;
+  const section = (title: string) => { head(title, M, CV_W - 2 * M, y); y += 66; };
+  /** Části ve sloupcích vedle sebe (Statistiky | Výstroj, Pojištění | Kontakt); řádek bez popisku = tučně. */
+  type Col = [string, [string, string][]];
+  const ROW = 40;
+  const colsH = (cols: Col[]) => (cols.length ? 66 + ROW * Math.max(...cols.map(([, r]) => r.length)) : 0);
+  const drawCols = (cols: Col[]) => {
+    if (!cols.length) return;
+    const gap = 50, w = cols.length > 1 ? (CV_W - 2 * M - gap) / 2 : CV_W - 2 * M;
+    cols.forEach(([title, rows], ci) => {
+      const x = M + ci * (w + gap);
+      head(title, x, w, y);
+      let yy = y + 66;
+      const kw = Math.max(0, ...rows.map(([k]) => { g.font = `600 23px ${FONT}`; return k ? g.measureText(k).width + 18 : 0; }));
+      for (const [k, v] of rows) {
+        if (!k) txt(g, fit(g, v, 26, 700, w), x, yy + 26, 26, C.fg, 700);
+        else { txt(g, k, x, yy + 26, 23, C.muted, 600); txt(g, fit(g, v, 25, 400, w - kw), x + kw, yy + 26, 25, C.fg); }
+        yy += ROW;
+      }
+    });
+    y += colsH(cols);
   };
 
   // certifikace
   if (certs.length) {
     section(L.certs);
     for (const x of certs) {
-      txt(g, fit(g, x.agency, 28, 700, 170), M, y + 28, 28, C.fg, 700);
+      txt(g, fit(g, x.agency, 26, 700, 170), M, y + 27, 26, C.fg, 700);
       const right = [x.date ? fmtDate(x.date, o.lang) : "", o.nums && x.num ? `${L.card} ${x.num}` : ""].filter(Boolean).join(" · ");
-      g.font = `400 24px ${FONT}`;
+      g.font = `400 22px ${FONT}`;
       const rw = right ? g.measureText(right).width : 0;
       const lvl = x.level + (x.unit ? ` (${x.unit})` : "") + (x.until ? ` · ${L.until} ${fmtDate(x.until, o.lang)}` : "");
-      txt(g, fit(g, lvl, 28, 400, CV_W - 2 * M - 190 - rw - 20), M + 190, y + 28, 28, C.fg);
-      if (right) txt(g, right, CV_W - M, y + 28, 24, C.muted, 400, "right");
-      y += 46;
+      txt(g, fit(g, lvl, 26, 400, CV_W - 2 * M - 190 - rw - 20), M + 190, y + 27, 26, C.fg);
+      if (right) txt(g, right, CV_W - M, y + 27, 22, C.muted, 400, "right");
+      y += 38;
     }
   }
 
@@ -145,7 +158,15 @@ export async function renderCv(p: Profile, o: ReturnType<typeof cvDefaults>): Pr
   const gear = o.gear.filter((k) => p.gear?.[k]?.trim());
   const insOk = o.ins && !!(p.ins?.provider || p.ins?.until);
   const iceOk = o.ice && !!(p.ice?.name || p.ice?.phone);
-  const restH = (st ? 150 : 0) + (gear.length ? 84 + gear.length * 43 : 0) + (insOk ? 84 + 45 + 43 * ((p.ins?.until ? 1 : 0) + (o.insNum && p.ins?.num ? 1 : 0) + (p.ins?.phone ? 1 : 0)) : 0) + (iceOk ? 127 : 0);
+  // spodní části ve dvou blocích po dvou sloupcích
+  const dep = st ? (imperial() ? `${Math.round(st.maxD * 3.28084)} ft` : `${Math.round(st.maxD)} m`) : "";
+  const stRows: [string, string][] = st ? [...(badgeW ? [] : [[L.total, fmtDives(st.n, p.divesMode)] as [string, string]]), ...(st.ccrH > 0 ? [[L.ccrH, `${Math.round(st.ccrH)} ${L.h}`] as [string, string]] : []), [L.decoN, String(st.deco)], [L.maxD, dep]] : [];
+  const gearRows: [string, string][] = gear.map((k) => [o.lang === "cs" ? GEAR_LBL[k] : GEAR_EN[k], p.gear![k]!.trim()]);
+  const insRows: [string, string][] = insOk ? [...(p.ins?.provider ? [["", p.ins.provider] as [string, string]] : []), ...(p.ins?.until ? [[L.until, fmtDate(p.ins.until, o.lang)] as [string, string]] : []), ...(o.insNum && p.ins?.num ? [[L.policy, p.ins.num] as [string, string]] : []), ...(p.ins?.phone ? [[L.hotline, p.ins.phone] as [string, string]] : [])] : [];
+  const iceRows: [string, string][] = iceOk ? [...(p.ice?.name ? [["", p.ice.name] as [string, string]] : []), ...(p.ice?.phone ? [[L.phone, p.ice.phone] as [string, string]] : [])] : [];
+  const blk1 = ([[L.stats, stRows], [L.gear, gearRows]] as Col[]).filter(([, r]) => r.length);
+  const blk2 = ([[L.ins, insRows], [L.ice, iceRows]] as Col[]).filter(([, r]) => r.length);
+  const restH = colsH(blk1) + colsH(blk2);
 
   // fotky karet zaškrtnutých certifikací
   const pics = o.photos ? certs.filter((x) => x.photo) : [];
@@ -170,32 +191,11 @@ export async function renderCv(p: Profile, o: ReturnType<typeof cvDefaults>): Pr
     }
   }
 
-  if (st) {
-    section(L.stats);
-    const dep = imperial() ? `${Math.round(st.maxD * 3.28084)} ft` : `${Math.round(st.maxD)} m`;
-    const items: [string, string][] = [...(badgeW ? [] : [[L.total, fmtDives(st.n, p.divesMode)] as [string, string]]), ...(st.ccrH > 0 ? [[L.ccrH, `${Math.round(st.ccrH)} ${L.h}`] as [string, string]] : []), [L.decoN, String(st.deco)], [L.maxD, dep]];
-    const w = (CV_W - 2 * M) / items.length;
-    items.forEach(([k, v], i) => { txt(g, v, M + i * w, y + 40, 40, C.fg, 700); txt(g, k, M + i * w, y + 74, 22, C.muted, 600); });
-    y += 84;
-  }
-  if (gear.length) {
-    section(L.gear);
-    for (const k of gear) kv(o.lang === "cs" ? GEAR_LBL[k] : GEAR_EN[k], p.gear![k]!.trim());
-  }
-  if (insOk) {
-    section(L.ins);
-    if (p.ins?.provider) { txt(g, fit(g, p.ins.provider, 29, 700, CV_W - 2 * M), M, y + 29, 29, C.fg, 700); y += 45; }
-    if (p.ins?.until) kv(L.until, fmtDate(p.ins.until, o.lang));
-    if (o.insNum && p.ins?.num) kv(L.policy, p.ins.num);
-    if (p.ins?.phone) kv(L.hotline, p.ins.phone);
-  }
-  if (iceOk) {
-    section(L.ice);
-    kv(p.ice!.name || L.phone, p.ice!.phone || "");
-  }
+  drawCols(blk1);
+  drawCols(blk2);
 
   // patička: logo reLogu vpravo dole, vlevo od něj adresa a datum
-  const LG = 200, logo = await imgOf("icons/icon-512.png");
+  const logo = await imgOf("icons/icon-512.png");
   if (logo) g.drawImage(logo, CV_W - M - LG, CV_H - 50 - LG, LG, LG);
   const fy = CV_H - 50 - LG / 2, fx = CV_W - M - (logo ? LG + 30 : 0);
   g.fillStyle = C.line; g.fillRect(M, fy, fx - M, 2);

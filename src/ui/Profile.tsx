@@ -219,9 +219,11 @@ function CvBody({ p }: { p: Profile }) {
     return () => { live = false; clearTimeout(t); };
   }, [key]);
   const certs = p.certs || [], dt = diveTotals(p);
-  const chk = (label: string, on: boolean, f: (v: boolean) => void, dis = false, cls = "") => (
-    <label className={cls}><input type="checkbox" checked={on && !dis} disabled={dis} onChange={(e) => f(e.target.checked)} />{label}</label>
-  );
+  /** Přepínací štítek; nedostupná položka se nezobrazí. */
+  const chip = (label: string, on: boolean, f: (v: boolean) => void, show = true) => show
+    ? <button key={label} className={"chip" + (on ? " on" : "")} onClick={() => f(!on)}>{label}</button> : null;
+  const insOk = !!(p.ins?.provider || p.ins?.until), iceOk = !!(p.ice?.name || p.ice?.phone);
+  const gearKeys = (["ccr", "tech", "rec"] as const).filter((k) => p.gear?.[k]?.trim());
   return (
     <>
         <div className="seg">
@@ -229,19 +231,35 @@ function CvBody({ p }: { p: Profile }) {
           <button className={o.lang === "en" ? "on" : ""} onClick={() => set({ lang: "en" })}>English</button>
         </div>
         <div className="cv-opts">
-          {chk("Fotka", o.photo, (v) => set({ photo: v }), !p.photo)}
-          {chk("Bio", o.bio, (v) => set({ bio: v }), !(p.bio?.trim() || p.bioEn?.trim()))}
-          {certs.length > 0 && <b>Certifikace</b>}
-          {certs.map((c) => chk(`${c.agency} ${c.level}`, o.certs.includes(c.id), (v) => set({ certs: v ? certs.filter((x) => x.id === c.id || o.certs.includes(x.id)).map((x) => x.id) : o.certs.filter((x) => x !== c.id) }), false, "sub"))}
-          {certs.length > 0 && chk("Čísla karet", o.nums, (v) => set({ nums: v }))}
-          {certs.some((c) => c.photo) && chk("Fotky karet", o.photos, (v) => set({ photos: v }))}
-          {chk(`Počet ponorů (${fmtDives(dt.total, p.divesMode)}${dt.ccr ? `, z toho CCR ${fmtDives(dt.ccr, p.divesMode)}` : ""})`, o.dives, (v) => set({ dives: v }), !dt.total)}
-          {chk("Statistiky z reLogu (hodiny na CCR, dekompresní ponory, max. hloubka)", o.stats, (v) => set({ stats: v }), !ownMetas().length)}
-          <b>Výstroj</b>
-          {(["ccr", "tech", "rec"] as const).map((k) => chk(GEAR_LBL[k], o.gear.includes(k), (v) => set({ gear: v ? [...o.gear, k] : o.gear.filter((x) => x !== k) }), !p.gear?.[k]?.trim(), "sub"))}
-          {chk("Pojištění", o.ins, (v) => set({ ins: v }), !(p.ins?.provider || p.ins?.until))}
-          {chk("Číslo pojistky", o.insNum, (v) => set({ insNum: v }), !o.ins || !p.ins?.num, "sub")}
-          {chk("Kontakt pro případ nouze", o.ice, (v) => set({ ice: v }), !(p.ice?.name || p.ice?.phone))}
+          <small>Obsah</small>
+          <div className="chips">
+            {chip("Fotka", o.photo, (v) => set({ photo: v }), !!p.photo)}
+            {chip("Bio", o.bio, (v) => set({ bio: v }), !!(p.bio?.trim() || p.bioEn?.trim()))}
+            {chip(`Počet ponorů ${fmtDives(dt.total, p.divesMode)}`, o.dives, (v) => set({ dives: v }), dt.total > 0)}
+            {chip("Statistiky", o.stats, (v) => set({ stats: v }), ownMetas().length > 0)}
+          </div>
+          {certs.length > 0 && <>
+            <small>Certifikace</small>
+            <div className="chips">
+              {certs.map((c) => chip(`${c.agency} ${c.level}`.trim(), o.certs.includes(c.id), (v) => set({ certs: v ? certs.filter((x) => x.id === c.id || o.certs.includes(x.id)).map((x) => x.id) : o.certs.filter((x) => x !== c.id) })))}
+            </div>
+            <div className="chips">
+              {chip("Čísla karet", o.nums, (v) => set({ nums: v }), certs.some((c) => c.num))}
+              {chip("Fotky karet", o.photos, (v) => set({ photos: v }), certs.some((c) => c.photo))}
+            </div>
+          </>}
+          {gearKeys.length > 0 && <>
+            <small>Výstroj</small>
+            <div className="chips">{gearKeys.map((k) => chip(GEAR_LBL[k], o.gear.includes(k), (v) => set({ gear: v ? [...o.gear, k] : o.gear.filter((x) => x !== k) })))}</div>
+          </>}
+          {(insOk || iceOk) && <>
+            <small>Pojištění a kontakt</small>
+            <div className="chips">
+              {chip("Pojištění", o.ins, (v) => set({ ins: v }), insOk)}
+              {chip("Č. pojistky", o.insNum && o.ins, (v) => set({ insNum: v, ...(v ? { ins: true } : {}) }), insOk && !!p.ins?.num)}
+              {chip("Kontakt pro případ nouze", o.ice, (v) => set({ ice: v }), iceOk)}
+            </div>
+          </>}
         </div>
         {prev ? <img className="cv-prev" src={prev} alt="" style={{ aspectRatio: `${CV_W} / ${CV_H}` }} /> : <p className="muted">Kreslím náhled…</p>}
         <div className="row">
