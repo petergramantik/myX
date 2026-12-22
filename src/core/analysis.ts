@@ -6,7 +6,7 @@ import { co2BadRanges, co2Plausibility, co2Valid, dilVents, effortOf, gasDensity
 import { boProfile, type BoProfile } from "./bailout";
 import { has, type Dive, type Header } from "./dive";
 import { FLUSH_TOL, dilFlushes, flushBad, type Flush } from "./flush";
-import { scrubState, type FillSrc, type ScrubDive } from "./scrubber";
+import { scrubPctLevel, scrubState, type FillSrc, type ScrubDive } from "./scrubber";
 import { ocSegments, ocSegText, type OcSeg } from "./ocswitch";
 import { numQ, uD, uP } from "./units";
 
@@ -725,7 +725,8 @@ export function alerts(hs: Header[], nowLocal: number, th: Thresholds, manualFil
   const sc = scrubState(sorted.map((h) => scrubDiveOf(h)), manualList(manualFill), nowLocal);
   if (sc) {
     const { total, left, pct, fill } = sc;
-    if (pct <= th.scrubPct) out.push({ kind: "scrubber", level: pct <= 20 ? "bad" : "warn", title: "Scrubber za polovinou", text: `Zbývá ${hm(left)} ze ${hm(total)} (${pct} %).` });
+    const lv = scrubPctLevel(pct, th.scrubPct);
+    if (lv !== "ok") out.push({ kind: "scrubber", level: lv, title: th.scrubPct === 50 ? "Scrubber za polovinou" : `Scrubber pod ${th.scrubPct} %`, text: `Zbývá ${hm(left)} ze ${hm(total)} (${pct} %).` });
     if (fill && left < total) {
       const days = Math.floor((nowLocal - fill) / DAY);
       if (days >= th.scrubDays) out.push({ kind: "scrubber", level: "warn", title: "Sorbent příliš starý", text: `Náplň od ${fmtDate(fill)} – už ${days} dní. Zvaž výměnu i přes zbývajících ${hm(left)}.` });

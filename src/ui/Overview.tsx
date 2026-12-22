@@ -1,7 +1,7 @@
 import { backupDue, changedSinceBackup, doBackup, lastBackup } from "../app/backup";
 import { DEC, LOC } from "../app/i18n";
 import { manualFills, scrubDiveOfMeta, scrubMetas, sorbInfo } from "../app/scrub";
-import { scrubBatches } from "../core/scrubber";
+import { scrubBatches, scrubPctLevel } from "../core/scrubber";
 import { LoadBar, scrubLoadOf } from "./Scrub";
 import { isCC } from "../core/rig";
 import { useEffect, useRef, useState } from "react";
@@ -38,10 +38,11 @@ export function ImportButton({ label = "Importovat export ze Shearwater Cloud" }
   );
 }
 
-/** Úroveň dlaždice scrubberu: čas pod polovinou nebo starý sorbent = oranžová, poslední čtvrtina = červená. */
-function scrubLevel(sc: NonNullable<ReturnType<typeof scrubberInfo>>, scrubDays: number) {
+/** Úroveň dlaždice scrubberu: stejná stupnice jako varování (A159) – pod nastaveným prahem nebo starý sorbent oranžová, pod 20 % červená. */
+function scrubLevel(sc: NonNullable<ReturnType<typeof scrubberInfo>>, scrubDays: number, scrubPct: number) {
   const old = sc.days != null && sc.days >= scrubDays;
-  const timeLvl = sc.pct <= 25 ? "bad" : sc.pct <= 50 || old ? "warn" : "ok";
+  const p = scrubPctLevel(sc.pct, scrubPct);
+  const timeLvl = p === "bad" ? "bad" : p === "warn" || old ? "warn" : "ok";
   return { old, timeLvl, ageLvl: old ? "warn" : "ok", lvl: timeLvl === "bad" ? "bad" : timeLvl === "warn" || old || sc.resetMissed ? "warn" : "ok" };
 }
 
@@ -75,7 +76,7 @@ function Motto() {
   const sch = scrubMetas(st.metas).metas.map((m) => m.h);
   const sc = sch.length ? scrubberInfo(sch, localNow(), st.lb.settings.th, st.guest ? null : manualFills(st.lb.settings)) : null;
   const lv: string[] = [];
-  if (sc) lv.push(scrubLevel(sc, st.lb.settings.th.scrubDays).lvl);
+  if (sc) lv.push(scrubLevel(sc, st.lb.settings.th.scrubDays, st.lb.settings.th.scrubPct).lvl);
   if (c.ccr.length && ccH.length) c.status.forEach((s) => lv.push(s.level));
   b.petrelAlerts.forEach((a) => lv.push(a.level));
   b.head.forEach((x) => x.reasons.length && lv.push(x.suspect ? "bad" : "warn"));
@@ -93,7 +94,7 @@ function ManualScrubTile() {
   const ri = rigInfo(last.h.serial, last.id, last.h);
   if (!ri.rig || ri.rig === "OC") return null;
   const cfg = computerCfg(last.h.serial), fill = cfg?.scrubFill, lim = cfg?.scrubMin;
-  const used = fill ? st.metas.filter((m) => m.h.serial === last.h.serial && m.start >= fill - 43200).reduce((a, m) => a + m.h.diveTimeS, 0) / 60 : null;
+  const used = fill ? st.metas.filter((m) => m.h.serial === last.h.serial && m.start >= fill).reduce((a, m) => a + m.h.diveTimeS, 0) / 60 : null;
   const left = lim && used != null ? Math.max(0, lim - used) : null;
   const days = fill ? Math.floor((localNow() - fill) / 86400) : null;
   const old = days != null && days >= th.scrubDays;
@@ -117,7 +118,7 @@ function ScrubberTile() {
   const lb = st.lb;
   const sc = scrubberInfo(scrubMetas(st.metas).metas.map((m) => m.h), localNow(), lb.settings.th, st.guest ? null : manualFills(lb.settings));
   if (!sc) return null;
-  const { timeLvl, ageLvl, lvl } = scrubLevel(sc, lb.settings.th.scrubDays);
+  const { timeLvl, ageLvl, lvl } = scrubLevel(sc, lb.settings.th.scrubDays, lb.settings.th.scrubPct);
   const sm = scrubMetas(st.metas), bs = scrubBatches(sm.metas.map(scrubDiveOfMeta), st.guest ? [] : manualFills(lb.settings));
   const load = scrubLoadOf(st, bs[bs.length - 1], sm.serial);
   const si = st.guest ? null : sorbInfo(st.metas, lb.settings), sorbLow = !!si && !("none" in si) && si.low;

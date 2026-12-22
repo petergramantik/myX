@@ -78,11 +78,15 @@ export function applyOcMistake(d: Dive, segs: OcSeg[]): Dive {
   const alarms = d.alarms.filter((a) => !(a.kind === "po2high" && inSeg(segs, a.start, 30)));
   // varování „vysoké pO₂“ (bajt 7 0x10) zobrazené v úseku OC – jen pokud nenese i jiný bit (např. CNS)
   const onlyPo2Hi = (p: string) => { const b = p.split(" ").map((x) => parseInt(x, 16)); return b[7] === 0x10 && b.every((v, k) => k === 7 || k === 3 || v === 0); };
-  const dropT: number[] = [];
+  // začátek varování („0“) v úseku OC zahodit i s jeho koncem („1“/„2“, i oba ve stejném okamžiku); pozdější
+  // skutečná varování zůstanou (A162 – dřív se párovalo podle lichého počtu záznamů)
+  let open = false, closedAt: number | null = null;
   const events = d.events.filter((e) => {
     const k = String(e.kind);
-    if ((k === "0" || k === "1" || k === "2") && onlyPo2Hi(e.payload) && (inSeg(segs, e.t, 30) || dropT.length % 2 === 1)) { dropT.push(e.t); return false; }
-    return true;
+    if (!(k === "0" || k === "1" || k === "2") || !onlyPo2Hi(e.payload)) return true;
+    if (k === "0") { if (inSeg(segs, e.t, 30)) { open = true; closedAt = null; return false; } open = false; closedAt = null; return true; }
+    if (open || closedAt === e.t) { open = false; closedAt = e.t; return false; }
+    return !inSeg(segs, e.t, 30);
   });
   return { ...d, s, alarms, events };
 }

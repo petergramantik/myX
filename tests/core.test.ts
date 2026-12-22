@@ -885,6 +885,24 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(Object.keys(parseCertText("nic tu neni")).length === 0, "OCR karty: bez údajů nic");
 }
 
+{ // audit 1.51.3: bailout, výměna vápna, časovač, termín
+  const { boOrder, gasMaxDepth, isHypoxicAt } = await import("../src/core/bailout");
+  ok(Math.abs(gasMaxDepth("50/20", 40) - 22) < 0.6 && gasMaxDepth("21/0", 40) === 40, "bailout: MOD trimixu 50/20 při pO₂ 1,6 (~22 m), AIR podle nastavení");
+  ok(boOrder(["50/20", "18/45"], 60, 40)[0] === "18/45", "bailout: v 60 m se vybere 18/45, ne 50/20");
+  ok(isHypoxicAt("10/70", 3) && !isHypoxicAt("10/70", 30), "bailout: 10/70 je ve 3 m hypoxický, ve 30 m ne");
+  const { fillTimeOnDay, misplacedFills, isReset } = await import("../src/core/scrubber");
+  const D0 = 1_766_016_000; // půlnoc (UTC = místní čas v uložení)
+  const sd = (id: string, start: number, ls: number, le: number) => ({ id, start, diveS: 3600, total: 240, leftStart: ls, leftEnd: le });
+  const prevDay = sd("p", D0 - 86400 + 36000, 120, 60), today = sd("t", D0 + 36000, 60, 0);
+  const r = fillTimeOnDay([prevDay, today], D0);
+  ok("t" in r && r.t === today.start + today.diveS + 1, "vápno: výměna „Dnes“ po ponoru se starou náplní = čas po ponoru");
+  ok(misplacedFills([prevDay, today], [D0]).length === 1 && misplacedFills([prevDay, today], [D0 + 50000]).length === 0, "vápno: nabídka opravit jen výměny zadané na půlnoc");
+  ok(!isReset(sd("b", 0, 239.5, 200), sd("a", 0, 240, 239.5)) && isReset(sd("b", 0, 240, 200), sd("a", 0, 100, 50)), "časovač: 239 min navazující na předchozí ponor není nová náplň");
+  const { dueState } = await import("../src/app/model");
+  const now = new Date(2026, 11, 22, 15).getTime();
+  ok(dueState("2026-12-22", now) !== "over" && dueState("2026-12-21", now) === "over", "termín: v den termínu ještě není „po termínu“");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 

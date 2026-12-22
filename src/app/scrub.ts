@@ -33,6 +33,14 @@ export async function addManualFill(t: number = localNow()) {
   await saveSettings({ scrubManual: list, manualFill: list[list.length - 1] });
 }
 
+/** Oprava času ruční výměny (A146): přesun z půlnoci za ranní ponor na staré náplni; zásoba vápna navázaná na výměnu se přesune s ní. */
+export async function moveManualFill(from: number, to: number) {
+  const s = getState().lb.settings;
+  const list = [...new Set(manualFills(s).map((x) => (x === from ? to : x)))].sort((a, b) => a - b);
+  const log = s.sorb?.log?.map((e) => (e.ref === from ? { ...e, ref: to } : e));
+  await saveSettings({ scrubManual: list, manualFill: list[list.length - 1], ...(log ? { sorb: { ...s.sorb, log } } : {}) });
+}
+
 /** Zrušení ruční výměny (omyl). */
 export async function removeManualFill(t: number) {
   const s = getState().lb.settings;

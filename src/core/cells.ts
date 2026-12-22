@@ -147,7 +147,16 @@ export function cellStatus(k: number, recent: CellDive[], th: CellThresholds, ag
  *  – oranžová (stárnutí): pokles 10–25 % nebo na vzduchu < cellAirWarn
  *  – modrá: čidlo o > 20 % slabší než ostatní, ale proti své historii skoro nekleslo
  */
-export function cellDiveWarnings(series: { start: number; cells: CellDive }[], i: number, th: CellThresholds): { level: "bad" | "warn" | "info"; title: string; text: string }[] {
+/** Začátek instalace čidla na pozici v čase t (místní čas jako UTC s) podle evidence čidel; null = neevidované. */
+export function cellInstalledAt(cells: { pos: number; installed: string; removed?: string }[], pos: number, t: number): number | null {
+  const ds = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, (m || 1) - 1, d || 1) / 1000; };
+  const c = cells.filter((x) => x.pos === pos && x.installed && ds(x.installed) <= t && (!x.removed || ds(x.removed) + 86400 > t))
+    .sort((a, b) => ds(b.installed) - ds(a.installed))[0];
+  return c ? ds(c.installed) : null;
+}
+
+/** Upozornění na čidla v ponoru. Srovnání s historií jen s ponory téhož počítače a téhož čidla (od jeho instalace) – A158. */
+export function cellDiveWarnings(series: { start: number; cells: CellDive; h?: { serial: number } }[], i: number, th: CellThresholds, installedAt?: (pos: number, t: number) => number | null): { level: "bad" | "warn" | "info"; title: string; text: string }[] {
   const out: { level: "bad" | "warn" | "info"; title: string; text: string }[] = [];
   const cur = series[i]?.cells;
   if (!cur) return out;
@@ -160,8 +169,10 @@ export function cellDiveWarnings(series: { start: number; cells: CellDive }[], i
     const dropOf = (j: number) => {
       const x = cur.mvBar[j];
       if (x == null) return null;
-      let ref = series.filter((s) => s.start <= now - 30 * DAYS && s.start >= now - 120 * DAYS).map((s) => s.cells.mvBar[j]).filter((y): y is number => y != null);
-      if (!ref.length) ref = series.slice(Math.max(0, i - 3), i).map((s) => s.cells.mvBar[j]).filter((y): y is number => y != null);
+      const since = installedAt?.(j + 1, now) ?? -Infinity, ser = series[i].h?.serial;
+      const same = (s: { start: number; h?: { serial: number } }) => s.start >= since && (ser == null || s.h?.serial == null || s.h.serial === ser);
+      let ref = series.filter((s) => s.start <= now - 30 * DAYS && s.start >= now - 120 * DAYS && same(s)).map((s) => s.cells.mvBar[j]).filter((y): y is number => y != null);
+      if (!ref.length) ref = series.slice(Math.max(0, i - 3), i).filter(same).map((s) => s.cells.mvBar[j]).filter((y): y is number => y != null);
       return ref.length ? (med(ref) - x) / med(ref) : null;
     };
     const own = dropOf(k) ?? 0;

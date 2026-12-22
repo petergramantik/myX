@@ -1,4 +1,5 @@
 // Stav aplikace: ponory, logbook, poloha, synchronizace přes Worker.
+import { busy } from "./busy";
 import { APP_VERSION } from "./version";
 import { ask, askText, choose } from "./dialog";
 import { mergeDives, segGroups } from "../core/segments";
@@ -25,6 +26,8 @@ export interface State {
   pos: Pos | null; posErr: string | null;
   sync: { state: "off" | "idle" | "busy" | "error"; msg: string; at: number };
   toast: string | null;
+  /** tlačítko u hlášky (např. „Vrátit“) */
+  toastAct?: { label: string; run: () => void } | null;
   guest: GuestLog | null;  // prohlížený cizí log (jen pro čtení); null = vlastní data
   /** dev: cizí log otevřený „jako můj“ – změny jen v paměti do restartu */ temp?: GuestLog | null;
   guestRev: number;        // mění se při přidání / odebrání cizího logu (přenačtení návrhů)
@@ -56,10 +59,10 @@ function supportedMeta(m: Meta, lb: Logbook): boolean { return isSupported(m.h, 
 function repartition() { set({ metas: sortMetas([...st.metas, ...st.hidden]), hidden: [] }); }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
-export function toast(msg: string) {
-  set({ toast: msg });
+export function toast(msg: string, act?: { label: string; run: () => void }) {
+  set({ toast: msg, toastAct: act || null });
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => set({ toast: null }), 3500);
+  toastTimer = setTimeout(() => set({ toast: null, toastAct: null }), act ? 8000 : 3500);
 }
 
 const sortMetas = (m: Meta[]) => [...m].sort((a, b) => a.start - b.start);
@@ -116,8 +119,11 @@ export function loadDive(id: string): Promise<Dive> {
   let p = diveCache.get(key);
   if (!p) {
     p = parts && parts.length > 1 ? Promise.all(parts.map((m) => loadPart(m.id))).then(mergeDives) : loadPart(id);
+    // neúspěch neukládat (příště zkusit znovu); mezipaměť omezit na posledních 40 ponorů (A165)
+    p.catch(() => { if (diveCache.get(key) === p) diveCache.delete(key); });
     diveCache.set(key, p);
-  }
+    while (diveCache.size > 40) diveCache.delete(diveCache.keys().next().value!);
+  } else { diveCache.delete(key); diveCache.set(key, p); }
   return p;
 }
 
@@ -222,11 +228,19 @@ export async function init() {
   const missing = raws.filter((r) => !have.has(r.id));
   for (const r of missing) { try { const m = await metaOf(r); fresh.push(m); await db.put("meta", m); } catch { /* nečitelný ponor přeskočit */ } }
   set({ ready: true, hidden: [], metas: sortMetas(fresh), lb: lb ? mergeLogbooks(emptyLogbook(), lb) : emptyLogbook() });
-  await reconcileOc();
-  await autoLinkDrafts();
-  await migrateGasNotes();
-  await cleanupForeign();
+  return initRest();
+}
+/** Otevře aplikaci i bez dat, když je načíst nejde. */
+export function initFailed(e: Error) {
+  console.error(e); set({ ready: true }); toast(`Data se nepodařilo načíst: ${e?.message || e}`);
+}
+async function initRest() {
+  // údržba po startu: chyba jednoho kroku nesmí zastavit ostatní ani synchronizaci (A165)
+  for (const step of [reconcileOc, autoLinkDrafts, migrateGasNotes, cleanupForeign]) {
+    try { await step(); } catch (e) { console.error(e); }
+  }
   propagateExisting().catch(() => {});
+  try { navigator.storage?.persist?.().catch(() => {}); } catch { /* bez podpory */ }
   if (syncOn()) syncNow();
   else set({ sync: { state: "off", msg: db.IS_DEV ? "V dev verzi se nesynchronizuje" : "Synchronizace není nastavená", at: 0 } });
 }
@@ -349,7 +363,8 @@ export function ownComputers(): { serial: string; model: string; count: number; 
  * Import exportu Shearwater Cloud. K mým ponorům jdou jen ponory mých počítačů (při úplně prvním importu počítač
  * s nejvíc ponory); každý jiný počítač se načte jako samostatný cizí log jen pro čtení. Logy se nikdy nekombinují.
  */
-export async function importAny(file: File): Promise<{ own: number; guests: GuestLog[]; /** načtený profil buddyho (id buddyho, null = zrušeno) */ profile?: string | null }> {
+export function importAny(file: File): Promise<{ own: number; guests: GuestLog[]; /** načtený profil buddyho (id buddyho, null = zrušeno) */ profile?: string | null }> { return busy(() => importAny0(file)); }
+async function importAny0(file: File): Promise<{ own: number; guests: GuestLog[]; profile?: string | null }> {
   if (st.guest) closeGuest();
   const buf = new Uint8Array(await file.arrayBuffer());
   if (buf[0] === 0x7b && new TextDecoder().decode(buf.subarray(0, 12)).includes("myxbt")) return importBtFile(buf);
@@ -454,7 +469,13 @@ export interface DownloadPlan { mine: boolean; known: Set<number>; limit: number
  */
 export async function downloadPlan(serial: number, model: string, total: number): Promise<DownloadPlan | null> {
   const hex = serial.toString(16).toUpperCase();
-  const mine = ownSerials().has(hex) || (!ownMetas().length && !ownHidden().length);
+  let mine = ownSerials().has(hex);
+  // prázdný log: první počítač není automaticky můj – zeptat se (A165)
+  if (!mine && !ownMetas().length && !ownHidden().length) {
+    const k = await choose(`Je počítač ${model} ${hex} tvůj?`, [{ key: "y", label: "Ano, můj", primary: true }, { key: "n", label: "Ne, buddyho" }]);
+    if (!k) return null;
+    mine = k === "y";
+  }
   if (mine) return { mine, known: new Set([...ownMetas(), ...ownHidden()].filter((m) => m.h.serial === serial).map((m) => m.h.start)), limit: Infinity, label: "tvůj log" };
   const guest = (await guestLogs()).flatMap((g) => g.logs || [g]).find((l) => l.serial === hex);
   const old = guest ? await db.get<{ metas: Meta[] }>("kv", guest.id, db.GUEST) : undefined;
@@ -476,9 +497,10 @@ export async function downloadPlan(serial: number, model: string, total: number)
 }
 
 /** Uloží stažené ponory podle plánu; vrací počet nových. */
-export async function saveDownloaded(plan: DownloadPlan, raws: RawDive[]): Promise<number> {
+export function saveDownloaded(plan: DownloadPlan, raws: RawDive[]): Promise<number> { return busy(() => saveDownloaded0(plan, raws)); }
+async function saveDownloaded0(plan: DownloadPlan, raws: RawDive[]): Promise<number> {
   if (!raws.length) return 0;
-  if (plan.mine) return addRaws(raws);
+  if (plan.mine) return addRaws(raws, new Map(), false); // párování až po celém stahování (autoLinkDrafts)
   const before = plan.guest ? (await db.get<{ metas: Meta[] }>("kv", plan.guest.id, db.GUEST))?.metas.length ?? 0 : 0;
   const log = await importGuestRaws(new Uint8Array(0), raws, false);
   if (!log) return 0;
@@ -502,7 +524,7 @@ async function importBtFile(buf: Uint8Array): Promise<{ own: number; guests: Gue
     raws.push({ id: `ble-${serial.toString(16)}-${d.fp}`, num: d.num || 0, start: d.fp, blob: await wrapBlob(nat), fn: `${j.model}[${hex}]#${d.num || 0} ${dt.getUTCFullYear()}-${dt.getUTCMonth() + 1}-${dt.getUTCDate()} (Bluetooth)` });
   }
   const n = await saveDownloaded(plan, raws);
-  if (plan.mine) return { own: n, guests: [] };
+  if (plan.mine) { await autoLinkDrafts(); return { own: n, guests: [] }; }
   toast(n ? `Přidáno ${n} ${n === 1 ? "ponor" : "ponorů"} do ${plan.label}` : "Žádné nové ponory");
   return { own: 0, guests: plan.guest ? [plan.guest] : [] };
 }
@@ -511,7 +533,7 @@ async function importBtFile(buf: Uint8Array): Promise<{ own: number; guests: Gue
 const diveKey = (m: { h: { serial: number; start: number } }) => `${m.h.serial}:${m.h.start}`;
 
 /** Uloží nové ponory (z importu Cloudu nebo z Bluetooth); duplicity podle id i podle počítače a začátku. */
-async function addRaws(raws: RawDive[], cnums: Map<string, number> = new Map()): Promise<number> {
+async function addRaws(raws: RawDive[], cnums: Map<string, number> = new Map(), link = true): Promise<number> {
   const have = new Set(st.metas.map((m) => m.id)), keys = new Set([...st.metas, ...(st.hidden || [])].map(diveKey));
   const added: Meta[] = [];
   const skipped: string[] = [];
@@ -533,7 +555,12 @@ async function addRaws(raws: RawDive[], cnums: Map<string, number> = new Map()):
   if (skipped.length) setTimeout(() => toast(`${skipped.length} ${skipped.length === 1 ? "ponor se nepodařilo" : "ponorů se nepodařilo"} přečíst (č. ${skipped.slice(0, 8).join(", ")}${skipped.length > 8 ? "…" : ""}) – ostatní jsou načtené. Pošli prosím export autorovi aplikace.`), 4500);
   if (!added.length) return 0;
   set({ metas: sortMetas([...st.metas, ...added]) });
-  await autoLinkDrafts();
+  if (added.some((m) => st.lb.deleted[m.id])) { // znovu načtený ponor dříve smazaný: zrušit náhrobek, jinak by ho synchronizace zase smazala (A140)
+    const lb = structuredClone(st.lb);
+    for (const m of added) delete lb.deleted[m.id];
+    await saveLb(lb);
+  }
+  if (link) await autoLinkDrafts(); // stahování po jednom ponoru páruje až na konci (A145)
   scheduleSync();
   informTypes(added); // jak se ponory zobrazí (typ podle módu)
   return added.length;
@@ -593,7 +620,8 @@ export const ME = "__me__";
 /** Moje jméno/lokalita pro jméno z cizího logu podle přiřazení nebo shody názvu; ME = „to jsem já“, null = neznámé. */
 export function resolveForeign(kind: "buddy" | "site", name: string, lb: Logbook = ownLb()): string | null {
   const a = lb.aliases?.[aliasKey(kind, name)];
-  if (a) return a.targetId;
+  // přiřazení na smazaný záznam se nepoužije (A161)
+  if (a && (a.targetId === ME || (kind === "buddy" ? lb.buddies : lb.sites)[a.targetId])) return a.targetId;
   const n = norm(name);
   return Object.values(kind === "buddy" ? lb.buddies : lb.sites).find((x) => norm(x.name) === n)?.id ?? null;
 }
@@ -1146,11 +1174,31 @@ export function draftCandidates(dr: Draft): Meta[] {
     .sort((a, b) => Math.abs(a.start - dr.created) - Math.abs(b.start - dr.created));
 }
 
-async function autoLinkDrafts() {
-  for (const dr of Object.values(st.lb.drafts)) {
+/** Vrátí automatické spárování: rozpracovaný ponor zpět, záznam ponoru jako před spárováním. */
+async function unlinkDraft(dr: Draft, diveId: string, note: DiveNote | undefined) {
+  const lb = structuredClone(st.lb), now = Date.now();
+  lb.drafts[dr.id] = { ...dr, updated: now };
+  delete lb.deleted[dr.id];
+  if (note) lb.notes[diveId] = { ...note, updated: now }; else lb.notes[diveId] = { buddyIds: [], note: "", updated: now };
+  await saveLb(lb);
+  toast("Spárování vráceno – rozpracovaný ponor je zpět");
+}
+/** Ponor má už vlastní údaje z přípravy nebo zápisu (pak se k němu nic automaticky nepřipojí). */
+const hasOwnNote = (id: string) => { const n = st.lb.notes[id]; return !!n && (!!n.prep || !!n.note?.trim() || n.buddyIds.length > 0); };
+/**
+ * Automatické spárování rozpracovaných ponorů (A145): jen s ponorem, který začal až po založení přípravy (tolerance
+ * hodin 15 min), nejbližším takovým a bez vlastních údajů. Přípravy od nejstarší, každý ponor jen jednou.
+ * Starší ponory v okně −3 h … +48 h jdou spárovat ručně. Volat až po celé dávce (stahování, import, synchronizace).
+ */
+export async function autoLinkDrafts() {
+  const taken = new Set(Object.values(st.lb.drafts).map((d) => d.diveId).filter(Boolean) as string[]);
+  for (const dr of Object.values(st.lb.drafts).sort((a, b) => a.created - b.created)) {
     if (dr.diveId) continue;
-    const c = draftCandidates(dr);
-    if (c.length === 1) await linkDraft(dr.id, c[0].id, true);
+    const c = st.metas.filter((m) => !taken.has(m.id) && m.start >= dr.created - 15 * 60 && m.start <= dr.created + 48 * H && !hasOwnNote(m.id))
+      .sort((a, b) => a.start - b.start)[0];
+    if (!c) continue;
+    taken.add(c.id);
+    await linkDraft(dr.id, c.id, true);
   }
 }
 
@@ -1159,7 +1207,9 @@ export async function linkDraft(draftId: string, diveId: string, auto = false) {
   const dr = lb.drafts[draftId];
   if (!dr) return;
   const cur = lb.notes[diveId];
+  const undo = { draft: structuredClone(dr), note: cur ? structuredClone(cur) : undefined };
   lb.notes[diveId] = {
+    ...cur, // zachovat vše, co ponor už má (skrytá upozornění, verdikt CO₂, on-board lahve…) – A142
     siteId: cur?.siteId || dr.siteId,
     buddyIds: [...new Set([...(cur?.buddyIds || []), ...dr.buddyIds])],
     note: [cur?.note, dr.note].filter(Boolean).join("\n"),
@@ -1176,7 +1226,7 @@ export async function linkDraft(draftId: string, diveId: string, auto = false) {
   const pp = lb.notes[diveId].prep;
   if (pp?.o2Tank || pp?.dilTank) lb.notes[diveId].rb = { ...(pp.o2Tank ? { o2: { id: pp.o2Tank } } : {}), ...(pp.dilTank ? { dil: { id: pp.dilTank } } : {}), ...lb.notes[diveId].rb };
   await saveLb(lb);
-  if (auto) toast(`Rozpracovaný ponor spárován s ponorem č. ${myNum(diveId)}`);
+  if (auto) toast(`Rozpracovaný ponor spárován s ponorem č. ${myNum(diveId)}`, { label: "Vrátit", run: () => { unlinkDraft(undo.draft, diveId, undo.note).catch(() => {}); } });
   // počasí z doby založení nahradit počasím v čase začátku ponoru na lokalitě (jinak na poslední poloze přípravy)
   const m = st.metas.find((x) => x.id === diveId), sid = cur?.siteId || dr.siteId, sc = sid && st.lb.sites[sid] ? siteCoords(st.lb.sites[sid]) : null;
   const lat = sc?.lat ?? dr.lat, lon = sc?.lon ?? dr.lon;
@@ -1361,7 +1411,11 @@ export function gearOnboardSync(): Promise<void> | void {
   const last = cc[cc.length - 1];
   if (!last) return;
   const lb = structuredClone(st.lb);
-  const a = gearOnboardApply(lb, last, true);
+  // všechny nové ponory od posledního s přiřazenými lahvemi, nejvýš 20 (stažení víc ponorů najednou, A165)
+  const done = cc.map((m) => !!lb.notes[m.id]?.rb && Object.keys(lb.notes[m.id]!.rb!).length > 0).lastIndexOf(true);
+  const todo = done < 0 ? [last] : cc.slice(Math.max(done + 1, cc.length - 20));
+  let a = false;
+  for (const m of todo) a = gearOnboardApply(lb, m, true) || a;
   if (a || gearRecompute(lb, ownMetas())) return saveLb(lb);
 }
 /** Ruční přiřazení on-board lahve k ponoru (null = zrušit); tlaky lahví se přepočítají z historie. */
@@ -1415,8 +1469,8 @@ export async function mergeInto(kind: "site" | "buddy", from: string, into: stri
     if (kind === "buddy" && n.buddyIds.includes(from)) lb.notes[id] = { ...n, buddyIds: [...new Set(n.buddyIds.map((b) => (b === from ? into : b)))], updated: now };
   }
   for (const [id, dr] of Object.entries(lb.drafts)) {
-    if (kind === "site" && dr.siteId === from) lb.drafts[id] = { ...dr, siteId: into };
-    if (kind === "buddy" && dr.buddyIds.includes(from)) lb.drafts[id] = { ...dr, buddyIds: [...new Set(dr.buddyIds.map((b) => (b === from ? into : b)))] };
+    if (kind === "site" && dr.siteId === from) lb.drafts[id] = { ...dr, siteId: into, updated: now };
+    if (kind === "buddy" && dr.buddyIds.includes(from)) lb.drafts[id] = { ...dr, buddyIds: [...new Set(dr.buddyIds.map((b) => (b === from ? into : b)))], updated: now };
   }
   for (const [k, a] of Object.entries(lb.aliases || {})) if (a.targetId === from) lb.aliases![k] = { ...a, targetId: into, updated: now };
   if (kind === "buddy") for (const [k, c] of Object.entries(lb.computers || {})) if (c.buddyId === from) lb.computers![k] = { ...c, buddyId: into, updated: now };
@@ -1440,6 +1494,13 @@ export async function remove(kind: "site" | "buddy", id: string) {
   }
   if (kind === "site") delete lb.sites[id]; else delete lb.buddies[id];
   lb.deleted[id] = now;
+  // uklidit i odkazy na smazaný záznam: přiřazení jmen z cizích logů, majitele počítačů, rozpracované ponory (A161)
+  for (const [k, a] of Object.entries(lb.aliases || {})) if (a.targetId === id) { delete lb.aliases![k]; lb.deleted[k] = now; }
+  if (kind === "buddy") for (const c of Object.values(lb.computers || {})) if (c.buddyId === id) lb.computers![c.id] = { ...c, buddyId: undefined, updated: now };
+  for (const [did, d] of Object.entries(lb.drafts)) {
+    if (kind === "site" && d.siteId === id) lb.drafts[did] = { ...d, siteId: undefined, updated: now };
+    if (kind === "buddy" && d.buddyIds.includes(id)) lb.drafts[did] = { ...d, buddyIds: d.buddyIds.filter((b) => b !== id), updated: now };
+  }
   await saveOwnLb(lb);
 }
 export async function saveSettings(p: Partial<Logbook["settings"]>) {
@@ -1512,7 +1573,8 @@ async function api(path: string, init?: RequestInit): Promise<Response> {
   return r;
 }
 
-export async function syncNow(): Promise<void> {
+export function syncNow(): Promise<void> { return busy(syncNow0); }
+async function syncNow0(): Promise<void> {
   if (st.guest) return;
   if (!syncOn()) { set({ sync: { state: "off", msg: db.IS_DEV ? "V dev verzi se nesynchronizuje" : "Synchronizace není nastavená", at: 0 } }); return; }
   if (syncing || !navigator.onLine) { if (!navigator.onLine) set({ sync: { ...st.sync, state: "idle", msg: "Bez připojení – odešle se později" } }); return; }
@@ -1533,8 +1595,8 @@ export async function syncNow(): Promise<void> {
         const b = await api(`/dive/${encodeURIComponent(d.id)}`);
         if (!b.ok) continue;
         const raw: RawDive = withRemoteMeta({ id: d.id, num: d.num, start: d.start, blob: new Uint8Array(await b.arrayBuffer()) }, d);
+        let m: Meta; try { m = await metaOf(raw); } catch { await keepBadRaws([raw]); continue; } // nečitelný ponor: stranou, ne mezi ponory (A139)
         await db.put("raw", raw);
-        let m: Meta; try { m = await metaOf(raw); } catch { continue; } // nečitelný ponor přeskočit
         await db.put("meta", m);
         got.push(m);
       }
@@ -1570,9 +1632,11 @@ export async function syncNow(): Promise<void> {
       const p = await api("/sync", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lb: merged, ver: remote.ver }) });
       if (p.status === 409) continue; // mezitím změna z jiného zařízení – znovu
       if (!p.ok) throw new Error(`Worker: ${p.status}`);
+      // stav v paměti nastavit hned po sloučení, teprve pak zapisovat – úprava během zápisu se neztratí (A143)
       const next = mergeLogbooks(merged, ownLb());
+      if (own) own = { ...own, lb: next }; else set({ lb: next });
       await db.put("kv", next, "lb");
-      if (own) { own = { ...own, lb: next }; if (st.guest) await openGuest(st.guest); } else st = { ...st, lb: next };
+      if (own && st.guest) await openGuest(st.guest);
       lastSyncErr = "";
       set({ sync: { state: "idle", msg: "Synchronizováno", at: Date.now() } });
       if (!syncedOnce) { syncedOnce = true; setTimeout(() => gearOnboardSync(), 0); }
@@ -1627,15 +1691,17 @@ const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 /** Záloha všech uživatelských dat: ponory (i číslo z Cloudu, název souboru, výrobce), původní soubor Cloudu, logbook (lokality, parťáci, poznámky, Výstroj, čidla, baterie, nastavení), logy ostatních a místní nastavení. */
 export async function exportBackup(withGuests = true): Promise<Blob> {
   const raws = await db.getAll<RawDive>("raw");
+  const bad = ((await db.get<RawDive[]>("kv", BAD_RAWS)) || []).filter((b) => !raws.some((r) => r.id === b.id));
   const guest = withGuests ? { raw: await db.dump("raw", db.GUEST), kv: await db.dump("kv", db.GUEST) } : undefined;
-  const data = { app: "myX", v: 2, at: Date.now(), ver: APP_VERSION, lb: st.lb, dives: raws.map((r) => ({ id: r.id, num: r.num, start: r.start, vendor: r.vendor, fn: r.fn, cnum: r.cnum, blob: b64(r.blob) })), orig: await db.get("kv", "orig"), guest, local: localPrefs() };
+  // vždy můj logbook – i když je zrovna otevřený cizí log (A138)
+  const data = { app: "myX", v: 2, at: Date.now(), ver: APP_VERSION, lb: ownLb(), dives: [...raws, ...bad].map((r) => ({ id: r.id, num: r.num, start: r.start, vendor: r.vendor, fn: r.fn, cnum: r.cnum, blob: b64(r.blob) })), orig: await db.get("kv", "orig"), guest, local: localPrefs() };
   return new Blob([JSON.stringify(data, (_k, x) => (x instanceof Uint8Array ? { __u8: b64(x) } : x))], { type: "application/json" });
 }
 /** Otisk zálohovaných dat (ponory, logbook, logy ostatních) – pro zjištění, zda se od poslední zálohy něco změnilo.
  *  Místní nastavení zobrazení (řazení, rozbalení karet) se nepočítá. */
 export async function dataPrint(): Promise<string> {
   const g = { raw: (await db.dump("raw", db.GUEST)).map((r) => r.k), kv: await db.dump("kv", db.GUEST) };
-  const txt = JSON.stringify({ lb: st.lb, dives: st.metas.map((m) => m.id).sort(), g }, (_k, x) => (x instanceof Uint8Array ? x.length : x));
+  const txt = JSON.stringify({ lb: ownLb(), dives: ownMetas().map((m) => m.id).sort(), g }, (_k, x) => (x instanceof Uint8Array ? x.length : x));
   return hash53(txt);
 }
 /** cyrb53 – rychlý nekryptografický hash řetězce. */
@@ -1646,37 +1712,49 @@ export function hash53(str: string): string {
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
-export async function importBackup(file: File): Promise<number> {
-  restoring = true;
-  try { return await importBackup0(file); } finally { restoring = false; await gearOnboardSync(); }
+export function importBackup(file: File): Promise<number> {
+  if (st.guest) closeGuest(); // obnova jen do mého logbooku (A138)
+  return busy(async () => {
+    restoring = true;
+    try { return await importBackup0(file); } finally { restoring = false; await gearOnboardSync(); }
+  });
 }
 async function importBackup0(file: File): Promise<number> {
   const j = JSON.parse(await file.text(), (_k, x) => (x && typeof x === "object" && typeof x.__u8 === "string" && Object.keys(x).length === 1 ? unb64(x.__u8) : x));
   if (j.app !== "myX" && j.app !== "reLog") throw new Error("Není to záloha reLogu");
   const have = new Set(st.metas.map((m) => m.id));
-  const added: Meta[] = [];
-  for (const d of j.dives) {
+  const added: Meta[] = [], bad: RawDive[] = [];
+  for (const d of j.dives || []) {
     if (have.has(d.id)) continue;
-    const bin = Uint8Array.from(atob(d.blob), (c) => c.charCodeAt(0));
-    const raw: RawDive = { id: d.id, num: d.num, start: d.start, blob: bin };
-    if (d.vendor) raw.vendor = d.vendor;
-    if (d.fn) raw.fn = d.fn;
-    if (d.cnum != null) raw.cnum = d.cnum;
-    await db.put("raw", raw);
-    const m = await metaOf(raw);
-    await db.put("meta", m);
-    added.push(m);
-    pendingUpload.add(d.id);
+    // každý ponor zvlášť: nečitelný ponor obnovu nezastaví (A139); nejdřív přečíst, pak zapsat
+    let raw: RawDive | null = null;
+    try {
+      const bin = d.blob instanceof Uint8Array ? d.blob : Uint8Array.from(atob(d.blob), (c) => c.charCodeAt(0));
+      raw = { id: d.id, num: d.num, start: d.start, blob: bin };
+      if (d.vendor) raw.vendor = d.vendor;
+      if (d.fn) raw.fn = d.fn;
+      if (d.cnum != null) raw.cnum = d.cnum;
+      const m = await metaOf(raw);
+      await db.put("raw", raw);
+      await db.put("meta", m);
+      added.push(m);
+      pendingUpload.add(d.id);
+    } catch { if (raw) bad.push(raw); }
+  }
+  if (bad.length) {
+    await keepBadRaws(bad);
+    setTimeout(() => toast(`${bad.length} ${bad.length === 1 ? "ponor ze zálohy nejde" : "ponorů ze zálohy nejde"} přečíst – ${bad.length === 1 ? "je uložený" : "jsou uložené"} stranou a ${bad.length === 1 ? "zůstane" : "zůstanou"} v další záloze. Ostatní je obnoveno.`), 2500);
   }
   set({ metas: sortMetas([...st.metas, ...added]) });
   // původní soubor Shearwater Cloud (pro sdílení celého logu) – jen když v telefonu žádný není
   if (j.orig?.data instanceof Uint8Array && !(await db.get("kv", "orig"))) await db.put("kv", j.orig, "orig");
   // obnovené položky mají přednost i před dřívějším smazáním (např. po resetu logbooku)
   const now = Date.now(), b = j.lb as Logbook, del = { ...st.lb.deleted };
-  for (const k of ["sites", "buddies", "notes", "drafts", "aliases", "computers"] as const) {
+  for (const k of ["sites", "buddies", "notes", "drafts", "aliases", "computers", "tanks", "regs", "cells", "batteries"] as const) {
     const m = (b[k] || {}) as Record<string, { updated: number }>;
     for (const [id, v] of Object.entries(m)) { if (del[id]) { delete del[id]; m[id] = { ...v, updated: now }; } }
   }
+  for (const m of added) delete del[m.id]; // obnovené ponory: zrušit náhrobek (A140)
   // ponory změněné po vytvoření zálohy: doplnit, co v záznamu chybí (např. údaje přepsané chybou 1.49.2), zadané mezitím ponechat
   const filled: number[] = [];
   b.notes = { ...b.notes };
@@ -1712,10 +1790,24 @@ async function importBackup0(file: File): Promise<number> {
   return added.length;
 }
 
+/** Ponory, které nejde přečíst: surová data se nezahazují (novější dekodér je může přečíst), jdou do zálohy. */
+const BAD_RAWS = "badRaws";
+async function keepBadRaws(list: RawDive[]) {
+  const cur = (await db.get<RawDive[]>("kv", BAD_RAWS)) || [];
+  const ids = new Set(cur.map((r) => r.id));
+  await db.put("kv", [...cur, ...list.filter((r) => !ids.has(r.id))], BAD_RAWS);
+}
+
+/** „Smazat všechna data v tomto telefonu“: vlastní ponory, logy ostatních, místní nastavení i klíč synchronizace (A163).
+ *  Záloha na Workeru zůstává – s klíčem ji jde znovu stáhnout. */
 export async function wipeLocal() {
+  if (st.guest) closeGuest();
   await db.clearAll();
+  try { for (const k of Object.keys(localStorage)) if (/^(myx|relog)[-.]/.test(k)) localStorage.removeItem(k); } catch { /* bez úložiště */ }
   diveCache.clear();
-  set({ metas: [], hidden: [], lb: emptyLogbook() });
+  guestIndex = null; guestRaw = null;
+  syncedOnce = false;
+  set({ metas: [], hidden: [], lb: emptyLogbook(), guestRev: st.guestRev + 1, sync: { state: "off", msg: "Synchronizace není nastavená", at: 0 } });
 }
 
 // ---------- N16: profil

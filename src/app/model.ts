@@ -163,8 +163,10 @@ export function nextDue(last?: string, next?: string, years?: number): string | 
 /** Stav termínu: po termínu / do 30 dní / v pořádku / nezadáno. */
 export function dueState(due?: string, now = Date.now()): "over" | "soon" | "ok" | "none" {
   if (!due) return "none";
-  const t = new Date(due).getTime();
-  return t < now ? "over" : t - now < 30 * 86400000 ? "soon" : "ok";
+  // termín platí celý den: „po termínu“ až od následujícího dne (A165)
+  const [y, m, d] = due.split("-").map(Number);
+  const t = d ? new Date(y, m - 1, d + 1).getTime() : new Date(due).getTime();
+  return t <= now ? "over" : t - now < 30 * 86400000 ? "soon" : "ok";
 }
 /** Jméno z cizího logu přiřazené k mému buddymu nebo lokalitě (klíč „buddy:jméno“ / „site:jméno“ v normalizované podobě). */
 export interface Alias { id: string; kind: "buddy" | "site"; name: string; targetId: string; updated: number; /** odkud jméno pochází (cizí log), pro zobrazení v B&L */ from?: string }

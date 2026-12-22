@@ -1,9 +1,20 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.3";
+export const APP_VERSION = "1.51.4";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.4", date: "2026-12-22", title: "Opravy z auditu: bezpečnost dat a bailout", items: [
+    "Bailout: MOD i u trimixu podle pO₂ 1,6 (podle tlaku na hladině a hustoty vody); plyn pod pO₂ 0,18 jen jako nouzový s varováním „Bailout: hypoxický plyn“.",
+    "Rozpracovaný ponor se automaticky spáruje jen s nejbližším následujícím ponorem (od 15 min před založením do 48 h) bez vlastních údajů; spárování jde v hlášce vrátit. Spárování zachová skrytá upozornění, verdikt CO₂ a lahve.",
+    "Výměna vápna „Dnes“ po ponoru: reLog podle časovače pozná, jestli byla před ponorem, nebo po něm (jinak se zeptá); dřívější výměny zadané na začátek dne nabídne opravit. Bez časovače žádné falešné „vyčerpán“; jedna stupnice barev (žlutě pod prahem, červeně pod 20 %). Krátký ponor s 239 min časovače už není nová náplň.",
+    "Záloha: vždy vlastní data i při otevřeném cizím logu; obnova přeskočí nečitelný ponor (uloží ho stranou) a vrátí i smazané lahve, sestavy, čidla a baterie.",
+    "Rozepsaná poznámka a hodnocení se uloží i při Zpět, přepnutí aplikace a aktualizaci; nová verze se při rozepsaném textu nebo probíhající práci nenačte sama, ale nabídne tlačítko „Načíst“.",
+    "Varování CO₂ podle verdiktu posledního ponoru (porucha čidla ho zruší, podezřelá hodnota je žlutá); stárnutí čidla jen proti ponorům se stejným čidlem.",
+    "Smazání lokality nebo buddyho uklidí i přiřazená jména z cizích logů, majitele počítačů a rozpracované ponory; skutečné varování vysokého pO₂ mimo úsek OC zůstane i po „omyl“.",
+    "„Smazat všechna data v tomto telefonu“ smaže i logy ostatních, místní nastavení a klíč synchronizace.",
+    "Drobnosti: termín platí celý den, první počítač v prázdném logu se zeptá, čí je, lahve v rebreatheru u všech nově stažených ponorů, rychlejší seznam a hledání ponorů, ošetřené chyby při startu a zápisu dat.",
+  ] },
   { version: "1.51.3", date: "2026-12-22", title: "Odkaz na CV z profilu", items: [
     "Profil: odkaz „🪪 CV“ na řádku Profil rovnou otevře životopis.",
     "Životopis: nadpis „Statistiky z reLogu“.",

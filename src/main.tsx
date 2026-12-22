@@ -1,11 +1,12 @@
+import { editing, flushInput, isBusy, onIdle } from "./app/busy";
 import { HelpScreen } from "./ui/Help";
 import { IS_DEV } from "./app/db";
 import { DialogHost } from "./ui/Dialog";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { startI18n } from "./app/i18n";
+import { startI18n, tr } from "./app/i18n";
 import { doBackup, hitOnce } from "./app/backup";
-import { gearOnboardSync, init, locate, peekPop, scheduleSync, syncNow, takeShared, toast } from "./app/store";
+import { gearOnboardSync, init, initFailed, locate, peekPop, scheduleSync, syncNow, takeShared, toast } from "./app/store";
 
 import { Avatar, back, go, onBeforePop, tab, useBackLayer, useScreen, useStore, type Screen } from "./ui/common";
 import { OverviewScreen } from "./ui/Overview";
@@ -144,7 +145,7 @@ function App() {
   useEffect(() => { if (st.ready) gearOnboardSync(); }, [st.ready, st.metas.length, Object.keys(st.lb.tanks || {}).length]);
   useEffect(() => { if (st.ready) hitOnce(); }, [st.ready]);
   useEffect(() => {
-    init().then(async () => {
+    init().catch(initFailed).then(async () => {
       if (!new URLSearchParams(location.search).has("shared")) return;
       history.replaceState(null, "", location.pathname);
       let msg = "";
@@ -226,7 +227,7 @@ function App() {
           </button>
         ))}
       </nav>
-      {st.toast && <div className="toast">{st.toast}</div>}
+      {st.toast && <div className="toast">{st.toast}{st.toastAct && <button className="toast-act" onClick={() => { const a = st.toastAct!; toast(""); a.run(); }}>{st.toastAct.label}</button>}</div>}
       <span hidden>{APP_VERSION}</span>
     </div>
   );
@@ -246,10 +247,26 @@ createRoot(document.getElementById("root")!).render(<App />);
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloaded = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+  // nová verze: znovu načíst, jen když neběží stahování / import / obnova / synchronizace a nikdo nepíše; jinak lišta (A141)
+  const reload = () => { if (reloaded) return; reloaded = true; location.reload(); };
+  const tryReload = () => { if (!isBusy() && !editing()) reload(); else showUpdateBar(reload); };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadController || reloaded) return; updatePending = tryReload; tryReload(); });
+  onIdle(() => { if (updatePending && !editing() && document.visibilityState === "hidden") updatePending(); });
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
 }
+let updatePending: (() => void) | null = null;
+/** Lišta „Nová verze – načíst“ (když se aplikace nemohla znovu načíst sama). */
+function showUpdateBar(reload: () => void) {
+  if (document.getElementById("upd-bar")) return;
+  const b = document.createElement("div");
+  b.id = "upd-bar"; b.className = "upd-bar";
+  const t = document.createElement("span"); t.textContent = tr("Je připravená nová verze reLogu.");
+  const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = tr("Načíst");
+  btn.onclick = () => { flushInput(); setTimeout(reload, 50); };
+  b.append(t, btn); document.body.appendChild(b);
+}
 document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { flushInput(); if (updatePending && !isBusy()) setTimeout(() => updatePending?.(), 300); return; }
   if (document.visibilityState !== "visible") return;
   navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
   locate();

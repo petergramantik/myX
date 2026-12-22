@@ -6,11 +6,13 @@ import { DEC, LOC } from "../app/i18n";
 import { gasDisp } from "../app/gas";
 import { obShut, onboardPress } from "../app/gearSync";
 import { prepSuitOnly } from "../app/model";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { Dive } from "../core/dive";
 import { type Thresholds, BTN_NAMES, pressGaps, GAS_COLOR, dur, tpt, po2HighZones, po2DilZones, po2HiLevel, cellCalibration, pressureAnalysis, cellSpread, diveWarnings, batSwapInfo, gasLabel, gasSegments, o2Doses, realStops, scrName, setpointChanges, summarize, type Alert } from "../core/analysis";
 import { answerOc, ME, adoptForeign, aliasGuess, compModel, deleteGuestDives, toast, nearestPair, applySuggestion, diveHeads, loadDive, myNum, ownMetas, segInfo, setNote, setSegOverride, suggestionsFor, viewMetas, type Suggest } from "../app/store";
-import { cellDiveWarnings, mergeCellAlerts } from "../core/cells";
+import { cellDiveWarnings, cellInstalledAt, mergeCellAlerts } from "../core/cells";
+/** Začátek instalace čidla (evidence čidel) pro srovnání citlivosti jen s ponory téhož čidla. */
+const cellInst = (lb: { cells: Record<string, { pos: number; installed: string; removed?: string }> }) => { const cs = Object.values(lb.cells || {}); return (pos: number, t: number) => cellInstalledAt(cs, pos, t); };
 import { computerWarnings } from "../core/compwarn";
 import { TAG_ORDER, diveTagsOf, isHiddenW, tagCat, withEmptiedCats, type DiveTag, type TagCat } from "../core/tags";
 import { CO2_SUSPECT, norm, tankMix, tankVol, uid, type DiveNote, type ExtGas, type Meta } from "../app/model";
@@ -47,6 +49,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
     return [v, (x: (typeof DL0)[K]) => { (dlMemo as typeof DL0)[k] = x; set0(x); }] as const;
   };
   const [q, setQ] = mem("q");
+  const qd = useDeferredValue(q);
   const [rate, setRate] = mem("rate");
   const [tagF, setTagF] = mem("tagF");
   const [gasF, setGasF] = mem("gasF");
@@ -83,7 +86,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
   // u cizího logu: ponory, ke kterým mám svůj ponor (začátek do ±15 min)
   const mine = st.guest ? ownMetas() : [];
   const common = (m: Meta) => mine.some((x) => nearestPair([m], x).length > 0);
-  const n = norm(q);
+  const n = norm(qd); // vyhledávání s odkladem – psaní neblokuje přepočet seznamu (A160)
   const match = (note: { siteId?: string; buddyIds: string[]; note: string; rating?: string } | undefined, date: number) => {
     if (site && note?.siteId !== site) return false;
     if (bsel.some((b) => !note?.buddyIds.includes(b))) return false;
@@ -367,9 +370,19 @@ function DiveTags({ m }: { m: Meta }) {
 /** Tagy ponoru = kategorie oranžových a červených varování ze záhlaví detailu (včetně čidel z historie). */
 /** Řádek tabulky KV (název, hodnota, jistota J/P/H). */
 type Row = [string, React.ReactNode, string?];
+/** Tagy se počítají jednou na ponor, dokud se nezmění ponory, záznamy, nastavení nebo čidla (A160 – rychlý seznam). */
+let tagCache: { metas: Meta[]; notes: unknown; settings: unknown; cells: unknown; guest: unknown; map: Map<string, DiveTag[]> } | null = null;
 function diveTagsOfMeta(metas: Meta[], m: Meta, th: Parameters<typeof cellDiveWarnings>[2] & Partial<Thresholds>): DiveTag[] {
+  const gs = getState();
+  if (!tagCache || tagCache.metas !== metas || tagCache.notes !== gs.lb.notes || tagCache.settings !== gs.lb.settings || tagCache.cells !== gs.lb.cells || tagCache.guest !== gs.guest)
+    tagCache = { metas, notes: gs.lb.notes, settings: gs.lb.settings, cells: gs.lb.cells, guest: gs.guest, map: new Map() };
+  let t = tagCache.map.get(m.id);
+  if (!t) { t = diveTagsOf0(metas, m, th); tagCache.map.set(m.id, t); }
+  return t;
+}
+function diveTagsOf0(metas: Meta[], m: Meta, th: Parameters<typeof cellDiveWarnings>[2] & Partial<Thresholds>): DiveTag[] {
   const idx = metas.findIndex((x) => x.id === m.id);
-  const cw = idx >= 0 && isCC(m.h) ? cellDiveWarnings(metas, idx, th) : []; // čidla jen u CC ponorů
+  const cw = idx >= 0 && isCC(m.h) ? cellDiveWarnings(metas, idx, th, cellInst(getState().lb)) : []; // čidla jen u CC ponorů
   const hi = po2HiLevel(m.sum, th);
   const late = th.spLateWarn && m.sum.spLate != null && m.sum.spLate > (th.spLateMin ?? 2);
   const gs = getState(), hide = gs.lb.notes[m.id]?.hideW;
@@ -826,7 +839,7 @@ function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<Return
         series={series.length ? series : [{ label: "Potřeba", color: "#ffb74d", values: pad(plan.total), unit: "l", width: 2 }]} />
       {w && <p className="small">{bo.short ? <span className="c-warn">Nejhůř v {dur(w.t)}: {`${gasLabelOf(bo.short.gas)} dojde v ${bo.short.depth != null ? uD(bo.short.depth, String) : "? m"}`} – potřeba {uV(bo.short.need, String)}, s sebou {uV(bo.short.have, String)}, chybí {uV(bo.short.short, String)}.</span>
         : <>Nejhůř v {dur(w.t)}: celkem {uV(w.total, String)}{bo.have != null ? `, s sebou ${uV(bo.have, String)}` : " – bailout lahve nezadány"}.</>}</p>}
-      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup {uR(9, String)} a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách, spotřeba {uG(o.sac, String)}. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, EAN a O₂ podle MOD při pO₂ 1,6, trimix v celé hloubce; červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou spotřeba z každého plynu, čárkovaně co máš s sebou (BO a deko lahve z „Lahve a spotřeba“, tlak před × objem; externí O₂ a diluent s tlakem po ponoru). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.</p></Desc>
+      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup {uR(9, String)} a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách, spotřeba {uG(o.sac, String)}. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6 a od pO₂ 0,18 (hypoxický plyn mělčeji jen nouzově); červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou spotřeba z každého plynu, čárkovaně co máš s sebou (BO a deko lahve z „Lahve a spotřeba“, tlak před × objem; externí O₂ a diluent s tlakem po ponoru). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.</p></Desc>
     </section>
   );
 }
@@ -854,7 +867,7 @@ function LogTab({ id, d, view }: { id: string; d: Dive | null; view: "tech" | "l
     const prev = same[k - 1], next = same[k + 1];
     const extra = [prev && meta.h.start - prev.h.end < 36 * 3600 && !bad(prev) ? "Předchozí ponor byl v pořádku – typicky orosení po předchozím ponoru, obvykle do druhého dne vyschne." : "", bad(next) ? "Opakuje se i v dalším ponoru – zvaž výměnu čidla." : ""].filter(Boolean).join(" ");
     return extra ? { ...w, text: w.text.replace(" Tyto úseky", ` ${extra} Tyto úseky`) } : w;
-  }), ...(isCC(meta.h) ? cellDiveWarnings(st.metas, idx, lb.settings.th) : []), ...(d ? rigAlerts(d, lb.settings.th) : []), ...(st.guest ? [] : noteWarns(meta, note, lb.settings))]);
+  }), ...(isCC(meta.h) ? cellDiveWarnings(st.metas, idx, lb.settings.th, cellInst(lb)) : []), ...(d ? rigAlerts(d, lb.settings.th) : []), ...(st.guest ? [] : noteWarns(meta, note, lb.settings))]);
   // dlaždice Scrubber: před → po ponoru · stáří náplně; barva podle zbývajícího času, stáří a hlášení CO₂
   const scr = (() => {
     const th = lb.settings.th, lim = th.scrubLeftMin ?? 90;

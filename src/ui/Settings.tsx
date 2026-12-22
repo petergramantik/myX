@@ -52,7 +52,7 @@ export function SettingsScreen({ focus }: { focus?: string } = {}) {
         <p className="note">{`Platí pro lahve ve Výstroji mimo on-board lahve rebreatheru (ty „Doplnit“ pod ${uP(100, String)}) a lahve na plnění. Plnicí tlak jde u lahve zadat zvlášť (např. ocel ${numQ("pressure", 232, String)} nebo ${uP(300, String)}). Prázdná pod ${uP(50, String)}.`}</p>
         <label data-set="boAir">{`Bailout: AIR dýchat do hloubky (${unitOf("depth")})`}<input inputMode="numeric" defaultValue={inQ("depth", st.lb.settings.boAirMax ?? 40)} onBlur={(e) => { const p = parseQ("depth", e.target.value) ?? NaN, v = imperial() ? p : Math.round(p); if (v > 0 && v <= 70) saveSettings({ boAirMax: v }); }} /></label>
         <label>Bailout: násobek TTS pro dekompresi na otevřeném okruhu<input inputMode="decimal" defaultValue={st.lb.settings.boTtsMul ?? 1.5} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v >= 1 && v <= 4) saveSettings({ boTtsMul: v }); }} /></label>
-        <p className="note">Bailout po ponoru: potřeba plynu v nejhorším okamžiku ponoru proti BO a deko lahvím z „Lahve a spotřeba“, po plynech (AIR do nastavené hloubky, EAN a O₂ podle MOD při pO₂ 1,6, trimix všude). TTS z počítače platí pro CCR – dekomprese na otevřeném okruhu je delší, proto násobek (P, prozatím; přesněji až s vlastním modelem dekomprese).</p>
+        <p className="note">Bailout po ponoru: potřeba plynu v nejhorším okamžiku ponoru proti BO a deko lahvím z „Lahve a spotřeba“, po plynech (AIR do nastavené hloubky, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6, hypoxické až od pO₂ 0,18). TTS z počítače platí pro CCR – dekomprese na otevřeném okruhu je delší, proto násobek (P, prozatím; přesněji až s vlastním modelem dekomprese).</p>
         <label className="check" data-set="surfgf"><input type="checkbox" checked={!st.lb.settings.surfGfOff} onChange={(e) => saveSettings({ surfGfOff: !e.target.checked })} /> SurfGF při vynoření (dlaždice, trend a upozornění)</label>
         {!st.lb.settings.surfGfOff && <label>Hranice SurfGF při vynoření (%)<input inputMode="numeric" defaultValue={st.lb.settings.surfGfLim ?? 70} onBlur={(e) => { const v = Math.round(+e.target.value); if (v > 0 && v <= 150) saveSettings({ surfGfLim: v }); }} /></label>}
         <label>Spojit záznamy s povrchovým intervalem do (minuty, 0 = vypnuto)<input inputMode="decimal" defaultValue={st.lb.settings.segGap ?? 30} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v >= 0) saveSettings({ segGap: v }); }} /></label>
@@ -84,7 +84,7 @@ export function SettingsScreen({ focus }: { focus?: string } = {}) {
           <label>Výměna nejpozději po (měsíce)<input inputMode="decimal" defaultValue={th.cellMaxM ?? 18} onBlur={(e) => setTh("cellMaxM", e.target.value)} /></label>
           <label>Varování pod (mV na vzduchu)<input inputMode="decimal" defaultValue={th.cellAirWarn ?? 9} onBlur={(e) => setTh("cellAirWarn", e.target.value)} /></label>
           <label>Výměna pod (mV na vzduchu)<input inputMode="decimal" defaultValue={th.cellAirBad ?? 8} onBlur={(e) => setTh("cellAirBad", e.target.value)} /></label>
-          <label>Pokles citlivosti za měsíc (%)<input inputMode="decimal" defaultValue={th.cellDropPct ?? 15} onBlur={(e) => setTh("cellDropPct", e.target.value)} /></label>
+          <label>Pokles citlivosti proti ponorům před 1–4 měsíci (%)<input inputMode="decimal" defaultValue={th.cellDropPct ?? 15} onBlur={(e) => setTh("cellDropPct", e.target.value)} /></label>
           <label>Linearita pod (current limiting)<input inputMode="decimal" defaultValue={th.cellLinWarn ?? 0.9} onBlur={(e) => setTh("cellLinWarn", e.target.value)} /></label>
         <h3 className="subh" data-set="po2">pO₂ a hypoxie</h3>
           <label>pO₂ při zanoření – nízké pod (bar)<input inputMode="decimal" defaultValue={th.po2Lo ?? 0.4} onBlur={(e) => setTh("po2Lo", e.target.value)} /></label>
@@ -130,7 +130,7 @@ export function SettingsScreen({ focus }: { focus?: string } = {}) {
             a.href = URL.createObjectURL(b); a.download = `relog-pred-resetem-${new Date().toISOString().slice(0, 10)}.json`; a.click();
             await resetAll(); toast("Logbook resetován");
           }}>Reset logbooku</button>
-          <button className="btn danger" onClick={async () => { if (await ask("Smazat všechna data v tomto telefonu?")) { await wipeLocal(); toast("Smazáno"); } }}>Smazat data v telefonu</button>
+          <button className="btn danger" onClick={async () => { if (await ask("Smazat všechna data v tomto telefonu – tvoje ponory, logy ostatních, místní nastavení i klíč synchronizace? Záloha na Workeru zůstane.", { danger: true })) { await wipeLocal(); toast("Smazáno"); } }}>Smazat data v telefonu</button>
         </div>
       </Sec>
 

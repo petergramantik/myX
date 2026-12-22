@@ -23,6 +23,40 @@ export interface Batch {
 
 /** Ponor začal s plným časovačem = na počítači byla resetována náplň. */
 export const fullTimer = (d: ScrubDive) => d.total > 0 && d.leftStart >= d.total - 1;
+/** Reset časovače před ponorem: plný časovač, který nenavazuje přesně na konec předchozího ponoru
+ *  (krátký ponor do 1 min nechá 239 z 240 min – další ponor s 239 min není nová náplň, A164). */
+export const isReset = (d: ScrubDive, prev?: ScrubDive) =>
+  fullTimer(d) && !(prev && prev.total > 0 && d.leftStart < d.total && Math.abs(d.leftStart - prev.leftEnd) < 0.5);
+
+/**
+ * Čas ruční výměny zadané ke dni (A146): ponory toho dne, u kterých časovač navazuje na předchozí ponor (bez resetu),
+ * proběhly ještě na staré náplni – výměna se uloží za konec posledního z nich. Bez časovače to rozhodnout nejde
+ * (vrací ask s ponory toho dne). Den = místní půlnoc jako UTC s.
+ */
+export function fillTimeOnDay(divesIn: ScrubDive[], day0: number): { t: number } | { ask: ScrubDive[] } {
+  const dives = [...divesIn].sort((a, b) => a.start - b.start);
+  const day = dives.filter((d) => d.start >= day0 && d.start < day0 + 86400);
+  if (!day.length) return { t: day0 };
+  let lastOld: ScrubDive | null = null;
+  for (const d of day) {
+    const prev = dives[dives.indexOf(d) - 1];
+    if (d.total <= 0 || !prev || prev.total <= 0) return lastOld ? { t: lastOld.start + lastOld.diveS + 1 } : { ask: day };
+    if (isReset(d, prev) || Math.abs(d.leftStart - prev.leftEnd) > 2) break; // reset na počítači = už nová náplň
+    lastOld = d;
+  }
+  return { t: lastOld ? lastOld.start + lastOld.diveS + 1 : day0 };
+}
+
+/** Dříve zadané výměny na půlnoc, po kterých ponor téhož dne ještě běžel na staré náplni (k nabídnutí opravy). */
+export function misplacedFills(dives: ScrubDive[], manual: number[]): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  for (const t of manual) {
+    if (t % 86400 !== 0) continue;
+    const r = fillTimeOnDay(dives, t);
+    if ("t" in r && r.t !== t) out.push({ from: t, to: r.t });
+  }
+  return out;
+}
 
 /** Rozdělí ponory do náplní podle resetů časovače a ručních výměn (od nejstarší). */
 export function scrubBatches(divesIn: ScrubDive[], manual: number[] = []): Batch[] {
@@ -31,8 +65,8 @@ export function scrubBatches(divesIn: ScrubDive[], manual: number[] = []): Batch
   // hranice náplní: ruční výměny a ponory s plným časovačem; reset na počítači hned po ruční výměně = táž výměna
   type Edge = { t: number; src: FillSrc; diveId?: string };
   const edges: Edge[] = man.map((t) => ({ t, src: "manual" as FillSrc }));
-  for (const d of dives) {
-    if (!fullTimer(d)) continue;
+  for (const [k, d] of dives.entries()) {
+    if (!isReset(d, dives[k - 1])) continue;
     const prevMan = man.filter((t) => t <= d.start).pop();
     const between = prevMan != null && dives.some((x) => x.start >= prevMan && x.start < d.start);
     if (prevMan != null && !between) continue; // první ponor po ruční výměně s resetovaným počítačem
@@ -55,7 +89,8 @@ function make(from: number | null, to: number | null, src: FillSrc, dives: Scrub
   const usedMin = Math.round(dives.reduce((a, d) => a + d.diveS, 0) / 60);
   const rated = dives.find((d) => d.total > 0)?.total ?? 0;
   const last = dives[dives.length - 1];
-  const resetMissed = src === "manual" && !!dives[0] && !fullTimer(dives[0]);
+  // reset nepovedený jen když log časovač vůbec má (A159)
+  const resetMissed = src === "manual" && !!dives[0] && dives[0].total > 0 && !fullTimer(dives[0]);
   // ruční výměna bez resetu na počítači: počítá se z ponorů; jinak platí časovač počítače
   const leftMin = !last ? rated : src === "manual" && !fullTimer(dives[0]) ? Math.max(0, rated - usedMin) : last.leftEnd;
   const co2s = dives.map((d) => d.co2Max).filter((x): x is number => x != null);
@@ -66,6 +101,10 @@ function make(from: number | null, to: number | null, src: FillSrc, dives: Scrub
   };
 }
 
+/** Jedna stupnice barev scrubberu všude (A159): žlutá pod nastaveným prahem (%), červená pod 20 %. */
+export const SCRUB_BAD_PCT = 20;
+export const scrubPctLevel = (pct: number, warnPct: number): "ok" | "warn" | "bad" => (pct <= SCRUB_BAD_PCT ? "bad" : pct <= warnPct ? "warn" : "ok");
+
 /** Stav aktuální náplně: výdrž, zbývá, datum výměny a stáří (dny). */
 export interface ScrubState { total: number; left: number; pct: number; fill: number | null; days: number | null; src: FillSrc; resetMissed: boolean; batch: Batch | null }
 
@@ -74,7 +113,8 @@ export function scrubState(dives: ScrubDive[], manual: number[], nowLocal: numbe
   const cur = bs[bs.length - 1];
   if (!cur) return null;
   const lastTotal = [...dives].sort((a, b) => a.start - b.start).reverse().find((d) => d.total > 0)?.total ?? 0;
-  const total = cur.ratedMin || lastTotal || 1;
+  if (!cur.ratedMin && !lastTotal) return null; // log bez časovače scrubberu: výdrž neznámá, ne „vyčerpán“ (A159)
+  const total = cur.ratedMin || lastTotal;
   const left = cur.dives.length ? cur.leftMin : total; // ruční výměna bez ponoru = plná náplň
   const days = cur.from != null ? Math.max(0, Math.floor((nowLocal - cur.from) / 86400)) : null;
   return { total, left, pct: Math.round((left / total) * 100), fill: cur.from, days, src: cur.src, resetMissed: cur.resetMissed, batch: cur };

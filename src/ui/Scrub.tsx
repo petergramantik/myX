@@ -1,10 +1,10 @@
 // Obrazovka Scrubber: aktuální náplň, ruční výměna, historie náplní se seznamem ponorů, souhrn, souvislost CO₂ s náplní a prahy upozornění.
 import { useState } from "react";
 import { ask, askText, choose } from "../app/dialog";
-import { addManualFill, manualFills, removeManualFill, scrubDiveOfMeta, scrubMetas, setSorbFillKg, sorbEvent, sorbInfo } from "../app/scrub";
-import { compName, computerCfg, localNow, rigInfo, saveSettings, setComputerRig } from "../app/store";
+import { addManualFill, manualFills, moveManualFill, removeManualFill, scrubDiveOfMeta, scrubMetas, setSorbFillKg, sorbEvent, sorbInfo } from "../app/scrub";
+import { compName, computerCfg, localNow, rigInfo, saveSettings, setComputerRig, toast } from "../app/store";
 import { COLD_C, DEEP_M } from "../core/analysis";
-import { RQ, co2VsBatch, scrubBatches, scrubLoad, scrubState, scrubStats, type Batch, type ScrubLoad } from "../core/scrubber";
+import { RQ, co2VsBatch, fillTimeOnDay, misplacedFills, scrubPctLevel, scrubBatches, scrubLoad, scrubState, scrubStats, type Batch, type ScrubDive, type ScrubLoad } from "../core/scrubber";
 import { ccrModel } from "../app/model";
 import { diveO2Load, personalO2Rate } from "./Dives";
 import { Card, KV, fmtDate, go, hm, num, useFocusSetting, useStore } from "./common";
@@ -34,9 +34,11 @@ function parseDate(v: string): number | null {
   return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 1000 : null;
 }
 const today = () => { const n = localNow(); return n - (n % DAY); };
+const hhmm = (t: number) => { const d = new Date(t * 1000); return `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 
-/** Dialog výměny: dnes nebo jiné datum, pak potvrzení. Vrací datum výměny nebo null. */
-async function pickFillDate(petrel: boolean): Promise<number | null> {
+/** Dialog výměny: dnes nebo jiné datum, pak potvrzení. Vrací čas výměny nebo null.
+ *  Ponory toho dne, které podle časovače ještě běžely na staré náplni, zůstanou před výměnou (A146). */
+async function pickFillDate(petrel: boolean, dives: ScrubDive[]): Promise<number | null> {
   const c = await choose("Výměna vápna – kdy jsi náplň vyměnil?", [{ key: "today", label: "Dnes", primary: true }, { key: "other", label: "Jiné datum…" }]);
   if (!c) return null;
   let t = today();
@@ -46,6 +48,14 @@ async function pickFillDate(petrel: boolean): Promise<number | null> {
     const p = parseDate(v);
     if (p == null || p > localNow()) { await ask("Neplatné datum – zadej ho jako d. m. rrrr (nejpozději dnes).", { ok: "OK", cancel: "Zavřít" }); return null; }
     t = p;
+  }
+  const r = fillTimeOnDay(dives, t);
+  if ("t" in r) t = r.t;
+  else {
+    const last = r.ask[r.ask.length - 1];
+    const w = await choose(`Ten den máš ponor v ${hhmm(last.start)}. Vyměnil jsi vápno před ním, nebo až po něm?`, [{ key: "after", label: "Po ponoru", primary: true }, { key: "before", label: "Před ponorem" }]);
+    if (!w) return null;
+    if (w === "after") t = last.start + last.diveS + 1;
   }
   const msg = petrel ? `Zaznamenat výměnu vápna ${fmtDate(t)}? Nezapomeň resetovat časovač scrubberu i na počítači – po dalším ponoru se pak použije jeho časovač.` : `Zaznamenat výměnu vápna ${fmtDate(t)}?`;
   return (await ask(msg, { ok: "Zaznamenat" })) ? t : null;
@@ -65,16 +75,21 @@ export function ScrubScreen({ focus }: { focus?: string } = {}) {
   const stats = scrubStats(bs);
   const cv = co2VsBatch(bs);
   const noOf = new Map(st.metas.map((m, i) => [m.id, i + 1]));
-  if (!s) return null;
+  if (!s) return <ManualScrub />; // log bez časovače scrubberu: ruční evidence (A159)
   const cur = s.batch;
   const load = scrubLoadOf(st, cur, serial);
-  const timeLvl = s.left < 30 ? "bad" : s.pct <= th.scrubPct ? "warn" : "ok";
+  const timeLvl = scrubPctLevel(s.pct, th.scrubPct); // stejná stupnice jako dlaždice a varování (A159)
   const ageLvl = s.days != null && s.days >= th.scrubDays ? "warn" : "ok";
   const co2Top = cur?.dives.reduce<{ id: string; v: number } | null>((b, d) => (d.co2Max != null && (!b || d.co2Max > b.v) ? { id: d.id, v: d.co2Max } : b), null);
   const SRC: Record<string, string> = { log: "z počítače", manual: "ručně", unknown: "neznámé" };
   const isManualCur = cur?.src === "manual" && cur.from != null && manual.includes(cur.from);
+  const misplaced = st.guest ? [] : misplacedFills(dives, manual);
+  const fixMisplaced = async () => {
+    for (const f of misplaced) await moveManualFill(f.from, f.to);
+    toast(misplaced.length === 1 ? "Výměna opravena" : `Opraveno výměn: ${misplaced.length}`);
+  };
   const change = async () => {
-    const t = await pickFillDate(true);
+    const t = await pickFillDate(true, dives);
     if (t != null) await addManualFill(t);
   };
   const undo = async () => {
@@ -84,6 +99,10 @@ export function ScrubScreen({ focus }: { focus?: string } = {}) {
   const setTh = (k: "scrubPct" | "scrubDays" | "scrubLeftMin", v: string) => { const n = parseFloat(v.replace(",", ".")); if (!Number.isNaN(n) && n >= 0) saveSettings({ th: { ...th, [k]: n } }); };
   return (
     <div className="screen scrub-scr">
+      {misplaced.length > 0 && <section className="card fix-card">
+        <p>{misplaced.length === 1 ? `Výměna vápna ${fmtDate(misplaced[0].from)} je zadaná na začátek dne, ale ponor téhož dne podle časovače ještě běžel na staré náplni. Výměnu posunu za tento ponor – náplně i zásoba vápna se pak spočítají správně.` : `${misplaced.length} výměny vápna jsou zadané na začátek dne, ale ponor téhož dne podle časovače ještě běžel na staré náplni. Výměny posunu za tyto ponory – náplně i zásoba vápna se pak spočítají správně.`}</p>
+        <button className="btn" onClick={fixMisplaced}>Opravit</button>
+      </section>}
       <section className={"card scrub " + (timeLvl === "bad" ? "bad" : timeLvl === "warn" || ageLvl === "warn" || s.resetMissed ? "warn" : "ok")}>
         <h2>Aktuální náplň <small className="muted">{compName(serial ?? 0)}</small></h2>
         <div className="sc-two">
@@ -178,11 +197,11 @@ function ManualScrub() {
   const ri = rigInfo(last.h.serial, last.id, last.h);
   if (!ri.rig || ri.rig === "OC") return <div className="screen"><p className="muted">Poslední ponor je na otevřeném okruhu – scrubber se nesleduje.</p></div>;
   const cfg = computerCfg(last.h.serial), fill = cfg?.scrubFill, lim = cfg?.scrubMin;
-  const used = fill ? st.metas.filter((m) => m.h.serial === last.h.serial && m.start >= fill - 43200).reduce((a, m) => a + m.h.diveTimeS, 0) / 60 : null;
+  const used = fill ? st.metas.filter((m) => m.h.serial === last.h.serial && m.start >= fill).reduce((a, m) => a + m.h.diveTimeS, 0) / 60 : null;
   const left = lim && used != null ? Math.max(0, lim - used) : null;
   const days = fill ? Math.floor((localNow() - fill) / DAY) : null;
   const timeLvl = left == null ? "none" : left < 30 ? "bad" : left < (th.scrubLeftMin ?? 90) ? "warn" : "ok";
-  const change = async () => { const t = await pickFillDate(false); if (t != null) await setComputerRig(last.h.serial, { scrubFill: t }); };
+  const change = async () => { const t = await pickFillDate(false, st.metas.filter((m) => m.h.serial === last.h.serial).map(scrubDiveOfMeta)); if (t != null) await setComputerRig(last.h.serial, { scrubFill: t }); };
   const setLim = async () => {
     const v = await askText("Výdrž náplně scrubberu (min) – podle výrobce přístroje", lim ? String(lim) : "");
     if (v != null) await setComputerRig(last.h.serial, { scrubMin: Math.round(+v.replace(",", ".")) || undefined });

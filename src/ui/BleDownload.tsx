@@ -1,8 +1,9 @@
 // Tlačítko „Stáhnout z počítače“ – stažení nových ponorů ze Shearwater přes Bluetooth (Chrome na Androidu).
+import { busy as appBusy } from "../app/busy";
 import { LOC } from "../app/i18n";
 import { useRef, useState } from "react";
 import { bleDownload, bleSupported, type BleProgress } from "../app/ble";
-import { downloadPlan, saveDownloaded, toast, type DownloadPlan } from "../app/store";
+import { autoLinkDrafts, downloadPlan, saveDownloaded, toast, type DownloadPlan } from "../app/store";
 import { useStore } from "./common";
 
 export function BleDownload() {
@@ -14,7 +15,8 @@ export function BleDownload() {
   const stop = useRef(false);
   if (!bleSupported() || st.guest || st.temp) return null;
   const add = (s: string) => setLog((l) => [...l, `${new Date().toLocaleTimeString(LOC)} ${s}`]);
-  const run = async () => {
+  const run = () => appBusy(run0); // během stahování se aplikace znovu nenačte (A141)
+  const run0 = async () => {
     setBusy(true); setErr(null); setLog([]); setProg(null);
     let lock: { release: () => Promise<void> } | null = null;
     try { lock = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen") ?? null; } catch { /* displej může zhasnout */ }
@@ -23,6 +25,7 @@ export function BleDownload() {
     try {
       const r = await bleDownload(async (serial, model, total) => { dest = await downloadPlan(serial, model, total); return dest; },
         async (raw) => { if (dest) n += await saveDownloaded(dest, [raw]); }, setProg, add, () => stop.current);
+      if (n && dest && (dest as DownloadPlan).mine) await autoLinkDrafts(); // rozpracované ponory spárovat až po celém stahování (A145)
       const where = dest ? (dest as DownloadPlan).label : "";
       add(`Uloženo ${n} z ${r.saved} stažených${where ? ` (${where})` : ""}${r.cancelled ? " – ukončeno" : ""}`);
       if (!r.cancelled || n) toast(n ? `Staženo z počítače: ${n} ${n === 1 ? "ponor" : n < 5 ? "ponory" : "ponorů"}${dest && !(dest as DownloadPlan).mine ? ` do ${(dest as DownloadPlan).label}` : ""}` : `Žádné nové ponory (v počítači ${r.listed})`);

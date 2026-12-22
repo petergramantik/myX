@@ -96,7 +96,7 @@ export function CompareScreen({ id, other }: { id: string; other: string }) {
   const at = (d: Dive, v: (number | null)[], tt: number) => { if (tt < 0 || tt > d.h.diveTimeS) return null; const i = d.s.t.findIndex((x) => x >= tt); return i < 0 ? null : v[i]; };
   const ser = (pick: (d: Dive) => (number | null)[], label: string, unit: string, dash?: string, width = 2, q?: Qty) =>
     D.map((d, k) => { const v = pick(d); return { label: `${label}${label ? " – " : ""}${N[k]}`, color: C[k], values: T.map((x) => at(d, v, x - offs[k])), unit, dash, width, q }; });
-  const inertCum = (d: Dive) => { let acc = 0; return d.s.t.map((_, i) => { const P = (d.h.surfP || 1013) / 1000 + d.s.depth[i] * 0.0981; acc += Math.max(0, P - Math.min(d.s.ppo2[i], P)) * (d.h.rateS || 5) / 60; return Math.round(acc * 10) / 10; }); };
+  const inertCum = (d: Dive) => { let acc = 0; return d.s.t.map((_, i) => { const P = (d.h.surfP || 1013) / 1000 + d.s.depth[i] * (d.h.salinity || 1000) / 1000 * 0.0981; acc += Math.max(0, P - Math.min(d.s.ppo2[i], P)) * (d.h.rateS || 5) / 60; return Math.round(acc * 10) / 10; }); };
   const pins = D.flatMap((d, k) => setpointChanges(d).map((c) => ({ t: c.t + offs[k], label: `SP ${c.to.toLocaleString(LOC)}`, color: C[k] })));
   const rows = multiRows(S);
   const sections = D.length === 2 ? conclusionSections(N[0], N[1], S[0], S[1], deeperWindow(D[0], D[1], offs[1])) : groupSections(N, S);

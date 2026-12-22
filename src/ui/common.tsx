@@ -1,3 +1,4 @@
+import { flushInput } from "../app/busy";
 import { LOC } from "../app/i18n";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getState, subscribe, type State } from "../app/store";
@@ -33,6 +34,7 @@ function applyTab(target: Screen[]) {
   emit(); window.scrollTo(0, 0);
 }
 export function go(s: Screen) {
+  flushInput(); // rozepsané pole uložit před odchodem (A141)
   leaveY = window.scrollY;
   layers.length = 0; // otevřené vrstvy s přechodem zanikají (jejich záznamy se při návratu přeskočí)
   curD++; history.pushState({ d: curD }, "");
@@ -40,6 +42,7 @@ export function go(s: Screen) {
 }
 /** Hlavní záložka: Přehled je základ, ostatní nad ním – Zpět z nich vede na Přehled. */
 export function tab(s: Screen) {
+  flushInput();
   leaveY = window.scrollY;
   layers.length = 0;
   const target: Screen[] = s.t === "home" ? [s] : [{ t: "home" }, s];
@@ -49,8 +52,9 @@ export function tab(s: Screen) {
 /** Hook před návratem o obrazovku zpět (from → to), např. zavření cizího logu otevřeného z mého ponoru. */
 const popHooks = new Set<(from: Screen, to: Screen) => void>();
 export const onBeforePop = (f: (from: Screen, to: Screen) => void) => { popHooks.add(f); return () => popHooks.delete(f); };
-export function back() { if (stack.length > 1 || layers.length) history.back(); }
+export function back() { flushInput(); if (stack.length > 1 || layers.length) history.back(); }
 window.addEventListener("popstate", (e) => {
+  flushInput(); // i systémové Zpět
   const st = e.state as { d?: number; layer?: number } | null;
   const d = st?.d ?? 1;
   if (pending) { const t = pending; pending = null; curD = d; applyTab(t); return; }
@@ -244,4 +248,27 @@ export function SetLink({ text }: { text: string }) {
   const to = settingsTarget(text);
   if (!to) return null;
   return <a className="set-link" onClick={(e) => { e.stopPropagation(); go(to); }}>Nastavení ›</a>;
+}
+
+/**
+ * Text, který se ukládá průběžně (prodleva ~500 ms), při skrytí aplikace i při zavření obrazovky – rozepsaná poznámka
+ * se neztratí ani při Zpět nebo automatické aktualizaci (A141). Vrací [text, změna, uložit hned].
+ */
+export function useAutoText(value: string, save: (v: string) => void, ms = 500): [string, (v: string) => void, () => void] {
+  const [t, setT] = useState(value);
+  const cur = useRef(value), saved = useRef(value), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => { if (value !== saved.current) { saved.current = value; cur.current = value; setT(value); } }, [value]);
+  const flush = useRef(() => {
+    clearTimeout(timer.current);
+    if (cur.current !== saved.current) { saved.current = cur.current; saveRef.current(cur.current); }
+  }).current;
+  useEffect(() => {
+    const h = () => { if (document.visibilityState === "hidden") flush(); };
+    document.addEventListener("visibilitychange", h);
+    window.addEventListener("pagehide", flush);
+    return () => { document.removeEventListener("visibilitychange", h); window.removeEventListener("pagehide", flush); flush(); };
+  }, []);
+  const change = (v: string) => { cur.current = v; setT(v); clearTimeout(timer.current); timer.current = setTimeout(flush, ms); };
+  return [t, change, flush];
 }

@@ -5,7 +5,7 @@ import { findBuddyByName, findSiteByName, upsertBuddy, upsertSite } from "../app
 import { weatherAt } from "../app/weather";
 import { ask } from "../app/dialog";
 import { PrepCard } from "./Prep";
-import { Card, Picker, RatingPicker, go, num, useStore } from "./common";
+import { Card, Picker, RatingPicker, go, num, useAutoText, useStore } from "./common";
 import { uD, uT, uW } from "../core/units";
 
 export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { /** „Lahve a spotřeba“ se vykresluje jinde (detail ponoru: pod grafem profilu) */ noPrep?: boolean; note: DiveNote; onChange: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; real?: { dil: number | null; o2: number | null }; cc?: boolean; diveId?: string }) {
@@ -20,13 +20,12 @@ export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { 
 
 /** Hodnocení a poznámka k ponoru. */
 export function RatingCard({ note, onChange }: { note: DiveNote; onChange: (p: Partial<DiveNote>) => void }) {
-  const [text, setText] = useState(note.note);
-  useEffect(() => setText(note.note), [note.note]);
+  const [text, setText, flush] = useAutoText(note.note, (v) => onChange({ note: v }));
   return (
     <Card title="Hodnocení">
       <RatingPicker value={note.rating} onChange={(rating) => onChange({ rating })} />
       <h3 className="subh">Poznámka</h3>
-      <textarea value={text} rows={4} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={() => text !== note.note && onChange({ note: text })} />
+      <textarea value={text} rows={4} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={flush} />
     </Card>
   );
 }
@@ -167,11 +166,10 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
 }
 
 function PageRating({ note, onChange }: { note: DiveNote; onChange: (p: Partial<DiveNote>) => void }) {
-  const [text, setText] = useState(note.note);
-  useEffect(() => setText(note.note), [note.note]);
+  const [text, setText, flush] = useAutoText(note.note, (v) => onChange({ note: v }));
   return <>
     <RatingPicker value={note.rating} onChange={(rating) => onChange({ rating })} />
-    <textarea value={text} rows={3} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={() => text !== note.note && onChange({ note: text })} />
+    <textarea value={text} rows={3} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={flush} />
   </>;
 }
 

@@ -1,6 +1,21 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Je připravená nová verze reLogu.": "A new version of reLog is ready.",
+"Výměna opravena": "Change corrected",
+"Opravit": "Fix",
+"Smazat všechna data v tomto telefonu – tvoje ponory, logy ostatních, místní nastavení i klíč synchronizace? Záloha na Workeru zůstane.": "Delete all data on this phone – your dives, other divers' logs, local settings and the sync key? The backup on the Worker stays.",
+"Zápis přerušen": "Write aborted",
+"Ano, můj": "Yes, mine",
+"Ne, buddyho": "No, a buddy's",
+"Spárování vráceno – rozpracovaný ponor je zpět": "Pairing undone – the draft dive is back",
+"ponor ze zálohy nejde": "dive from the backup can't",
+"ponorů ze zálohy nejde": "dives from the backup can't",
+"je uložený": "is kept",
+"jsou uložené": "are kept",
+"zůstane": "stays",
+"zůstanou": "stay",
+"Bailout: hypoxický plyn": "Bailout: hypoxic gas",
 "Profil: odkaz „🪪 CV“ na řádku Profil rovnou otevře životopis.": "Profile: the “🪪 CV” link on the Profile row opens the CV directly.",
 "Životopis: nadpis „Statistiky z reLogu“.": "CV: heading “reLog statistics”.",
 "Statistiky z reLogu": "reLog statistics",
@@ -754,7 +769,7 @@ export const EN: Record<string, string> = {
 "Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup 9 m/min a zbytek TTS z počítače ×": "Estimate (P): how much gas you'd need when switching to open circuit at any moment – 1 min solving the problem at depth, ascent at 9 m/min and the rest of the computer's TTS ×",
 "(dekomprese na OC je delší než na CCR) na zastávkách, spotřeba": "(deco on OC is longer than on CCR) at the stops, consumption",
 "l/min. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do": "l/min. The need is split by gas: in each ascent segment (from the deepest) the most suitable breathable gas is used – more O₂ (less inert gas, faster deco), at equal O₂ less N₂ – and when it runs out the next breathable one continues. Breathable: AIR to",
-"m, EAN a O₂ podle MOD při pO₂ 1,6, trimix v celé hloubce; červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou spotřeba z každého plynu, čárkovaně co máš s sebou (BO a deko lahve z „Lahve a spotřeba“, tlak před × objem; externí O₂ a diluent s tlakem po ponoru). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.": "m, EAN and O₂ by MOD at pO₂ 1.6, trimix at any depth; red = segments where no entered gas can be breathed. Solid line = use from each gas, dashed = what you carry (BO and deco cylinders from “Cylinders and gas use”, pressure before × volume; external O₂ and diluent with the pressure after the dive). Settings → Equipment: consumption, air depth, TTS multiplier.",
+"m, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6 a od pO₂ 0,18 (hypoxický plyn mělčeji jen nouzově); červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou spotřeba z každého plynu, čárkovaně co máš s sebou (BO a deko lahve z „Lahve a spotřeba“, tlak před × objem; externí O₂ a diluent s tlakem po ponoru). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.": "m, other mixes including trimix by MOD at pO₂ 1.6 and from pO₂ 0.18 (a hypoxic gas shallower only as a last resort); red = segments where no entered gas can be breathed. Solid line = use from each gas, dashed = what you carry (BO and deco cylinders from “Cylinders and gas use”, pressure before × volume; external O₂ and diluent with the pressure after the dive). Settings → Equipment: consumption, air depth, TTS multiplier.",
 "Max. pO₂": "Max. pO₂",
 "Max. pN₂": "Max. pN₂",
 "Scrubber": "Scrubber",
@@ -1234,7 +1249,7 @@ export const EN: Record<string, string> = {
 "Platí pro lahve ve Výstroji mimo on-board lahve rebreatheru (ty „Doplnit“ pod 100 bar) a lahve na plnění. Plnicí tlak jde u lahve zadat zvlášť (např. ocel 232 nebo 300 bar). Prázdná pod 50 bar.": "Applies to cylinders in Gear except rebreather on-board cylinders (those show “Refill” below 100 bar) and filling cylinders. A fill pressure can be set per cylinder (e.g. steel 232 or 300 bar). Empty below 50 bar.",
 "Bailout: AIR dýchat do hloubky (m)": "Bailout: breathe AIR down to (m)",
 "Bailout: násobek TTS pro dekompresi na otevřeném okruhu": "Bailout: TTS multiplier for open-circuit decompression",
-"Bailout po ponoru: potřeba plynu v nejhorším okamžiku ponoru proti BO a deko lahvím z „Lahve a spotřeba“, po plynech (AIR do nastavené hloubky, EAN a O₂ podle MOD při pO₂ 1,6, trimix všude). TTS z počítače platí pro CCR – dekomprese na otevřeném okruhu je delší, proto násobek (P, prozatím; přesněji až s vlastním modelem dekomprese).": "Bailout after the dive: gas needed at the worst moment of the dive vs. the BO and deco cylinders from “Cylinders and gas use”, per gas (AIR down to the set depth, EAN and O₂ by MOD at pO₂ 1.6, trimix everywhere). The computer's TTS applies to CCR – open-circuit decompression is longer, hence the multiplier (P, for now; more accurate once there's an own deco model).",
+"Bailout po ponoru: potřeba plynu v nejhorším okamžiku ponoru proti BO a deko lahvím z „Lahve a spotřeba“, po plynech (AIR do nastavené hloubky, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6, hypoxické až od pO₂ 0,18). TTS z počítače platí pro CCR – dekomprese na otevřeném okruhu je delší, proto násobek (P, prozatím; přesněji až s vlastním modelem dekomprese).": "Bailout after the dive: gas needed at the worst moment of the dive vs. the BO and deco cylinders from “Cylinders and gas use”, per gas (AIR down to the set depth, other mixes including trimix by MOD at pO₂ 1.6, hypoxic ones only from pO₂ 0.18). The computer's TTS applies to CCR – open-circuit decompression is longer, hence the multiplier (P, for now; more accurate once there's an own deco model).",
 "SurfGF při vynoření (dlaždice, trend a upozornění)": "SurfGF at surfacing (tile, trend and warning)",
 "Hranice SurfGF při vynoření (%)": "SurfGF limit at surfacing (%)",
 "Spojit záznamy s povrchovým intervalem do (minuty, 0 = vypnuto)": "Join records with a surface interval up to (minutes, 0 = off)",
@@ -1253,7 +1268,7 @@ export const EN: Record<string, string> = {
 "Výměna nejpozději po (měsíce)": "Replace at the latest after (months)",
 "Varování pod (mV na vzduchu)": "Warning below (mV in air)",
 "Výměna pod (mV na vzduchu)": "Replace below (mV in air)",
-"Pokles citlivosti za měsíc (%)": "Sensitivity drop per month (%)",
+"Pokles citlivosti proti ponorům před 1–4 měsíci (%)": "Sensitivity drop vs. dives 1–4 months ago (%)",
 "Linearita pod (current limiting)": "Linearity below (current limiting)",
 "pO₂ a hypoxie": "pO₂ and hypoxia",
 "pO₂ při zanoření – nízké pod (bar)": "pO₂ on descent – low below (bar)",
@@ -1883,6 +1898,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Opravy z auditu: bezpečnost dat a bailout": "Audit fixes: data safety and bailout",
 "Odkaz na CV z profilu": "CV link from the profile",
 "Certifikace: nejdřív fotka karty": "Certifications: card photo first",
 "Certifikace z fotky karty": "Certifications from a card photo",
@@ -2057,6 +2073,16 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Ten den máš ponor v {0}. Vyměnil jsi vápno před ním, nebo až po něm?": "You have a dive at {0} that day. Did you change the sorb before it or after it?",
+"Opraveno výměn: {0}": "Changes corrected: {0}",
+"Výměna vápna {0} je zadaná na začátek dne, ale ponor téhož dne podle časovače ještě běžel na staré náplni. Výměnu posunu za tento ponor – náplně i zásoba vápna se pak spočítají správně.": "The sorb change on {0} is entered at the start of the day, but according to the timer a dive that day still ran on the old fill. I'll move the change after that dive – fills and sorb stock will then be counted correctly.",
+"{0} výměny vápna jsou zadané na začátek dne, ale ponor téhož dne podle časovače ještě běžel na staré náplni. Výměny posunu za tyto ponory – náplně i zásoba vápna se pak spočítají správně.": "{0} sorb changes are entered at the start of the day, but according to the timer a dive that day still ran on the old fill. I'll move the changes after those dives – fills and sorb stock will then be counted correctly.",
+"Podezřelá hodnota CO₂ v posledním ponoru ({0}): maximum {1} mbar – nejspíš chyba čidla. Potvrď nebo označ poruchu v detailu ponoru.": "Suspicious CO₂ value in the last dive ({0}): maximum {1} mbar – most likely a sensor error. Confirm it or mark a fault in the dive detail.",
+"Data se nepodařilo načíst: {0}": "Data could not be loaded: {0}",
+"Je počítač {0} {1} tvůj?": "Is computer {0} {1} yours?",
+"{0} {1} přečíst – {2} stranou a {3} v další záloze. Ostatní je obnoveno.": "{0} {1} be read – {2} set aside and {3} in the next backup. Everything else is restored.",
+"Scrubber pod {0} %": "Scrubber below {0} %",
+"{0} má mělčeji než {1} pO₂ pod {2} bar – při výstupu by se musel dýchat až do {3}, protože jiný plyn s sebou není nebo došel. Přidej cestovní nebo deko plyn.": "{0} has pO₂ below {2} bar shallower than {1} – on the ascent it would have to be breathed up to {3} because no other gas is carried or it ran out. Add a travel or deco gas.",
 "Rozpoznávám text… {0} %": "Recognizing text… {0} %",
 "Na kartě jsem našel: {0}": "Found on the card: {0}",
 "Počet ponorů {0}": "Number of dives {0}",

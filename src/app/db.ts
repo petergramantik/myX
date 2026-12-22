@@ -92,7 +92,10 @@ export const isMemOnly = () => memOnly;
 export async function put(store: string, value: unknown, key?: string, name?: string): Promise<void> {
   if (memOnly) return;
   const db = await open(name);
-  await req(db.transaction(store, "readwrite").objectStore(store).put(value, key));
+  const tx = db.transaction(store, "readwrite");
+  tx.objectStore(store).put(value, key);
+  // hotovo až po zapsání transakce (A165)
+  await new Promise<void>((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("Zápis přerušen")); });
 }
 export async function del(store: string, key: string, name?: string): Promise<void> {
   if (memOnly) return;
@@ -120,6 +123,8 @@ export async function putIfMissing(store: string, k: IDBValidKey, v: unknown, na
 }
 export async function clearAll(): Promise<void> {
   if (memOnly) return;
-  const db = await open();
-  for (const s of ["raw", "meta", "kv"]) await req(db.transaction(s, "readwrite").objectStore(s).clear());
+  for (const name of DATA_DBS) { // vlastní data i logy ostatních (A163)
+    const db = await open(name);
+    for (const s of ["raw", "meta", "kv"]) await req(db.transaction(s, "readwrite").objectStore(s).clear());
+  }
 }
