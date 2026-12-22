@@ -789,3 +789,8 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .pe-btns { justify-content: flex-end; }
 .cert-photo, .cert-thumb { cursor: pointer; }
 .prof .sec-sum { color: var(--muted); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.cert { scroll-margin-top: 76px; }
+.cert-add-photo { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 18px 12px; margin: 6px 0 4px; border: 2px dashed var(--accent); border-radius: 12px; background: rgba(79,195,247,.08); color: var(--fg, #e8eef7); font: inherit; cursor: pointer; }
+.cert-add-photo b { font-size: 16px; }
+.cert-add-photo small { color: var(--muted); }
+.cert-ed .row small { flex: 1; }

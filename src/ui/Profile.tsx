@@ -164,7 +164,7 @@ function CertsCard({ p }: { p: Profile }) {
     <Sec id="certs" title={`Certifikace (${certs.length})`} sum={certs[0] ? `${certs[0].agency} ${certs[0].level}` : "nevyplněno"}>
       <p className="note">Seřaď od nejvyšší – první tři se v životopise zaškrtnou samy.</p>
       {certs.map((c, i) => (
-        <div key={c.id} className="cert">
+        <div key={c.id} className="cert" data-cert={c.id}>
           <div className="cert-h" onClick={() => setOpen(open === c.id ? null : c.id)}>
             <span className="ct"><b>{c.agency || "?"}</b> {c.level || <i className="muted">bez názvu</i>}<small>{[isoDate(c.date), c.unit, c.until ? `platné do ${isoDate(c.until)}` : ""].filter(Boolean).join(" · ")}</small></span>
             {c.photo && <img className="cert-thumb" src={c.photo} alt="" onClick={async (e) => { e.stopPropagation(); const x = await photoAction(c, "card"); if (x) upd(c.id, x); }} />}
@@ -180,14 +180,21 @@ function CertsCard({ p }: { p: Profile }) {
           )}
         </div>
       ))}
-      <button className="btn" onClick={() => { const c: Cert = { id: uid(), agency: "TDI", level: "" }; put([...certs, c]); setOpen(c.id); }}>＋ Přidat certifikaci</button>
+      <button className="btn" onClick={async (e) => {
+        (e.currentTarget as HTMLButtonElement).blur();
+        const c: Cert = { id: uid(), agency: "", level: "" };
+        setOpen(c.id);
+        await put([...(ownLb().profile?.certs || []), c]);
+        // nový formulář ukázat od začátku (prohlížeč by jinak držel na místě tlačítko pod ním)
+        requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`[data-cert="${c.id}"]`)?.scrollIntoView({ block: "start" })));
+      }}>＋ Přidat certifikaci</button>
     </Sec>
   );
 }
 
 const OCR_F: [keyof CertGuess, string][] = [["agency", "Agentura"], ["level", "Kurz"], ["unit", "Přístroj"], ["date", "Datum"], ["num", "Číslo karty"]];
 
-function CertEdit({ c, onChange, onFilled }: { c: Cert; onChange: (p: Partial<Cert> & { file?: File }) => void; onFilled: (p: Partial<Cert>) => Promise<void> }) {
+function CertEdit({ c, onChange, onFilled }: { c: Cert; onChange: (p: Partial<Cert> & { file?: File }) => Promise<void> | void; onFilled: (p: Partial<Cert>) => Promise<void> }) {
   const other = !!c.agency && !CERT_AGENCIES.includes(c.agency);
   const [oth, setOth] = useState(other);
   const [busy, setBusy] = useState<string | null>(null);
@@ -211,10 +218,32 @@ function CertEdit({ c, onChange, onFilled }: { c: Cert; onChange: (p: Partial<Ce
       await onFilled(patch);
     } catch (e) { setBusy(null); toast((e as Error).message); }
   };
+  /** Fotka karty: výběr / výřez; u nově vybrané fotky se údaje rovnou načtou. */
+  const addPhoto = async () => {
+    const x = await photoAction(c, "card");
+    if (!x) return;
+    const f = x.file;
+    await onChange(x);
+    if (f) ocr(f);
+  };
   return (
     <div className="cert-ed">
+      {c.photo ? <>
+        <img className="cert-photo" src={c.photo} alt="" onClick={addPhoto} />
+        <div className="row">
+          <button className="btn" disabled={!!busy} onClick={() => ocr(c.photoSrc || c.photo!)}>Načíst údaje z fotky</button>
+          <small className="muted">Klepnutím na fotku ji upravíš, změníš nebo smažeš.</small>
+        </div>
+      </> : (
+        <button className="cert-add-photo" disabled={!!busy} onClick={addPhoto}>
+          <b>📷 Přidat fotku karty</b>
+          <small>Údaje z karty se načtou samy – pak je jen zkontroluješ.</small>
+        </button>
+      )}
+      {busy && <p className="note">{busy}</p>}
       <label className="fl">Agentura
         <select value={oth ? "_" : c.agency} onChange={(e) => { if (e.target.value === "_") { setOth(true); onChange({ agency: "" }); } else { setOth(false); onChange({ agency: e.target.value }); } }}>
+          {!c.agency && !oth && <option value="">– vyber –</option>}
           {CERT_AGENCIES.map((a) => <option key={a} value={a}>{a}</option>)}
           <option value="_">Jiná…</option>
         </select>
@@ -225,10 +254,7 @@ function CertEdit({ c, onChange, onFilled }: { c: Cert; onChange: (p: Partial<Ce
       <label className="fl">Datum<input type="date" defaultValue={c.date || ""} onChange={(e) => onChange({ date: e.target.value || undefined })} /></label>
       <label className="fl">Číslo karty<input defaultValue={c.num || ""} onBlur={(e) => onChange({ num: e.target.value.trim() || undefined })} /></label>
       <label className="fl">Platné do (jen když má certifikace platnost)<input type="date" defaultValue={c.until || ""} onChange={(e) => onChange({ until: e.target.value || undefined })} /></label>
-      {c.photo ? <><img className="cert-photo" src={c.photo} alt="" onClick={async () => { const x = await photoAction(c, "card"); if (x) { onChange(x); if (x.file && await ask("Načíst údaje z fotky karty?", { ok: "Načíst" })) ocr(x.file); } }} /><p className="note">Klepnutím na fotku karty ji upravíš, změníš nebo smažeš.</p>
-          <button className="btn" disabled={!!busy} onClick={() => ocr(c.photoSrc || c.photo!)}>Načíst údaje z fotky</button></>
-        : <button className="btn" onClick={async () => { const x = await photoAction(c, "card"); if (x) { onChange(x); if (x.file && await ask("Načíst údaje z fotky karty?", { ok: "Načíst" })) ocr(x.file); } }}>Přidat fotku karty…</button>}
-      {busy && <p className="note">{busy}</p>}
+
     </div>
   );
 }

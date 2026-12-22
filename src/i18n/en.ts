@@ -1,6 +1,11 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Certifikace: fotka karty je první položkou formuláře – po jejím přidání se údaje rovnou načtou.": "Certifications: the card photo is the first item of the form – the details are read right after adding it.",
+"Oprava: po přidání další certifikace stránka neskočí na konec nového formuláře.": "Fix: after adding another certification the page no longer jumps to the end of the new form.",
+"📷 Přidat fotku karty": "📷 Add card photo",
+"Údaje z karty se načtou samy – pak je jen zkontroluješ.": "The card details are read automatically – then just check them.",
+"– vyber –": "– choose –",
 "grayscale(1) contrast(1.25)": "grayscale(1) contrast(1.25)",
 "Certifikace: „Načíst údaje z fotky“ – text karty se rozpozná přímo v telefonu (fotka nikam neodchází) a předvyplní agenturu, kurz, přístroj, datum a číslo karty; vyplněná pole se bez dotazu nepřepíšou. Rozpoznávač se stáhne při prvním použití.": "Certifications: “Read details from photo” – the card text is recognized on your phone (the photo goes nowhere) and pre-fills agency, course, unit, date and card number; filled fields are not overwritten without asking. The recognizer downloads on first use.",
 "Načíst údaje z fotky": "Read details from photo",
@@ -1873,6 +1878,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Certifikace: nejdřív fotka karty": "Certifications: card photo first",
 "Certifikace z fotky karty": "Certifications from a card photo",
 "Životopis: kompaktní výběr a dva sloupce": "CV: compact selection and two columns",
 "Profil: výřez fotek, rozbalovací části, ponory před reLogem": "Profile: photo crop, collapsible sections, dives before reLog",
