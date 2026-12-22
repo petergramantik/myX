@@ -3,7 +3,7 @@
 // později nebyla použita ani kontrolována; oprava nebo smazání ponoru se promítne samo. Chybějící tlak po ponoru → „Ověřit“.
 // On-board lahve rebreatheru (RB O2 n / RB DIL n) se po ponoru rozpoznají podle směsi diluentu z logu a tlaku na začátku.
 import { LOC } from "./i18n";
-import { tankMix, uid, type DiveNote, type GearTank, type Logbook, type Meta } from "./model";
+import { diveMs, tankMix, uid, type DiveNote, type GearTank, type Logbook, type Meta } from "./model";
 
 /** Pod touto hodnotou počítač měří jen mezitlak (lahev zavřená). */
 const CLOSED = 20;
@@ -41,12 +41,14 @@ export function onboardPress(m: Meta, prep: Logbook["notes"][string]["prep"], ro
 export function tankEvents(lb: Logbook, metas: Meta[], id: string): TankEvent[] {
   const t = lb.tanks?.[id];
   if (!t) return [];
-  const ev: TankEvent[] = (t.checks || []).map((c) => ({ at: c.at, kind: c.fill ? "fill" : "check", bar: c.bar, mix: c.mix }));
+  // „Potvrdit“ u ponoru dřív ukládal kontrolu minutu před začátkem v posunutém čase (start × 1000 − 60 s) – převést (A147)
+  const shifted = new Map(metas.map((m) => [m.start * 1000 - 60000, diveMs(m.start) - 60000]));
+  const ev: TankEvent[] = (t.checks || []).map((c) => ({ at: shifted.get(c.at) ?? c.at, kind: c.fill ? "fill" : "check", bar: c.bar, mix: c.mix }));
   const byId = new Map(metas.map((m) => [m.id, m]));
   for (const [did, n] of Object.entries(lb.notes)) {
     const m = byId.get(did);
     if (!m) continue;
-    const t0 = m.start * 1000, t1 = (m.start + m.h.diveTimeS) * 1000;
+    const t0 = diveMs(m.start), t1 = diveMs(m.start + m.h.diveTimeS);
     for (const pt of n.prep?.tanks || []) {
       if (pt.gearId !== id) continue;
       const end = pt.same ? pt.bar : pt.end;

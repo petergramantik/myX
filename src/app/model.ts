@@ -89,12 +89,17 @@ export interface HeadBatTh { headBatHours: number; headBatMonths: number } // 0 
 /** Ruční údaj o poslední kalibraci čidla CO₂ (log ji neukládá). */
 export interface Co2Cal { date: string; gas: string; /** okamžik zadání (ms) – jen u kalibrace zadané „dnes“; jinak se bere poledne dne */ at?: number }
 /** Kalibrace CO₂ proběhla až po skončení ponoru m (čas kalibrace v místním čase proti konci ponoru). */
+/** Čas ponoru (místní čas počítače uložený jako UTC s) → skutečný okamžik v ms v časovém pásmu telefonu (i letní čas) – pro srovnání s Date.now() (A147). */
+export function diveMs(sec: number): number {
+  const d = new Date(sec * 1000);
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()).getTime();
+}
 export function co2RecalAfter(cal: Co2Cal | null | undefined, m: { start: number; h: { diveTimeS: number } } | undefined): boolean {
   if (!cal || !m) return false;
   const loc = cal.at != null ? cal.at / 1000 - new Date(cal.at).getTimezoneOffset() * 60 : Date.parse(cal.date + "T12:00:00Z") / 1000;
   return Number.isFinite(loc) && loc > m.start + m.h.diveTimeS;
 }
-export interface Settings { /** výchozí režim detailu ponoru */ diveView?: "tech" | "log"; th: Thresholds & CellThresholds & HeadBatTh; manualFill: number | null; /** zásoba vápna (N15): velikost náplně scrubberu (kg) a záznamy stavu / doplnění */ sorb?: { fillKg?: number; log?: SorbEvent[] }; /** ruční výměny vápna (místní čas jako UTC s), poslední = manualFill */ scrubManual?: number[]; /** sdílení ponoru jako obrázku: co vynechat (výchozí vše zobrazit) */ shareImg?: { site?: boolean; buddies?: boolean; note?: boolean }; /** spotřeba ve stresu pro výpočet bailoutu (l/min), vzduch do hloubky (m), násobek TTS pro dekompresi na OC */ boSac?: number; boAirMax?: number; boTtsMul?: number; /** lahve mimo rebreather: „Doplnit“ pod tolika % plnicího tlaku; výchozí plnicí tlak (bar) */ fillPct?: number; fillBar?: number; /** pořadí skupin lahví (název → číslo) */ tankGroupOrd?: Record<string, number>; /** SurfGF při vynoření: vypnuto / hranice upozornění (%) */ surfGfOff?: boolean; surfGfLim?: number; co2Cal?: Co2Cal | null; /** poslední potvrzená kalibrace čidel O₂ (z přípravy) */ o2Cal?: { date: string } | null; /** ruční kalibrace čidel O₂ (datum ISO, plyn), poslední = o2Cal */ o2CalList?: Co2Cal[]; motto?: boolean; /** pruh stavu výstroje nahoře ve Výstroji */ gearMotto?: boolean; /** hlášky bez humoru (neutrální oznámení) */ mottoNeutral?: boolean; /** připomínka pravidelné zálohy */ backupEvery?: "off" | "week" | "month"; cyl?: { dil: number; o2: number }; /** objemy on-board lahví parťáků (l) podle počítače – pro srovnání spotřeby */ cylOf?: Record<string, { o2?: number; dil?: number }>; spLateSet?: boolean; /** spojit záznamy s povrchovým intervalem do (min), 0 = vypnuto */ segGap?: number; /** ruční spojení / rozdělení: id záznamu → true = připojit k předchozímu, false = oddělit */ segOv?: Record<string, boolean>; /** „Baterii jsem vyměnil“: sériové číslo počítače → místní čas kliknutí (skryje upozornění do dalšího ponoru) */ batSwap?: Record<string, number>; /** moje jméno ve sdíleném srovnání (místo „Já“) */ myName?: string; updated: number }
+export interface Settings { /** výchozí režim detailu ponoru */ diveView?: "tech" | "log"; th: Thresholds & CellThresholds & HeadBatTh; manualFill: number | null; /** zásoba vápna (N15): velikost náplně scrubberu (kg) a záznamy stavu / doplnění */ sorb?: { fillKg?: number; log?: SorbEvent[] }; /** ruční výměny vápna (místní čas jako UTC s), poslední = manualFill */ scrubManual?: number[]; /** sdílení ponoru jako obrázku: co vynechat (výchozí vše zobrazit) */ shareImg?: { site?: boolean; buddies?: boolean; note?: boolean }; /** spotřeba ve stresu pro výpočet bailoutu (l/min), vzduch do hloubky (m), násobek TTS pro dekompresi na OC */ boSac?: number; boAirMax?: number; boTtsMul?: number; /** lahve mimo rebreather: „Doplnit“ pod tolika % plnicího tlaku; výchozí plnicí tlak (bar) */ fillPct?: number; fillBar?: number; /** pořadí skupin lahví (název → číslo) */ tankGroupOrd?: Record<string, number>; /** SurfGF při vynoření: vypnuto / hranice upozornění (%) */ surfGfOff?: boolean; surfGfLim?: number; co2Cal?: Co2Cal | null; /** poslední potvrzená kalibrace čidel O₂ (z přípravy) */ o2Cal?: { date: string } | null; /** ruční kalibrace čidel O₂ (datum ISO, plyn), poslední = o2Cal */ o2CalList?: Co2Cal[]; motto?: boolean; /** pruh stavu výstroje nahoře ve Výstroji */ gearMotto?: boolean; /** hlášky bez humoru (neutrální oznámení) */ mottoNeutral?: boolean; /** připomínka pravidelné zálohy */ backupEvery?: "off" | "week" | "month"; cyl?: { dil: number; o2: number }; /** objemy on-board lahví parťáků (l) podle počítače – pro srovnání spotřeby */ cylOf?: Record<string, { o2?: number; dil?: number }>; spLateSet?: boolean; /** spojit záznamy s povrchovým intervalem do (min), 0 = vypnuto */ segGap?: number; /** ruční spojení / rozdělení: id záznamu → true = připojit k předchozímu, false = oddělit */ segOv?: Record<string, boolean>; /** „Baterii jsem vyměnil“: sériové číslo počítače → místní čas kliknutí (skryje upozornění do dalšího ponoru) */ batSwap?: Record<string, number>; /** moje jméno ve sdíleném srovnání (místo „Já“) */ myName?: string; /** čas změny jednotlivých položek (A156), klíč „th.x“ = práh */ ts?: Record<string, number>; updated: number }
 
 export interface Logbook {
   drafts: Record<string, Draft>;
@@ -179,7 +184,7 @@ export interface Computer { id: string; model: string; buddyId?: string; primary
   /** model rebreatheru (určuje baterie v hlavě) */ ccr?: CcrModel;
   /** změny u jednotlivých ponorů */ dives?: Record<string, { rig?: Rig; supplyO2?: number }>; updated: number }
 
-export const META_V = 38;
+export const META_V = 39;
 
 /** Model rebreatheru – kolik baterií má hlava, jakého typu a co napájí. */
 export type CcrModel = "xccr" | "flex2" | "fx" | "jj" | "tp" | "other";
@@ -265,6 +270,39 @@ export function fillNote(cur: DiveNote, bak: DiveNote): DiveNote | null {
 /** Hranici pozdního setpointu bere z výchozí hodnoty, dokud ji uživatel sám nezměnil. */
 const fixSettings = (x: Settings): Settings => (x.spLateSet ? x : { ...x, th: { ...x.th, spLateMin: DEFAULT_ALL_TH.spLateMin } });
 
+/** Čas změny jednotlivých položek nastavení: změněné klíče dostanou aktuální čas (A156). */
+export function stampSettings(prev: Logbook, next: Logbook, now = Date.now()): Logbook {
+  const p = prev.settings as unknown as Record<string, unknown>, n = next.settings as unknown as Record<string, unknown>;
+  if (p === n) return next;
+  let ts: Record<string, number> | null = null;
+  for (const k of new Set([...Object.keys(p), ...Object.keys(n)])) {
+    if (k === "updated" || k === "ts") continue;
+    if (k === "th") { // prahy po jednotlivých položkách
+      const a = (p.th || {}) as Record<string, unknown>, b = (n.th || {}) as Record<string, unknown>;
+      for (const x of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[x]) !== JSON.stringify(b[x])) (ts ??= { ...(next.settings.ts || {}) })["th." + x] = now;
+      continue;
+    }
+    if (JSON.stringify(p[k]) !== JSON.stringify(n[k])) (ts ??= { ...(next.settings.ts || {}) })[k] = now;
+  }
+  return ts ? { ...next, settings: { ...next.settings, ts } } : next;
+}
+/** Nastavení se slučuje po položkách: u každé vyhraje novější změna (bez času položky čas celého nastavení). */
+function mergeSettings(a: Settings, b: Settings): Settings {
+  const ta = a.ts || {}, tb = b.ts || {};
+  // strana s časy položek: položka bez času se od začátku sledování nezměnila (0); bez časů čas celého nastavení
+  const at = (k: string) => (a.ts ? ta[k] ?? 0 : a.updated ?? 0), bt = (k: string) => (b.ts ? tb[k] ?? 0 : b.updated ?? 0);
+  const out = { ...a } as unknown as Record<string, unknown>, B = b as unknown as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (k === "updated" || k === "ts" || k === "th") continue;
+    if (bt(k) > at(k)) { if (B[k] === undefined) delete out[k]; else out[k] = B[k]; }
+  }
+  // prahy: po jednotlivých prazích stejně
+  const th = { ...DEFAULT_ALL_TH, ...a.th } as unknown as Record<string, unknown>, bth = (b.th || {}) as unknown as Record<string, unknown>;
+  for (const k of Object.keys(bth)) if (bt("th." + k) > at("th." + k)) th[k] = bth[k];
+  const ts: Record<string, number> = { ...ta };
+  for (const [k, v] of Object.entries(tb)) ts[k] = Math.max(ts[k] || 0, v);
+  return { ...(out as unknown as Settings), th: th as unknown as Settings["th"], ts, updated: Math.max(a.updated || 0, b.updated || 0) };
+}
 export function mergeLogbooks(a: Logbook, b: Logbook): Logbook {
   const deleted = { ...a.deleted };
   for (const [k, t] of Object.entries(b.deleted || {})) deleted[k] = Math.max(deleted[k] || 0, t);
@@ -272,7 +310,7 @@ export function mergeLogbooks(a: Logbook, b: Logbook): Logbook {
     drafts: mergeMap(a.drafts || {}, b.drafts || {}, deleted),
     cells: mergeMap(a.cells || {}, b.cells || {}, deleted),
     batteries: mergeMap(a.batteries || {}, b.batteries || {}, deleted),
-    answered: mergeMap(a.answered || {}, b.answered || {}, {}),
+    answered: mergeMap(a.answered || {}, b.answered || {}, deleted),
     sites: mergeMap(a.sites, b.sites || {}, deleted),
     buddies: mergeMap(a.buddies, b.buddies || {}, deleted),
     notes: mergeNotes(a.notes, b.notes || {}, deleted),
@@ -282,9 +320,7 @@ export function mergeLogbooks(a: Logbook, b: Logbook): Logbook {
     regs: mergeMap(a.regs || {}, b.regs || {}, deleted),
     deleted,
     ...(a.profile || b.profile ? { profile: (b.profile?.updated || 0) > (a.profile?.updated || 0) ? b.profile : a.profile } : {}),
-    settings: fixSettings((b.settings?.updated || 0) > a.settings.updated
-      ? { ...a.settings, ...b.settings, th: { ...DEFAULT_ALL_TH, ...b.settings.th } }
-      : { ...a.settings, th: { ...DEFAULT_ALL_TH, ...a.settings.th } }),
+    settings: fixSettings(b.settings ? mergeSettings(a.settings, b.settings) : { ...a.settings, th: { ...DEFAULT_ALL_TH, ...a.settings.th } }),
   };
 }
 

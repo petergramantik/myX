@@ -1,9 +1,19 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.4";
+export const APP_VERSION = "1.52-dev.1";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.52-dev.1", date: "2026-12-22", title: "Audit: dekodér, spojené ponory a synchronizace", items: [
+    "Počítač nastavený na stopy a °F: hloubky, zastávky a teplota se převedou na metry a °C (A149).",
+    "Úseky na otevřeném okruhu (bailout) se nepočítají do citlivosti a linearity čidel, vstřiků O₂ a odchylek od setpointu; vstřiky a dávky O₂ počítají s hustotou vody (A150).",
+    "Spojený ponor: souhrn ze všech částí (pO₂, teplota, CNS, scrubber, úseky OC…), v počtu ponorů jeden, doba bez času na hladině (A151).",
+    "Tlak DiveCAN 0xFFFF = bez údaje (A152).",
+    "Historie lahví: ponory ve stejném čase jako plnění a kontroly (posun o 1–2 h), starší „Potvrdit“ se převede (A147).",
+    "Stejný ponor z Bluetooth a z Cloudu / zálohy / synchronizace: uloží se jednou, údaje se sloučí; dřívější duplicity po potvrzení (A153).",
+    "Synchronizace hlásí ponory, které se nenahrály nebo nestáhly; beze změny logbook nezapisuje (A154, A157).",
+    "Zrušená odpověď „omyl / bailout“ se synchronizací nevrátí; nastavení se slučuje po položkách (A155, A156).",
+  ] },
   { version: "1.51.4", date: "2026-12-22", title: "Opravy z auditu: bezpečnost dat a bailout", items: [
     "Bailout: MOD i u trimixu podle pO₂ 1,6 (podle tlaku na hladině a hustoty vody); plyn pod pO₂ 0,18 jen jako nouzový s varováním „Bailout: hypoxický plyn“.",
     "Rozpracovaný ponor se automaticky spáruje jen s nejbližším následujícím ponorem (od 15 min před založením do 48 h) bez vlastních údajů; spárování jde v hlášce vrátit. Spárování zachová skrytá upozornění, verdikt CO₂ a lahve.",

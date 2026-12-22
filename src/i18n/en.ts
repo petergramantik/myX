@@ -1,6 +1,14 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"ponor se nenahrál": "dive was not uploaded",
+"ponory se nenahrály": "dives were not uploaded",
+"ponorů se nenahrálo": "dives were not uploaded",
+"ponor se nestáhl": "dive was not downloaded",
+"ponory se nestáhly": "dives were not downloaded",
+"ponorů se nestáhlo": "dives were not downloaded",
+"Synchronizace:": "Sync:",
+"ponory jsou": "dives are",
 "Je připravená nová verze reLogu.": "A new version of reLog is ready.",
 "Výměna opravena": "Change corrected",
 "Opravit": "Fix",
@@ -1898,6 +1906,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Audit: dekodér, spojené ponory a synchronizace": "Audit: decoder, joined dives and sync",
 "Opravy z auditu: bezpečnost dat a bailout": "Audit fixes: data safety and bailout",
 "Odkaz na CV z profilu": "CV link from the profile",
 "Certifikace: nejdřív fotka karty": "Certifications: card photo first",
@@ -2073,6 +2082,8 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"{0} {1} v telefonu dvakrát (stejný počítač a začátek, např. z Bluetooth i ze Shearwater Cloud). Sloučit? Údaje obou kopií (lokalita, buddy, poznámka, odpovědi) se spojí u jedné.": "{0} {1} on this phone twice (same computer and start, e.g. from Bluetooth and from Shearwater Cloud). Merge them? The data of both copies (site, buddy, note, answers) will be combined in one.",
+"Sloučeno zdvojených ponorů: {0}": "Duplicate dives merged: {0}",
 "Ten den máš ponor v {0}. Vyměnil jsi vápno před ním, nebo až po něm?": "You have a dive at {0} that day. Did you change the sorb before it or after it?",
 "Opraveno výměn: {0}": "Changes corrected: {0}",
 "Výměna vápna {0} je zadaná na začátek dne, ale ponor téhož dne podle časovače ještě běžel na staré náplni. Výměnu posunu za tento ponor – náplně i zásoba vápna se pak spočítají správně.": "The sorb change on {0} is entered at the start of the day, but according to the timer a dive that day still ran on the old fill. I'll move the change after that dive – fills and sorb stock will then be counted correctly.",

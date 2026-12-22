@@ -903,6 +903,22 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(dueState("2026-12-22", now) !== "over" && dueState("2026-12-21", now) === "over", "termín: v den termínu ještě není „po termínu“");
 }
 
+{ // dev 1.52: nastavení po položkách, náhrobek odpovědi OC, kanonické id duplicity
+  const { stampSettings } = await import("../src/app/model");
+  const base = emptyLogbook();
+  const A = stampSettings(base, { ...base, settings: { ...base.settings, scrubManual: [1_766_000_000], updated: 100 } }, 100);
+  const B = stampSettings(base, { ...base, settings: { ...base.settings, co2Cal: { date: "2026-12-20" } as never, updated: 200 } }, 200);
+  const m = mergeLogbooks(A, B), m2 = mergeLogbooks(B, A);
+  ok(m.settings.scrubManual?.[0] === 1_766_000_000 && !!m.settings.co2Cal && m2.settings.scrubManual?.[0] === 1_766_000_000 && !!m2.settings.co2Cal, "nastavení: změny dvou různých položek na dvou zařízeních se obě zachovají");
+  const C = stampSettings(A, { ...A, settings: { ...A.settings, scrubManual: [], updated: 300 } }, 300);
+  ok(mergeLogbooks(C, A).settings.scrubManual?.length === 0 && mergeLogbooks(A, C).settings.scrubManual?.length === 0, "nastavení: zrušení výměny (novější) vyhraje nad starší hodnotou");
+  const L1 = { ...emptyLogbook(), answered: { "oc:d1": { answer: "real" as const, updated: 10 } } };
+  const L2 = { ...emptyLogbook(), deleted: { "oc:d1": 20 } };
+  ok(!mergeLogbooks(L1, L2).answered["oc:d1"] && !mergeLogbooks(L2, L1).answered["oc:d1"], "odpověď OC: zrušení se synchronizací nevrátí");
+  const { canonId } = await import("../src/app/store");
+  ok(canonId("cloud1", "ble-306e13c5-1") === "ble-306e13c5-1" && canonId("ble-306e13c5-1", "cloud1") === "ble-306e13c5-1" && canonId("b", "a") === "a", "duplicita: obě zařízení zvolí stejné id (Bluetooth, jinak menší)");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 

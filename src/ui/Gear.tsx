@@ -4,7 +4,7 @@ import { LOC } from "../app/i18n";
 import { useEffect, useState } from "react";
 import { gasColorOf, gasDisp } from "../app/gas";
 import type { Settings } from "../app/model";
-import { overdueText, tankLowBar, FILL_BAR, GEAR_TANK_KINDS, REV_YEARS, SVC_YEARS, TWIN_VOLS, dueState, tankMix, gearKindVol, gearVol, nextDue, uid, type GearFault, type GearHose, type GearReg, type GearStage, type GearTank } from "../app/model";
+import { overdueText, tankLowBar, FILL_BAR, GEAR_TANK_KINDS, REV_YEARS, SVC_YEARS, TWIN_VOLS, dueState, diveMs, tankMix, gearKindVol, gearVol, nextDue, uid, type GearFault, type GearHose, type GearReg, type GearStage, type GearTank } from "../app/model";
 import { deleteReg, deleteTank, ownMetas, saveTankGroup, saveReg, saveTank, tankCheck } from "../app/store";
 import { RB_TOL, rbMatch, tankEvents } from "../app/gearSync";
 import { isCC } from "../core/rig";
@@ -205,7 +205,7 @@ function GearHome() {
             </div>
           )) : <p className="muted small">Zatím žádné lahve rebreatheru – přidej je přes ＋ Přidat lahev (On-board lahev rebreatheru: O₂ / diluent).</p>}
           {k === "onboard" && unassigned.map((g) => (
-            <div key={g} className="reason warn link" onClick={() => go({ t: "dive", id: last!.id })}>Ponor {fmtMs(last!.start * 1000)}: nepřiřazená lahev {g === "o2" ? "O₂" : "diluentu"} ({rbMatch(st.lb, last!, g).why}) – vyber ji v detailu ponoru v „Lahve a spotřeba“ ›</div>
+            <div key={g} className="reason warn link" onClick={() => go({ t: "dive", id: last!.id })}>Ponor {fmtMs(diveMs(last!.start))}: nepřiřazená lahev {g === "o2" ? "O₂" : "diluentu"} ({rbMatch(st.lb, last!, g).why}) – vyber ji v detailu ponoru v „Lahve a spotřeba“ ›</div>
           ))}
           {k === "onboard" && <p className="note">Po ponoru reLog rozpozná lahev v rebreatheru (diluent podle směsi, pak tlaku ±{uP(RB_TOL, String)}; O₂ podle tlaku) a převezme tlak na konci. Zavřená lahev se nepřepíše – „Ověřit“.</p>}
         </section>
@@ -327,7 +327,7 @@ function TankHistory({ t }: { t: GearTank }) {
     if (e.kind === "end") {
       const s = ev.slice(0, i).reverse().find((x) => x.kind === "start" && x.diveId === e.diveId);
       const m = st.metas.find((x) => x.id === e.diveId);
-      rows.push({ at: e.at, dive: e.diveId, warn: e.bar == null, text: `Ponor${m ? ` ${fmtMs(m.start * 1000)}` : ""}: ${s?.bar != null ? numQ("pressure", s.bar, String) : "?"} → ${e.bar != null ? uP(e.bar, String) : `? (chybí tlak po) ${U.p}`}${e.src === "log" ? " · z logu" : ""}` });
+      rows.push({ at: e.at, dive: e.diveId, warn: e.bar == null, text: `Ponor${m ? ` ${fmtMs(diveMs(m.start))}` : ""}: ${s?.bar != null ? numQ("pressure", s.bar, String) : "?"} → ${e.bar != null ? uP(e.bar, String) : `? (chybí tlak po) ${U.p}`}${e.src === "log" ? " · z logu" : ""}` });
     } else if (e.kind === "start") { if (!ev.slice(i + 1).some((x) => x.kind === "end" && x.diveId === e.diveId)) rows.push({ at: e.at, dive: e.diveId, text: `Ponor: před ${uP(e.bar, String)}` }); }
     else rows.push({ at: e.at, text: `${e.kind === "fill" ? "Plnění" : "Kontrola"} ${fmtMs(e.at)}: ${uP(e.bar, String)}${e.mix ? ` · ${gasDisp(e.mix)}` : ""}` });
   }

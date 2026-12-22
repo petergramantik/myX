@@ -150,9 +150,13 @@ export async function decodeDive(raw: { id: string; blob: Uint8Array }, opts: De
   const gas = (i: number) => (o2[i] ? `${o2[i]}/${he[i]}` : "");
   const si = u16(O, 6);
   const surfP = u16(O1, 16), salinity = u16(O3, 3) || 1000;
+  // jednotky počítače (0x10 bajt 8): 0 metrické, 1 imperiální – hloubky ve stopách, teplota ve °F (A149, libdivecomputer)
+  const imp = O[8] === 1;
+  const len = (v: number) => (imp ? Math.round(v * 0.3048 * 100) / 100 : v);
+  const tmp = (v: number) => (imp ? Math.round((v - 32) * 5 / 9) : v);
   const h: Header = {
     vendor: "shearwater",
-    num: u16(O, 2), start, end, diveTimeS: u24(C, 6), maxDepth: u16(C, 4) / 10, siMin: si === 65535 ? null : si,
+    num: u16(O, 2), start, end, diveTimeS: u24(C, 6), maxDepth: len(u16(C, 4) / 10), siMin: si === 65535 ? null : si,
     mode: MODES[O4[1]] ?? `mód ${O4[1]}`,
     gfLo: O[4], gfHi: O[5], spLo: O[17] / 100, spHi: O[18] / 100,
     ocGases: [0, 1, 2, 3, 4].map(gas).filter(Boolean), ccGases: [5, 6, 7, 8, 9].map(gas).filter(Boolean),
@@ -177,17 +181,19 @@ export async function decodeDive(raw: { id: string; blob: Uint8Array }, opts: De
     const t = r[0];
     const n = s.t.length;
     if (t === 0x01) {
-      const dep = u16(r, 1) / 10;
-      s.t.push(Math.round(n * rateS)); s.depth.push(dep); s.ceil.push(r[24]); s.stop.push(u16(r, 3)); s.stopt.push(r[10]);
+      const dep = len(u16(r, 1) / 10);
+      s.t.push(Math.round(n * rateS)); s.depth.push(dep); s.ceil.push(len(r[24])); s.stop.push(len(u16(r, 3))); s.stopt.push(r[10]);
       s.tts.push(u16(r, 5)); s.at5.push(r[27]); s.ppo2.push(r[7] / 100); s.mv1.push(r[13]); s.mv2.push(r[15]); s.mv3.push(r[16]);
-      s.sp.push(r[19] / 100); s.temp.push((r[14] << 24) >> 24); s.cns.push(r[23]); s.gf99.push(r[25] === 255 ? null : r[25]);
+      s.sp.push(r[19] / 100); s.temp.push(tmp((r[14] << 24) >> 24)); s.cns.push(r[23]); s.gf99.push(r[25] === 255 ? null : r[25]);
       s.o2.push(r[8]); s.he.push(r[9]); s.st.push(r[12]); s.bv.push(u16(r, 17) / 100); s.bp.push(r[11]);
       s.dil.push(null); s.o2p.push(null); s.co2raw.push(null); s.co2.push(null);
       // bezdrátové vysílače tlaku (AI): T1 bajty 28–29, T2 bajty 20–21, 2 psi, ≥ 0xFFF0 = bez spojení
       ai1.push(aiBar(r, 28)); ai2.push(aiBar(r, 20));
     } else if (t === 0xe1 && n) {
-      s.dil[n - 1] = Math.round(u16(r, 5) * PSI2 * 10) / 10;
-      s.o2p[n - 1] = Math.round(u16(r, 7) * PSI2 * 10) / 10;
+      // 0xFFFF a podobné = bez údaje (jako u AI, A152)
+      const pv = (v: number) => (v >= 0xfff0 ? null : Math.round(v * PSI2 * 10) / 10);
+      s.dil[n - 1] = pv(u16(r, 5));
+      s.o2p[n - 1] = pv(u16(r, 7));
     } else if (t === 0x30) {
       const ts = u32(r, 4) - start;
       if (r[1] === 29) {

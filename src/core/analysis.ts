@@ -40,6 +40,10 @@ export function surfacing(d: Dive): { gf: number | null; shallowMin: number | nu
 }
 
 const inDive = (d: Dive, i: number) => d.s.t[i] <= d.h.diveTimeS;
+/** Vzorek na otevřeném okruhu (bailout, bit 0x10 stavu) – pO₂ je vypočtené z plynu, ne ze smyčky (A150). */
+export const onOC = (d: Dive, i: number) => ((d.s.st?.[i] ?? 0) & 0x10) !== 0;
+/** Okolní tlak (bar) v hloubce vzorku – s tlakem na hladině a hustotou vody. */
+const ambAt = (d: Dive, depth: number) => (d.h.surfP || 1013) / 1000 + depth * (d.h.salinity || 1000) / 1000 * 0.0981;
 
 /** Spotřeba z on-board lahve odvozená z průběhu tlaku. */
 export interface GasUse {
@@ -289,14 +293,14 @@ export interface Dose { t: number; rise: number; depth: number; kind: DoseKind; 
  */
 export function o2Doses(d: Dive): Dose[] {
   const s = d.s, n = s.t.length, out: Dose[] = [];
-  const P = s.depth.map((x) => d.h.surfP / 1000 + x * 0.0981);
+  const P = s.depth.map((x) => ambAt(d, x));
   const f = s.ppo2.map((v, i) => v / P[i]);
   const ups = setpointChanges(d).filter((c) => c.to > c.from).map((c) => c.t);
   // krátký pokles tlaku O₂ na vysílači (průtok) potvrzuje ruční dávku O₂
   const dips = pressureAnalysis(s.t, s.o2p, d.h.diveTimeS).dips;
   let i = 1;
   while (i < n - 3) {
-    if (s.depth[i] < 1.5 || !inDive(d, i)) { i++; continue; }
+    if (s.depth[i] < 1.5 || !inDive(d, i) || onOC(d, i) || onOC(d, Math.min(n - 1, i + 3))) { i++; continue; }
     let best = 1;
     for (let k = 2; k <= 3; k++) if (f[i + k] - f[i] > f[i + best] - f[i]) best = k;
     const rise = (f[i + best] - f[i]) * P[i];
@@ -337,7 +341,7 @@ export function cellSpread(d: Dive, thr = 0.3) {
   const lag = [0, 0, 0], dev = [0, 0, 0], bands: { from: number; to: number }[] = [];
   let endSp = 0;
   for (let i = 0; i < s.t.length; i++) {
-    if (s.t[i] > d.h.diveTimeS) continue;
+    if (s.t[i] > d.h.diveTimeS || onOC(d, i)) continue;
     const c = [s.mv1[i] * cal[0]!, s.mv2[i] * cal[1]!, s.mv3[i] * cal[2]!];
     const sp = Math.max(...c) - Math.min(...c);
     if (s.depth[i] >= 1.5 && s.t[i] > d.h.diveTimeS - 240) endSp = Math.max(endSp, sp);
@@ -467,7 +471,7 @@ export function cellCalibration(d: Dive): [number | null, number | null, number 
   const s = d.s;
   return ([s.mv1, s.mv2, s.mv3] as number[][]).map((mv) => {
     const r: number[] = [];
-    for (let i = 0; i < mv.length; i++) if (mv[i] > 5 && s.ppo2[i] > 0.4 && s.depth[i] > 1.5) r.push(s.ppo2[i] / mv[i]);
+    for (let i = 0; i < mv.length; i++) if (mv[i] > 5 && s.ppo2[i] > 0.4 && s.depth[i] > 1.5 && !onOC(d, i)) r.push(s.ppo2[i] / mv[i]);
     if (r.length < 10) return null;
     r.sort((a, b) => a - b);
     return r[Math.floor(r.length / 2)];
@@ -479,11 +483,11 @@ export interface Injection { t: number; rise: number; depth: number }
 /** Odhad vstřiků O₂: rychlý nárůst pO₂ (s korekcí na stlačení) z hodnoty na setpointu nebo pod ním. */
 export function injections(d: Dive): Injection[] {
   const s = d.s, n = s.t.length, out: Injection[] = [];
-  const P = s.depth.map((x) => d.h.surfP / 1000 + x * 0.0981);
+  const P = s.depth.map((x) => ambAt(d, x));
   const f = s.ppo2.map((v, i) => v / P[i]);
   let i = 1;
   while (i < n - 3) {
-    if (s.depth[i] < 1.5 || !inDive(d, i)) { i++; continue; }
+    if (s.depth[i] < 1.5 || !inDive(d, i) || onOC(d, i) || onOC(d, Math.min(n - 1, i + 3))) { i++; continue; }
     let best = 1;
     for (let k = 2; k <= 3; k++) if (f[i + k] - f[i] > f[i + best] - f[i]) best = k;
     const rise = (f[i + best] - f[i]) * P[i];

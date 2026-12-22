@@ -42,7 +42,7 @@ export function spDeviation(d: Dive, dev: SpDev = SP_DEV) {
   for (let i = 0; i < n; i++) {
     if (i > 0 && s.sp[i] !== s.sp[i - 1]) lastChg = s.t[i];
     let k: 0 | 1 | 2 | 3 = 0;
-    if (s.depth[i] >= 1.5 && s.t[i] <= d.h.diveTimeS && s.t[i] - lastChg >= 120) {
+    if (s.depth[i] >= 1.5 && s.t[i] <= d.h.diveTimeS && s.t[i] - lastChg >= 120 && !((s.st?.[i] ?? 0) & 0x10)) { // na OC setpoint neplatí (A150)
       const e = s.ppo2[i] - s.sp[i];
       const deco = s.stop[i] > 0 || (i >= leave && s.depth[i] <= 6);
       if (e < -dev.below) k = 1;

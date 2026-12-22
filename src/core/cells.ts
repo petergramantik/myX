@@ -23,7 +23,7 @@ export function cellsOfDive(d: Dive): CellDive {
     if (!c) return null;
     const hi: number[] = [], lo: number[] = [];
     for (let i = 0; i < mv.length; i++) {
-      if (d.s.depth[i] < 1.5 || d.s.ppo2[i] <= 0) continue;
+      if (d.s.depth[i] < 1.5 || d.s.ppo2[i] <= 0 || ((d.s.st?.[i] ?? 0) & 0x10)) continue; // ne úseky na OC (A150)
       const r = (mv[i] * c) / d.s.ppo2[i];
       if (d.s.ppo2[i] > 1.15) hi.push(r); else if (d.s.ppo2[i] > 0.5 && d.s.ppo2[i] < 1.0) lo.push(r);
     }

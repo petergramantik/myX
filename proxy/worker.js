@@ -65,7 +65,9 @@ export default {
       if (!env.MYX_KV) return json({ ok: false }, 500);
       const cc = /^[A-Z]{2}$/.test(request.cf?.country || "") ? request.cf.country : "XX";
       const k = `hit:${new Date().toISOString().slice(0, 10)}:${cc}`;
-      ctx.waitUntil((async () => { const n = +((await env.MYX_KV.get(k)) || 0); await env.MYX_KV.put(k, String(n + 1), { expirationTtl: 60 * 60 * 24 * 800 }); })());
+      // samostatné úložiště HIT_KV (když je navázané), ať počítadlo nebere denní limit zápisů synchronizaci
+      const kv = env.HIT_KV || env.MYX_KV;
+      ctx.waitUntil((async () => { const n = +((await kv.get(k)) || 0); await kv.put(k, String(n + 1), { expirationTtl: 60 * 60 * 24 * 800 }); })());
       return json({ ok: true });
     }
 
@@ -76,10 +78,10 @@ export default {
       const days = {};
       let cursor;
       do {
-        const l = await env.MYX_KV.list({ prefix: "hit:", cursor });
+        const l = await (env.HIT_KV || env.MYX_KV).list({ prefix: "hit:", cursor });
         for (const k of l.keys) {
           const [, d, cc] = k.name.split(":");
-          (days[d] ??= {})[cc] = +((await env.MYX_KV.get(k.name)) || 0);
+          (days[d] ??= {})[cc] = +((await (env.HIT_KV || env.MYX_KV).get(k.name)) || 0);
         }
         cursor = l.list_complete ? undefined : l.cursor;
       } while (cursor);
@@ -100,11 +102,15 @@ export default {
       const body = await request.json();
       const doc = (await env.MYX_KV.get("lb", "json")) || { lb: null, ver: 0 };
       if ((body.ver || 0) !== doc.ver) return json({ lb: doc.lb, ver: doc.ver }, 409);
+      // beze změny nic nezapisovat (denní limit zápisů KV)
+      if (JSON.stringify(body.lb) === JSON.stringify(doc.lb)) return json({ ver: doc.ver, same: true });
       const ver = doc.ver + 1;
       await env.MYX_KV.put("lb", JSON.stringify({ lb: body.lb, ver }));
       return json({ ver });
     }
-    m = /^\/dive\/([\w.-]{1,64})$/.exec(p);
+    // id ponoru: URI-kódované (Shearwater Cloud používá i znaky jako „|“), po dekódování tisknutelné znaky do 128
+    const diveId = (re) => { const x = re.exec(p); if (!x) return null; let id; try { id = decodeURIComponent(x[1]); } catch { return null; } return /^[\x20-\x7e]{1,128}$/.test(id) ? [x[0], id] : null; };
+    m = diveId(/^\/dive\/([^/]{1,400})$/);
     if (m && request.method === "GET") {
       const v = await env.MYX_KV.get("d:" + m[1], "arrayBuffer");
       return v ? new Response(v, { headers: { ...CORS, "Content-Type": "application/octet-stream" } }) : json({ error: "Nenalezeno" }, 404);
@@ -115,7 +121,7 @@ export default {
       await env.MYX_KV.put("d:" + m[1], buf, { metadata: { num: +(request.headers.get("X-Num") || 0), start: +(request.headers.get("X-Start") || 0), ...diveMeta(request) } });
       return json({ ok: true });
     }
-    m = /^\/dive\/([\w.-]{1,64})\/meta$/.exec(p);
+    m = diveId(/^\/dive\/([^/]{1,400})\/meta$/);
     if (m && request.method === "POST") {
       const { value, metadata } = await env.MYX_KV.getWithMetadata("d:" + m[1], "arrayBuffer");
       if (!value) return json({ error: "Nenalezeno" }, 404);

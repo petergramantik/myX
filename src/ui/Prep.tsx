@@ -5,7 +5,7 @@ import { addO2Cal } from "../app/cal";
 import { LOC } from "../app/i18n";
 import { useState } from "react";
 import { gasColorOf, gasDisp } from "../app/gas";
-import { HYD_LABEL, gearVol, prepSuitOnly, tankMix, tankVol, uid, type Logbook, type Prep, type PrepTank } from "../app/model";
+import { HYD_LABEL, diveMs, gearVol, prepSuitOnly, tankMix, tankVol, uid, type Logbook, type Prep, type PrepTank } from "../app/model";
 import { tankLabel } from "./Gear";
 import { ownMetas, rbAssign, saveSettings, saveTank, tankCheck } from "../app/store";
 import { diveDilMix, onboardPress, rbMatch, tankEvents } from "../app/gearSync";
@@ -58,7 +58,7 @@ function laterNote(lb: Logbook, id: string | undefined, diveId?: string): string
   if (!id || !diveId) return null;
   const m = ownMetas().find((x) => x.id === diveId);
   if (!m) return null;
-  const t1 = (m.start + m.h.diveTimeS) * 1000;
+  const t1 = diveMs(m.start + m.h.diveTimeS);
   const e = tankEvents(lb, ownMetas(), id).find((x) => x.at > t1 && x.diveId !== diveId);
   if (!e) return null;
   const d = new Date(e.at).toLocaleDateString(LOC, { day: "numeric", month: "numeric" });
@@ -194,7 +194,7 @@ export function PrepCard({ prep, onChange, real, closed, cc = true, diveId, foot
   const lastTanks = [...Object.values(st.lb.notes), ...Object.values(st.lb.drafts)].filter((n) => n.prep?.tanks?.length && n.prep !== prep)
     .sort((a, b) => (b.updated || 0) - (a.updated || 0))[0]?.prep?.tanks;
   const meta = diveId ? st.metas.find((m) => m.id === diveId) : undefined;
-  const t0 = meta ? meta.start * 1000 : undefined;
+  const t0 = meta ? diveMs(meta.start) : undefined;
   const post = !!meta;
 
   // on-board lahev z Výstroje: u ponoru přiřazení (automatické / ruční), v rozpracovaném ponoru výběr v přípravě

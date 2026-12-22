@@ -15,7 +15,7 @@ import { applyOcMistake, ocSegments } from "../core/ocswitch";
 import { RIGS, defaultRig, diveType, isSupported, rigsForMode, type Rig } from "../core/rig";
 import { isCC } from "../core/rig";
 import { dropOrphanOnboard, gearOnboardApply, gearRecompute, rbNextName, type RbRole } from "./gearSync";
-import { aliasKey, cleanForeign, emptyLogbook, fillNote, resetLogbook, mergeLogbooks, uid, distKm, siteCoords, norm, META_V, firstName, type Profile, type SharedProfile, type Alias, type GearTank, type GearReg, type Computer, type Logbook, type Meta, type Site, type Buddy, type DiveNote, type Draft, type Cell, type Battery, type WeatherSnap } from "./model";
+import { aliasKey, cleanForeign, emptyLogbook, fillNote, stampSettings, resetLogbook, mergeLogbooks, uid, distKm, siteCoords, norm, META_V, firstName, type Profile, type SharedProfile, type Alias, type GearTank, type GearReg, type Computer, type Logbook, type Meta, type Site, type Buddy, type DiveNote, type Draft, type Cell, type Battery, type WeatherSnap } from "./model";
 import { syncKey, workerUrl } from "./config";
 
 export interface Pos { lat: number; lon: number; acc: number; at: number }
@@ -104,7 +104,7 @@ export function ocAnswer(id: string): "mistake" | "real" | null {
 export async function answerOc(id: string, answer: "mistake" | "real" | null) {
   const lb = structuredClone(st.lb);
   if (answer) lb.answered[`oc:${id}`] = { answer, updated: Date.now() };
-  else delete lb.answered[`oc:${id}`];
+  else { delete lb.answered[`oc:${id}`]; lb.deleted[`oc:${id}`] = Date.now(); } // náhrobek: synchronizace odpověď nevrátí (A155)
   await saveLb(lb);
   for (const k of [...diveCache.keys()]) if (k.split("+").includes(id)) diveCache.delete(k);
   const raw = await db.get<RawDive>("raw", id, st.guest || st.temp ? db.GUEST : undefined);
@@ -137,6 +137,44 @@ export function segInfo() {
   segCache = { metas: st.metas, gap, ov, r };
   return r;
 }
+/** Hlavička spojeného ponoru: doba bez času na hladině, stav na konci (scrubber, CNS, baterie) z poslední části (A151). */
+function mergeHeads(ps: Meta[]): Meta["h"] {
+  const f = ps[0].h, l = ps[ps.length - 1].h;
+  return { ...f, maxDepth: Math.max(...ps.map((p) => p.h.maxDepth)), diveTimeS: ps.reduce((a, p) => a + p.h.diveTimeS, 0), end: l.end, cnsEnd: l.cnsEnd, surfPEnd: l.surfPEnd,
+    ...(f.bat && l.bat ? { bat: { ...f.bat, vEnd: l.bat.vEnd, pctEnd: l.bat.pctEnd } } : {}),
+    ...(f.scrub && l.scrub ? { scrub: { ...f.scrub, leftEndMin: l.scrub.leftEndMin } } : {}) };
+}
+/** Souhrn spojeného ponoru ze souhrnů částí: extrémy přes všechny části, počty a minuty sečtené, začátek z první a konec z poslední (A151). */
+function mergeSums(ps: Meta[]): Meta["sum"] {
+  const ss = ps.map((p) => p.sum), f = ss[0], l = ss[ss.length - 1];
+  const w = ps.map((p) => Math.max(1, p.h.diveTimeS)), W = w.reduce((a, b) => a + b, 0);
+  const num = (k: keyof Meta["sum"]) => ss.map((x) => x[k] as unknown as number | null | undefined).filter((v): v is number => typeof v === "number" && isFinite(v));
+  const mx = (k: keyof Meta["sum"]) => { const v = num(k); return v.length ? Math.max(...v) : (f[k] as unknown as number); };
+  const mn = (k: keyof Meta["sum"]) => { const v = num(k); return v.length ? Math.min(...v) : (f[k] as unknown as number); };
+  const sm = (k: keyof Meta["sum"]) => num(k).reduce((a, b) => a + b, 0);
+  const gases = new Map<string, { mix: string; s: number }>();
+  for (const x of ss) for (const g of x.gases || []) { const y = gases.get(g.mix) || { ...g, s: 0 }; y.s += g.s; gases.set(g.mix, y); }
+  const co2A = ss.map((x, k) => (x.co2Avg != null ? [x.co2Avg * w[k], w[k]] : null)).filter((v): v is number[] => !!v);
+  const offs = ps.map((p) => p.start - ps[0].start);
+  return {
+    ...f,
+    avgDepth: Math.round(ss.reduce((a, x, k) => a + x.avgDepth * w[k], 0) / W * 10) / 10,
+    tempMin: mn("tempMin"), tempMax: mx("tempMax"), ppo2Min: mn("ppo2Min"), ppo2Max: mx("ppo2Max"),
+    co2Max: num("co2Max").length ? mx("co2Max") : null, co2Avg: co2A.length ? Math.round(co2A.reduce((a, v) => a + v[0], 0) / co2A.reduce((a, v) => a + v[1], 0) * 10) / 10 : null,
+    co2AlarmN: sm("co2AlarmN"), co2AlarmS: sm("co2AlarmS"), gases: [...gases.values()] as Meta["sum"]["gases"],
+    pn2Max: mx("pn2Max"), btnN: sm("btnN"), menuN: sm("menuN"), offMainS: sm("offMainS"), densMax: mx("densMax"), vents: sm("vents"),
+    co2Bad: ss.some((x) => x.co2Bad), po2HiN: sm("po2HiN"), po2LoN: sm("po2LoN"),
+    ceilMax: mx("ceilMax"), ttsMax: mx("ttsMax"), gf99End: l.gf99End, descMax: mx("descMax"), ascMax: mx("ascMax"),
+    batVMin: mn("batVMin"), decoMin: sm("decoMin"), decoModeMin: sm("decoModeMin"),
+    dilEnd: l.dilEnd, o2End: l.o2End, surfGF: l.surfGF, shallowMin: l.shallowMin,
+    coldMin: sm("coldMin"), deepMin: sm("deepMin"),
+    dose: { sol: 0, man: 0, amb: 0, dil: 0, manPreSw: 0, ...Object.fromEntries((["sol", "man", "amb", "dil", "manPreSw"] as const).map((k) => [k, ss.reduce((a, x) => a + (x.dose?.[k] || 0), 0)])) },
+    // úseky OC a změny setpointu v čase spojeného ponoru (od začátku první části)
+    oc: ss.some((x) => x.oc?.length) ? ss.flatMap((x, k) => (x.oc || []).map((g) => ({ ...g, from: g.from + offs[k], to: g.to + offs[k], ...(g.on != null ? { on: g.on + offs[k] } : {}), ...(g.off != null ? { off: g.off + offs[k] } : {}) }))) : f.oc,
+    ocAns: ss.find((x) => x.ocAns)?.ocAns,
+    sp: ss.flatMap((x, k) => (x.sp || []).map((c) => ({ ...c, t: c.t + offs[k] }))),
+  };
+}
 /** Ponory k zobrazení: hlavy skupin (první záznam), seřazené od nejstaršího. */
 export function diveHeads(): Meta[] { const { parts } = segInfo(); return st.metas.filter((m) => parts.has(m.id)); }
 let viewCache: { r: unknown; v: Meta[] } | null = null;
@@ -147,10 +185,7 @@ export function viewMetas(): Meta[] {
   const v = diveHeads().map((m) => {
     const ps = r.parts.get(m.id)!;
     if (ps.length < 2) return m;
-    const gases = new Map<string, { mix: string; s: number }>();
-    for (const p of ps) for (const g of p.sum.gases || []) { const x = gases.get(g.mix) || { ...g, s: 0 }; x.s += g.s; gases.set(g.mix, x); }
-    return { ...m, parts: ps, h: { ...m.h, maxDepth: Math.max(...ps.map((p) => p.h.maxDepth)), diveTimeS: ps.reduce((a, p) => a + p.h.diveTimeS, 0) },
-      sum: { ...m.sum, gases: [...gases.values()] as typeof m.sum.gases }, warns: ps.flatMap((p) => p.warns || []) } as Meta;
+    return { ...m, parts: ps, h: mergeHeads(ps), sum: mergeSums(ps), warns: ps.flatMap((p) => p.warns || []) } as Meta;
   });
   viewCache = { r, v };
   return v;
@@ -240,6 +275,7 @@ async function initRest() {
     try { await step(); } catch (e) { console.error(e); }
   }
   propagateExisting().catch(() => {});
+  setTimeout(() => { offerMergeDupes().catch(() => {}); }, 2500);
   try { navigator.storage?.persist?.().catch(() => {}); } catch { /* bez podpory */ }
   if (syncOn()) syncNow();
   else set({ sync: { state: "off", msg: db.IS_DEV ? "V dev verzi se nesynchronizuje" : "Synchronizace není nastavená", at: 0 } });
@@ -247,6 +283,7 @@ async function initRest() {
 
 async function saveLb(lb: Logbook) {
   if (st.guest) { toast("Cizí log je jen k prohlížení"); return; }
+  lb = stampSettings(st.lb, lb);
   // tlaky lahví ve Výstroji z historie (kontroly + ponory)
   if (lb.tanks && !st.temp) gearRecompute(lb, ownMetas());
   set({ lb });
@@ -449,10 +486,22 @@ export async function removeOwnComputer(serial: string): Promise<number> {
 
 async function importOwn(buf: Uint8Array, name: string, raws: RawDive[]): Promise<number> {
   if (!isMyxShare(buf)) await db.put("kv", { name: name || "Shearwater_Cloud.db", at: Date.now(), count: raws.length, data: buf }, "orig"); // pro sdílení celého logu
-  const cloud = cloudPlus(buf);
-  if (cloud.size) { const lb = applyCloud(st.lb, cloud, new Set(raws.map((r) => r.id))); if (lb !== st.lb) await saveLb(lb); }
   const have = new Set(st.metas.map((m) => m.id));
+  // ponory z Cloudu, které už jsou v telefonu pod jiným id (stažené přes Bluetooth): lokalita, buddy, poznámka a číslo k nim (A153)
+  const remap = new Map<string, string>();
+  const byKey = new Map([...st.metas, ...st.hidden].map((m) => [diveKey(m), m.id]));
+  for (const r of raws) {
+    if (have.has(r.id)) continue;
+    try {
+      const ph = await peekHeader(r.blob), hex = serialOf(r.fn);
+      const ex = hex ? byKey.get(`${parseInt(hex, 16)}:${ph.start}`) : undefined;
+      if (ex && canonId(ex, r.id) === ex) remap.set(r.id, ex);
+    } catch { /* nečitelný – řeší addRaws */ }
+  }
+  const cloud = new Map([...cloudPlus(buf)].map(([k, v]) => [remap.get(k) ?? k, v]));
+  if (cloud.size) { const lb = applyCloud(st.lb, cloud, new Set(raws.map((r) => remap.get(r.id) ?? r.id))); if (lb !== st.lb) await saveLb(lb); }
   const cnums = readCloudNumbers(buf);
+  for (const [k, v] of [...cnums]) { const t = remap.get(k); if (t && !cnums.has(t)) cnums.set(t, v); }
   // číslo ponoru z Cloudu doplnit i k už načteným ponorům (spojené ponory se stejným číslem)
   const upd: Meta[] = [];
   for (const m of st.metas) { const n = cnums.get(m.id); if (n != null && m.cnum !== n) { const raw = await db.get<RawDive>("raw", m.id); if (raw) { await db.put("raw", { ...raw, cnum: n }); } const mm = { ...m, cnum: n }; await db.put("meta", mm); upd.push(mm); } }
@@ -532,10 +581,94 @@ async function importBtFile(buf: Uint8Array): Promise<{ own: number; guests: Gue
 /** Klíč ponoru nezávislý na zdroji (Cloud / Bluetooth): sériové číslo počítače + začátek. */
 const diveKey = (m: { h: { serial: number; start: number } }) => `${m.h.serial}:${m.h.start}`;
 
+// ---------- stejný ponor pod dvěma id (Bluetooth „ble-…“ × Shearwater Cloud), A153
+/** Které id zůstane: ponor z Bluetooth, jinak menší id – všechna zařízení zvolí stejně, duplicita se nevrací. */
+export const canonId = (a: string, b: string) => (a.startsWith("ble-") !== b.startsWith("ble-") ? (a.startsWith("ble-") ? a : b) : a < b ? a : b);
+/** Můj uložený ponor se stejným počítačem a začátkem, ale jiným id. */
+function dupOf(m: { id: string; h: { serial: number; start: number } }, extra: Meta[] = []): Meta | undefined {
+  const k = diveKey(m);
+  return [...ownMetas(), ...ownHidden(), ...extra].find((x) => x.id !== m.id && diveKey(x) === k);
+}
+/** Přesune údaje ponoru z id from na to (poznámka se doplní, odpovědi, párování, spojení, závady automatik) a from označí jako smazané. */
+export function moveDiveRefs(lb: Logbook, from: string, to: string, now = Date.now()) {
+  const a = lb.notes[from];
+  if (a) { const b = lb.notes[to]; lb.notes[to] = b ? { ...(fillNote(b, a) || b), updated: now } : { ...a, updated: now }; delete lb.notes[from]; }
+  for (const [k, v] of Object.entries(lb.answered || {})) if (k.endsWith(":" + from)) { const nk = k.slice(0, -from.length) + to; if (!lb.answered[nk]) lb.answered[nk] = { ...v, updated: now }; delete lb.answered[k]; lb.deleted[k] = now; }
+  for (const d of Object.values(lb.drafts)) if (d.diveId === from) lb.drafts[d.id] = { ...d, diveId: to, updated: now };
+  const ov = lb.settings.segOv;
+  if (ov && from in ov) { const n = { ...ov, [to]: ov[from] }; delete n[from]; lb.settings = { ...lb.settings, segOv: n, updated: now }; }
+  for (const r of Object.values(lb.regs || {})) if (r.faults?.some((f) => f.diveId === from)) lb.regs![r.id] = { ...r, faults: r.faults.map((f) => (f.diveId === from ? { ...f, diveId: to } : f)), updated: now };
+  lb.deleted[from] = now;
+}
+/** Doplní k uloženému ponoru číslo z Cloudu a název souboru z druhé kopie. */
+async function fillRawMeta(id: string, other: RawDive): Promise<Meta | null> {
+  const raw = await db.get<RawDive>("raw", id);
+  if (!raw || (raw.cnum != null || other.cnum == null) && (raw.fn || !other.fn)) return null;
+  const upd: RawDive = { ...raw, ...(raw.cnum == null && other.cnum != null ? { cnum: other.cnum } : {}), ...(!raw.fn && other.fn ? { fn: other.fn } : {}) };
+  await db.put("raw", upd);
+  const m = await metaOf(upd); await db.put("meta", m);
+  return m;
+}
+/** Ponor raw (už přečtený jako m) je duplicita uloženého ex: buď ho nepřidat, nebo nahradit ex (podle canonId).
+ *  Vrací dvojici id k přesunu údajů a zda se má raw uložit místo ex. */
+async function resolveDup(raw: RawDive, ex: Meta): Promise<{ from: string; to: string; replace: boolean; upd?: Meta | null }> {
+  if (canonId(raw.id, ex.id) === ex.id) return { from: raw.id, to: ex.id, replace: false, upd: await fillRawMeta(ex.id, raw) };
+  const old = await db.get<RawDive>("raw", ex.id);
+  if (old) { if (raw.cnum == null && old.cnum != null) raw.cnum = old.cnum; if (!raw.fn && old.fn) raw.fn = old.fn; }
+  await db.del("raw", ex.id); await db.del("meta", ex.id); pendingUpload.delete(ex.id); diveCache.clear();
+  return { from: ex.id, to: raw.id, replace: true };
+}
+/** Uloží přesuny údajů mezi duplicitami do mého logbooku. */
+async function applyMoves(moves: { from: string; to: string }[]) {
+  if (!moves.length) return;
+  const lb = structuredClone(ownLb()), now = Date.now();
+  for (const x of moves) moveDiveRefs(lb, x.from, x.to, now);
+  await saveOwnLb(lb);
+}
+/** Zdvojené ponory z dřívějška: sloučit až po potvrzení (rozhodnutí B12). Odmítnutí platí do přibytí další duplicity. */
+async function offerMergeDupes() {
+  const n = findDupes().reduce((a, g) => a + g.length - 1, 0);
+  if (!n || st.guest) return;
+  const KEY = "myx-dupAsked";
+  try { if (Number(localStorage.getItem(KEY)) === n) return; } catch { /* bez úložiště */ }
+  if (await ask(`${n} ${n === 1 ? "ponor je" : n < 5 ? "ponory jsou" : "ponorů je"} v telefonu dvakrát (stejný počítač a začátek, např. z Bluetooth i ze Shearwater Cloud). Sloučit? Údaje obou kopií (lokalita, buddy, poznámka, odpovědi) se spojí u jedné.`)) {
+    const k = await mergeDupes();
+    toast(`Sloučeno zdvojených ponorů: ${k}`);
+  } else { try { localStorage.setItem(KEY, String(n)); } catch { /* bez úložiště */ } }
+}
+/** Skupiny zdvojených ponorů už uložených v telefonu (stejný počítač a začátek). */
+export function findDupes(): Meta[][] {
+  const g = new Map<string, Meta[]>();
+  for (const m of [...ownMetas(), ...ownHidden()]) { const k = diveKey(m); if (m.h.start) g.set(k, [...(g.get(k) || []), m]); }
+  return [...g.values()].filter((x) => x.length > 1);
+}
+/** Sloučí zdvojené ponory (po potvrzení): zůstane jedno id, údaje se doplní, ostatní kopie se smažou. */
+export async function mergeDupes(): Promise<number> {
+  const groups = findDupes();
+  if (!groups.length) return 0;
+  const moves: { from: string; to: string }[] = [], gone = new Set<string>();
+  for (const ms of groups) {
+    const keep = ms.map((m) => m.id).reduce((a, b) => canonId(a, b));
+    for (const m of ms) if (m.id !== keep) {
+      const raw = await db.get<RawDive>("raw", m.id);
+      if (raw) await fillRawMeta(keep, raw);
+      await db.del("raw", m.id); await db.del("meta", m.id); pendingUpload.delete(m.id);
+      moves.push({ from: m.id, to: keep }); gone.add(m.id);
+    }
+  }
+  diveCache.clear();
+  const fresh = await Promise.all(ownMetas().filter((m) => !gone.has(m.id)).map(async (m) => (moves.some((x) => x.to === m.id) ? (await db.get<Meta>("meta", m.id)) || m : m)));
+  setOwn({ metas: sortMetas(fresh) });
+  if (!own) set({ hidden: st.hidden.filter((m) => !gone.has(m.id)) });
+  await applyMoves(moves);
+  scheduleSync();
+  return gone.size;
+}
+
 /** Uloží nové ponory (z importu Cloudu nebo z Bluetooth); duplicity podle id i podle počítače a začátku. */
 async function addRaws(raws: RawDive[], cnums: Map<string, number> = new Map(), link = true): Promise<number> {
-  const have = new Set(st.metas.map((m) => m.id)), keys = new Set([...st.metas, ...(st.hidden || [])].map(diveKey));
-  const added: Meta[] = [];
+  const have = new Set(st.metas.map((m) => m.id));
+  const added: Meta[] = [], moves: { from: string; to: string }[] = [], gone = new Set<string>(), upd: Meta[] = [];
   const skipped: string[] = [];
   for (const r of raws) {
     if (have.has(r.id)) continue;
@@ -543,9 +676,16 @@ async function addRaws(raws: RawDive[], cnums: Map<string, number> = new Map(), 
     try {
       const ph = await peekHeader(r.blob);
       const raw: RawDive = { ...r, num: ph.num, start: ph.start, blob: r.blob.slice(), cnum: cnums.get(r.id) };
-      const m = await metaOf(raw);
-      if (keys.has(diveKey(m))) continue; // stejný ponor už je (z jiného zdroje)
-      keys.add(diveKey(m));
+      let m = await metaOf(raw);
+      // stejný ponor už je pod jiným id (z jiného zdroje): zůstane jedno id, údaje se sloučí (A153)
+      const ex = dupOf(m, added);
+      if (ex && !gone.has(ex.id)) {
+        const r = await resolveDup(raw, ex);
+        moves.push(r);
+        if (!r.replace) { if (r.upd) upd.push(r.upd); continue; }
+        gone.add(ex.id); m = await metaOf(raw);
+        const k = added.findIndex((x) => x.id === ex.id); if (k >= 0) added.splice(k, 1);
+      }
       await db.put("raw", raw);
       await db.put("meta", m);
       added.push(m);
@@ -553,6 +693,8 @@ async function addRaws(raws: RawDive[], cnums: Map<string, number> = new Map(), 
     } catch { skipped.push(/#(\d+)/.exec(r.fn || "")?.[1] ?? "?"); }
   }
   if (skipped.length) setTimeout(() => toast(`${skipped.length} ${skipped.length === 1 ? "ponor se nepodařilo" : "ponorů se nepodařilo"} přečíst (č. ${skipped.slice(0, 8).join(", ")}${skipped.length > 8 ? "…" : ""}) – ostatní jsou načtené. Pošli prosím export autorovi aplikace.`), 4500);
+  if (gone.size || upd.length) { const u = new Map(upd.map((m) => [m.id, m])); set({ metas: st.metas.filter((m) => !gone.has(m.id)).map((m) => u.get(m.id) || m), hidden: st.hidden.filter((m) => !gone.has(m.id)) }); }
+  await applyMoves(moves);
   if (!added.length) return 0;
   set({ metas: sortMetas([...st.metas, ...added]) });
   if (added.some((m) => st.lb.deleted[m.id])) { // znovu načtený ponor dříve smazaný: zrušit náhrobek, jinak by ho synchronizace zase smazala (A140)
@@ -612,6 +754,7 @@ function setOwn(p: { metas?: Meta[]; lb?: Logbook }) {
 /** Uloží změnu vlastního logbooku i během prohlížení cizího logu (synchronizace proběhne po zavření). */
 async function saveOwnLb(lb: Logbook) {
   if (!st.guest) return saveLb(lb);
+  lb = stampSettings(own!.lb, lb);
   own = { ...own!, lb };
   await db.put("kv", lb, "lb");
   await openGuest(st.guest); // znovu načíst cizí log s novými jmény a majitelem
@@ -1589,19 +1732,30 @@ async function syncNow0(): Promise<void> {
       // ponory: stáhnout chybějící, nahrát nové – vždy jen moje (i kdyby se mezitím otevřel cizí log)
       const local = new Set([...ownMetas(), ...ownHidden()].map((m) => m.id)); // i skryté (nepodporovaný typ) – zůstávají v záloze
       const remoteIds = new Set(remote.dives.map((d) => d.id));
-      const got: Meta[] = [];
+      let failUp = 0, failDown = 0;
+      const got: Meta[] = [], dupMoves: { from: string; to: string }[] = [], goneDup = new Set<string>(), fixedDup: Meta[] = [];
       for (const d of remote.dives) {
         if (local.has(d.id) || d.id.includes(":") || ownLb().deleted?.[d.id]) continue;
         const b = await api(`/dive/${encodeURIComponent(d.id)}`);
-        if (!b.ok) continue;
+        if (!b.ok) { failDown++; continue; }
         const raw: RawDive = withRemoteMeta({ id: d.id, num: d.num, start: d.start, blob: new Uint8Array(await b.arrayBuffer()) }, d);
         let m: Meta; try { m = await metaOf(raw); } catch { await keepBadRaws([raw]); continue; } // nečitelný ponor: stranou, ne mezi ponory (A139)
+        const ex = dupOf(m, got);
+        if (ex) { // stejný ponor pod jiným id (A153)
+          const r = await resolveDup(raw, ex);
+          dupMoves.push(r);
+          if (!r.replace) { if (r.upd) fixedDup.push(r.upd); continue; }
+          goneDup.add(ex.id); m = await metaOf(raw);
+          const k = got.findIndex((x) => x.id === ex.id); if (k >= 0) got.splice(k, 1);
+        }
         await db.put("raw", raw);
         await db.put("meta", m);
         got.push(m);
       }
       // údaje ponoru: doplnit z Workeru, co v telefonu chybí, a do Workeru, co chybí tam (jednorázově pro starší ponory)
-      const fixed: Meta[] = [];
+      const fixed: Meta[] = [...fixedDup];
+      if (goneDup.size) { setOwn({ metas: ownMetas().filter((m) => !goneDup.has(m.id)) }); if (!own) set({ hidden: st.hidden.filter((m) => !goneDup.has(m.id)) }); }
+      if (dupMoves.length) { const l2 = structuredClone(ownLb()), now = Date.now(); for (const x of dupMoves) moveDiveRefs(l2, x.from, x.to, now); setOwn({ lb: l2 }); await db.put("kv", l2, "lb"); }
       if (v2) for (const d of remote.dives) {
         if (!local.has(d.id)) continue;
         const raw = await db.get<RawDive>("raw", d.id);
@@ -1624,21 +1778,31 @@ async function syncNow0(): Promise<void> {
         const raw = await db.get<RawDive>("raw", m.id);
         if (!raw) continue;
         const u = await api(`/dive/${encodeURIComponent(m.id)}`, { method: "PUT", body: raw.blob as BodyInit, headers: { "X-Num": String(raw.num), "X-Start": String(raw.start), ...(v2 ? { "X-Meta": encodeURIComponent(JSON.stringify(rawMeta(raw))) } : {}) } });
-        if (u.ok) pendingUpload.delete(m.id);
+        if (u.ok) pendingUpload.delete(m.id); else failUp++; // neúspěch nahlásit, ne „Synchronizováno“ (A154)
       }
       // logbook – vždy můj, nikdy cizí
       const mine = ownLb();
       const merged = remote.lb ? mergeLogbooks(mine, remote.lb) : mine;
-      const p = await api("/sync", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lb: merged, ver: remote.ver }) });
-      if (p.status === 409) continue; // mezitím změna z jiného zařízení – znovu
-      if (!p.ok) throw new Error(`Worker: ${p.status}`);
+      // beze změny logbook nezapisovat (denní limit zápisů na Workeru, A157)
+      if (!remote.lb || JSON.stringify(merged) !== JSON.stringify(remote.lb)) {
+        const p = await api("/sync", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lb: merged, ver: remote.ver }) });
+        if (p.status === 409) continue; // mezitím změna z jiného zařízení – znovu
+        if (!p.ok) throw new Error(`Worker: ${p.status}`);
+      }
       // stav v paměti nastavit hned po sloučení, teprve pak zapisovat – úprava během zápisu se neztratí (A143)
       const next = mergeLogbooks(merged, ownLb());
       if (own) own = { ...own, lb: next }; else set({ lb: next });
       await db.put("kv", next, "lb");
       if (own && st.guest) await openGuest(st.guest);
-      lastSyncErr = "";
-      set({ sync: { state: "idle", msg: "Synchronizováno", at: Date.now() } });
+      if (failUp || failDown) {
+        const msg = [failUp ? `${failUp} ${failUp === 1 ? "ponor se nenahrál" : failUp < 5 ? "ponory se nenahrály" : "ponorů se nenahrálo"}` : "", failDown ? `${failDown} ${failDown === 1 ? "ponor se nestáhl" : failDown < 5 ? "ponory se nestáhly" : "ponorů se nestáhlo"}` : ""].filter(Boolean).join(", ");
+        if (msg !== lastSyncErr) toast("Synchronizace: " + msg);
+        lastSyncErr = msg;
+        set({ sync: { state: "error", msg, at: Date.now() } });
+      } else {
+        lastSyncErr = "";
+        set({ sync: { state: "idle", msg: "Synchronizováno", at: Date.now() } });
+      }
       if (!syncedOnce) { syncedOnce = true; setTimeout(() => gearOnboardSync(), 0); }
       reconcileOc().catch(() => {});
       return;
@@ -1723,7 +1887,7 @@ async function importBackup0(file: File): Promise<number> {
   const j = JSON.parse(await file.text(), (_k, x) => (x && typeof x === "object" && typeof x.__u8 === "string" && Object.keys(x).length === 1 ? unb64(x.__u8) : x));
   if (j.app !== "myX" && j.app !== "reLog") throw new Error("Není to záloha reLogu");
   const have = new Set(st.metas.map((m) => m.id));
-  const added: Meta[] = [], bad: RawDive[] = [];
+  const added: Meta[] = [], bad: RawDive[] = [], restMoves: { from: string; to: string }[] = [], restGone = new Set<string>(), restUpd: Meta[] = [];
   for (const d of j.dives || []) {
     if (have.has(d.id)) continue;
     // každý ponor zvlášť: nečitelný ponor obnovu nezastaví (A139); nejdřív přečíst, pak zapsat
@@ -1734,13 +1898,22 @@ async function importBackup0(file: File): Promise<number> {
       if (d.vendor) raw.vendor = d.vendor;
       if (d.fn) raw.fn = d.fn;
       if (d.cnum != null) raw.cnum = d.cnum;
-      const m = await metaOf(raw);
+      let m = await metaOf(raw);
+      const ex = dupOf(m, added);
+      if (ex && !restGone.has(ex.id)) { // stejný ponor pod jiným id (A153)
+        const r = await resolveDup(raw, ex);
+        restMoves.push(r);
+        if (!r.replace) { if (r.upd) restUpd.push(r.upd); continue; }
+        restGone.add(ex.id); m = await metaOf(raw);
+        const k = added.findIndex((x) => x.id === ex.id); if (k >= 0) added.splice(k, 1);
+      }
       await db.put("raw", raw);
       await db.put("meta", m);
       added.push(m);
       pendingUpload.add(d.id);
     } catch { if (raw) bad.push(raw); }
   }
+  if (restGone.size || restUpd.length) { const u = new Map(restUpd.map((m) => [m.id, m])); set({ metas: st.metas.filter((m) => !restGone.has(m.id)).map((m) => u.get(m.id) || m), hidden: st.hidden.filter((m) => !restGone.has(m.id)) }); }
   if (bad.length) {
     await keepBadRaws(bad);
     setTimeout(() => toast(`${bad.length} ${bad.length === 1 ? "ponor ze zálohy nejde" : "ponorů ze zálohy nejde"} přečíst – ${bad.length === 1 ? "je uložený" : "jsou uložené"} stranou a ${bad.length === 1 ? "zůstane" : "zůstanou"} v další záloze. Ostatní je obnoveno.`), 2500);
@@ -1766,6 +1939,7 @@ async function importBackup0(file: File): Promise<number> {
   }
   if (filled.length) setTimeout(() => toast(`Doplněny údaje ze zálohy u ${filled.length === 1 ? "ponoru" : "ponorů"} č. ${filled.join(", ")}`), 800);
   const mergedLb = mergeLogbooks({ ...st.lb, deleted: del }, { ...b, deleted: {} });
+  for (const x of restMoves) moveDiveRefs(mergedLb, x.from, x.to, now); // údaje zdvojeného ponoru k jednomu id (A153)
   // on-board lahve založené chybou na prázdném zařízení (nic je nepoužívá, v záloze nejsou) – smazat
   const dropped = dropOrphanOnboard(mergedLb, new Set(Object.keys(b.tanks || {})));
   if (dropped.length) setTimeout(() => toast(`Odstraněny automaticky založené nepoužité lahve: ${dropped.join(", ")}`), 1500);
@@ -1857,7 +2031,8 @@ async function importProfile(buf: Uint8Array): Promise<string | null> {
 }
 /** Počty ponorů: před reLogem (zadané v profilu) + ponory v reLogu. */
 export function diveTotals(p?: Profile) {
-  const ms = ownMetas(), cc = ms.filter((m) => isCC(m.h));
+  // spojený ponor (víc záznamů) se počítá jako jeden (A151)
+  const ms = st.guest || st.temp ? ownMetas() : viewMetas(), cc = ms.filter((m) => isCC(m.h));
   const b = p?.before || {};
   const hCC = cc.reduce((a, m) => a + m.h.diveTimeS, 0) / 3600;
   return { n: ms.length, nCC: cc.length, total: (b.total || 0) + ms.length, ccr: (b.ccr || 0) + cc.length, ccrH: (b.ccrH || 0) + hCC, hReLog: hCC };
