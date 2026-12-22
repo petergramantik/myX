@@ -16,6 +16,7 @@ import { DraftScreen } from "./ui/Draft";
 import { CellsScreen } from "./ui/Cells";
 import { BatteriesScreen } from "./ui/Batteries";
 import { ProfileScreen } from "./ui/Profile";
+import { PhotoEditHost } from "./ui/PhotoEdit";
 import { firstName } from "./app/model";
 import { buddyPhoto, guestBuddy, ownLb } from "./app/store";
 import { closeGuest, closeTempOwn, openTempOwn, createDraft, localNow, moveDraft, guestIndexLoad, logName, myDisplayName, openGuest, ownerName, type GuestLog } from "./app/store";
@@ -186,6 +187,7 @@ function App() {
   return (
     <div className="app">
       <DialogHost />
+      <PhotoEditHost />
       <header className="top">
         {!isTab(s) ? <button className="back" onClick={back} aria-label="Zpět">‹</button> : <img className="logo" src="icons/icon-96.png" alt="reLog" />}
         {IS_DEV ? <span className="dev-badge" title="Dev verze – testovací, vlastní kopie dat, bez synchronizace">DEV</span> : <span className="dev-badge beta-badge" title="Testovací verze">BETA</span>}

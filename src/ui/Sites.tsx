@@ -3,7 +3,7 @@ import { ask, askText } from "../app/dialog";
 import { useEffect, useState } from "react";
 import { ME, myNum, adoptForeign, aliasesFor, logName, removeAlias, ownMetas, clockDrift, foreignNames, getState, guestLogs, mergeInto, buddyPhoto, openGuest, ownLb, remove, toast, upsertBuddy, upsertSite, locate, type GuestLog } from "../app/store";
 import { distKm, norm, siteCoords, type Buddy } from "../app/model";
-import { pickImage, squareJpeg } from "../app/photo";
+import { photoAction } from "./Profile";
 import { LOC } from "../app/i18n";
 import { loadSpDetail, loadSpList, parseSpRef, searchSp, spUrl, type SpListItem } from "../app/sp";
 import { Avatar, BLSwitch, Card, ClearInput, KV, Picker, back, fmtDate, go, num, tab, useStore } from "./common";
@@ -412,13 +412,15 @@ export function BuddyScreen({ id }: { id: string }) {
 /** N16: fotka buddyho – moje přiřazená, jinak z jeho sdíleného profilu. */
 function BuddyPhoto({ b }: { b: Buddy }) {
   const ph = buddyPhoto(b);
-  const pick = async () => { const f = await pickImage(); if (!f) return; try { await upsertBuddy({ ...b, photo: await squareJpeg(f) }); } catch (e) { toast((e as Error).message); } };
+  // fotka z jeho profilu se upravuje jako kopie – výsledek je moje přiřazená fotka
+  const cur = b.photo ? { photo: b.photo, photoSrc: b.photoSrc, photoCrop: b.photoCrop } : { photo: b.shared?.photo, photoSrc: b.shared?.photo };
+  const act = async () => { const x = await photoAction(cur, "circle", !!b.photo); if (x) await upsertBuddy({ ...b, ...x }); };
   return (
     <div className="bud-photo">
-      <Avatar src={ph} name={b.name} size={64} onClick={pick} />
+      <Avatar src={ph} name={b.name} size={64} onClick={act} />
       <div className="pt-btns">
-        <button className="btn" onClick={pick}>{b.photo ? "Změnit fotku…" : "Přiřadit fotku…"}</button>
-        {b.photo && <button className="btn ghost" onClick={() => upsertBuddy({ ...b, photo: undefined })}>{b.shared?.photo ? "Použít fotku z jeho profilu" : "Odebrat fotku"}</button>}
+        <small className="muted">{ph ? "Klepnutím na fotku ji upravíš, změníš nebo smažeš." : "Klepnutím přiřadíš fotku."}</small>
+        {b.photo && b.shared?.photo && <button className="btn ghost" onClick={() => upsertBuddy({ ...b, photo: undefined, photoSrc: undefined, photoCrop: undefined })}>Použít fotku z jeho profilu</button>}
       </div>
     </div>
   );

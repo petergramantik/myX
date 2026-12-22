@@ -55,7 +55,7 @@ export function imgOf(src: string): Promise<HTMLImageElement | null> {
 export type CropShape = "circle" | "card";
 export const CARD_RATIO = 85.6 / 54;
 /** Velikost výstupu pro tvar. */
-export const cropOut = (shape: CropShape) => (shape === "circle" ? { w: 320, h: 320 } : { w: 900, h: Math.round(900 / CARD_RATIO) });
+export const cropOut = (shape: CropShape) => (shape === "circle" ? { w: 320, h: 320 } : { w: 720, h: Math.round(720 / CARD_RATIO) });
 /** Měřítko obrázku v rámečku fw×fh pro výřez (z = 1 → obrázek právě vyplní rámeček). */
 export const cropScale = (iw: number, ih: number, fw: number, fh: number, z: number) => Math.max(fw / iw, fh / ih) * z;
 /** Nejmenší zvětšení: celý obrázek se vejde do rámečku. */

@@ -11,7 +11,7 @@ export interface SpInfo {
   visibility?: number; temps?: (number | null)[]; rating?: string; fetched: number;
 }
 export interface Site { id: string; name: string; lat?: number; lon?: number; spId?: number; sp?: SpInfo; note?: string; updated: number }
-export interface Buddy { id: string; name: string; note?: string; /** fotka, kterou jsem buddymu přiřadil (data URL, 256 px) */ photo?: string; /** profil, který mi buddy poslal (N16) */ shared?: SharedProfile; updated: number }
+export interface Buddy { id: string; name: string; note?: string; /** fotka, kterou jsem buddymu přiřadil (data URL, výřez) */ photo?: string; photoSrc?: string; photoCrop?: Crop; /** profil, který mi buddy poslal (N16) */ shared?: SharedProfile; updated: number }
 
 // ---------- N16: profil a životopis
 export const CERT_AGENCIES = ["PADI", "SSI", "TDI", "IANTD", "GUE", "UTD", "ISE", "RAID", "ASTD", "CMAS", "NAUI", "BSAC"];

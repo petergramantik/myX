@@ -4,7 +4,7 @@ import { CERT_AGENCIES, PROFILE_BIO_MAX, ccrModel, firstName, fmtDives, uid, typ
 import { computerCfg, diveTotals, ownLb, ownMetas, saveProfile, saveSettings, sharedProfileJson, toast } from "../app/store";
 import { cropJpeg, fitJpeg, pickImage, type CropShape } from "../app/photo";
 import { ask, choose } from "../app/dialog";
-import { PhotoEditHost, editCrop } from "./PhotoEdit";
+import { editCrop } from "./PhotoEdit";
 import { scrubMetas } from "../app/scrub";
 import { shareText } from "./share";
 import { LOC } from "../app/i18n";
@@ -27,14 +27,14 @@ export function effProfile(p: Profile): Profile {
 const isoDate = (d?: string) => (d ? new Date(d + "T12:00:00").toLocaleDateString(LOC) : "");
 interface Ph { photo?: string; photoSrc?: string; photoCrop?: Crop }
 /** Klepnutí na fotku: bez fotky rovnou výběr, jinak nabídka Upravit výřez / Změnit / Smazat. Vrací změnu, nebo null. */
-async function photoAction(cur: Ph, shape: CropShape): Promise<Ph | null> {
+export async function photoAction(cur: Ph, shape: CropShape, del = true): Promise<Ph | null> {
   const k = cur.photo ? await choose(shape === "circle" ? "Profilová fotka" : "Fotka karty", [
-    { key: "edit", label: "Upravit výřez", primary: true }, { key: "new", label: "Změnit fotku…" }, { key: "del", label: "Smazat fotku" },
+    { key: "edit", label: "Upravit výřez", primary: true }, { key: "new", label: "Změnit fotku…" }, ...(del ? [{ key: "del", label: "Smazat fotku" }] : []),
   ]) : "new";
   try {
     if (k === "del") return (await ask("Smazat fotku?", { danger: true })) ? { photo: undefined, photoSrc: undefined, photoCrop: undefined } : null;
     let src = cur.photoSrc || cur.photo, crop = cur.photoCrop;
-    if (k === "new") { const f = await pickImage(); if (!f) return null; src = await fitJpeg(f, 1200, 0.85); crop = undefined; }
+    if (k === "new") { const f = await pickImage(); if (!f) return null; src = await fitJpeg(f, 1000, 0.8); crop = undefined; }
     else if (k !== "edit") return null;
     const c = await editCrop(src!, shape, crop);
     if (!c) return null;
@@ -97,7 +97,6 @@ export function ProfileScreen() {
         <p className="note">Pošli profil buddymu, který používá reLog – uloží se mu k tobě jako buddymu (fotka, jméno, bio, počet ponorů a názvy certifikací). Čísla a fotky karet, pojištění ani kontakt pro případ nouze se neposílají.</p>
         <button className="btn" onClick={shareProfile}>Sdílet profil do reLogu…</button>
       </Sec>
-      <PhotoEditHost />
     </div>
   );
 }

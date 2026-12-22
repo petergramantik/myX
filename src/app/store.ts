@@ -1759,7 +1759,7 @@ async function importProfile(buf: Uint8Array): Promise<string | null> {
     const c = await choose(`${cur.name} má u tebe vlastní fotku. Kterou zachovat?`, [{ key: "mine", label: "Moji přiřazenou", primary: true }, { key: "theirs", label: "Fotku z jeho profilu" }]);
     if (c === "theirs") photo = undefined;
   } else if (sp.photo) photo = undefined; // bez vlastní fotky se ukáže fotka z profilu
-  const b = await upsertBuddy({ ...(cur || {}), id: cur?.id, name: cur?.name || sp.name || "Buddy", photo, shared: sp });
+  const b = await upsertBuddy({ ...(cur || {}), id: cur?.id, name: cur?.name || sp.name || "Buddy", photo, ...(photo ? {} : { photoSrc: undefined, photoCrop: undefined }), shared: sp });
   toast(`Profil uložen u buddyho ${b.name}`);
   return b.id;
 }
