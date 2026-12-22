@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50.2";
+export const APP_VERSION = "1.50.3";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.50.3", date: "2026-12-22", title: "Zvýraznění položky legendy", items: [
+    "Legenda grafu: položka, u které se ukazuje maximum nebo minimum, má zvýrazněný rámeček (A137).",
+  ] },
   { version: "1.50.2", date: "2026-12-22", title: "Maximum a minimum z legendy grafu", items: [
     "Grafy (A136): klepnutí na veličinu v legendě ukáže okamžik jejího maxima, druhé klepnutí minimum. U přepínatelných legend řadu skryje až třetí klepnutí.",
     "Profil a strop: použité plyny v legendě v barvě plynu.",

@@ -1,6 +1,7 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Legenda grafu: položka, u které se ukazuje maximum nebo minimum, má zvýrazněný rámeček (A137).": "Chart legend: the item whose maximum or minimum is shown has a highlighted frame (A137).",
 "Profil a strop: zapínatelná teplota se stupnicí vpravo.": "Profile and ceiling: switchable temperature with a scale on the right.",
 "· ▲ max": "· ▲ max",
 "· ▼ min": "· ▼ min",
@@ -1709,6 +1710,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Zvýraznění položky legendy": "Legend item highlight",
 "Maximum a minimum z legendy grafu": "Maximum and minimum from the chart legend",
 "Zásoba vápna": "Sorb stock",
 "Nové jádro, imperiální jednotky, kontrola čidel a scrubber podle zátěže": "New core, imperial units, sensor check and scrubber by load",

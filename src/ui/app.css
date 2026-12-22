@@ -423,7 +423,8 @@ details.card.sec > summary h2 { margin: 0; }
 .alert.fold > div { white-space: pre-line; }
 .chart { position: relative; }
 .chart-reset { position: absolute; top: 2px; right: 2px; z-index: 3; padding: 2px 8px; font-size: 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--panel2); color: var(--accent); }
-.legend .lg-t { cursor: pointer; user-select: none; }
+.legend .lg-t { cursor: pointer; user-select: none; border: 1px solid transparent; border-radius: 6px; padding: 1px 4px; margin: -2px -5px; }
+.legend .lg-t.on { border-color: var(--accent, #4fc3f7); background: rgba(79, 195, 247, 0.1); }
 .legend .lg-t.off { opacity: 0.35; text-decoration: line-through; }
 .legend .lg-band i { opacity: 0.45; border-radius: 2px; width: 9px; height: 9px; }
 .legend .lg-band i.lg-strip { opacity: 0.85; width: 12px; height: 4px; border-radius: 1px; }
