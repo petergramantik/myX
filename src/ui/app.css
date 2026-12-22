@@ -744,3 +744,8 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 /* N7: zbývá podle zátěže – šrafovaný pruh pod časovým */
 .sc-bar.load { height: 8px; margin-top: 4px; }
 .sc-bar.load i { background: repeating-linear-gradient(135deg, #4fc3f7 0 4px, transparent 4px 8px) !important; border: 1px solid #4fc3f7; box-sizing: border-box; }
+
+/* N15: zásoba vápna */
+.sc-h { display: flex; align-items: baseline; gap: 6px; }
+.sc-h .sc-low { margin-left: auto; color: var(--warn, #f5b942); font-size: 0.75em; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.scrub .sorb { margin-top: 12px; border-top: 1px solid var(--line, #2a3a55); padding-top: 8px; }

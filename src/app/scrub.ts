@@ -1,8 +1,10 @@
 // Scrubber v aplikaci: ponory pro výpočet náplní (CC ponory počítače z posledního CC ponoru) a ruční výměny vápna.
 import { isCC } from "../core/rig";
-import type { ScrubDive } from "../core/scrubber";
+import { scrubBatches, type ScrubDive } from "../core/scrubber";
+import { sorbStock, type SorbEvent, type SorbStock } from "../core/sorb";
+import { ccrModel } from "./model";
 import type { Meta, Settings } from "./model";
-import { getState, localNow, saveSettings } from "./store";
+import { computerCfg, getState, localNow, saveSettings } from "./store";
 
 /** Ruční výměny (od nejstarší); starší nastavení mělo jen jedno datum. */
 export const manualFills = (s: Settings): number[] => (s.scrubManual ?? (s.manualFill != null ? [s.manualFill] : [])).slice().sort((a, b) => a - b);
@@ -36,4 +38,31 @@ export async function removeManualFill(t: number) {
   const s = getState().lb.settings;
   const list = manualFills(s).filter((x) => x !== t);
   await saveSettings({ scrubManual: list, manualFill: list.length ? list[list.length - 1] : null });
+}
+
+/** Velikost náplně scrubberu (kg): zadaná v Nastavení scrubberu, jinak podle přístroje (X-CCR 3,3 kg). */
+export function sorbFillKg(s: Settings, serial: number | null): number | null {
+  return s.sorb?.fillKg ?? ccrModel(computerCfg(serial ?? 0)?.ccr).scrub?.kg ?? null;
+}
+/** Zásoba vápna (N15) z náplní aktuálního rebreatheru. */
+export function sorbInfo(metas: Meta[], s: Settings): (SorbStock & { fillKg: number }) | { fillKg: number | null; none: true } {
+  const sm = scrubMetas(metas), fillKg = sorbFillKg(s, sm.serial);
+  const bs = scrubBatches(sm.metas.map(scrubDiveOfMeta), manualFills(s));
+  const st = fillKg ? sorbStock(s.sorb?.log || [], bs.map((b) => b.from).filter((t): t is number => t != null), fillKg) : null;
+  return st && fillKg ? { ...st, fillKg } : { fillKg, none: true };
+}
+/** Začátek aktuální náplně (pro zadání stavu zásoby „po“ ní). */
+function curFill(metas: Meta[], s: Settings): number | null {
+  const sm = scrubMetas(metas), bs = scrubBatches(sm.metas.map(scrubDiveOfMeta), manualFills(s));
+  return bs.length ? bs[bs.length - 1].from ?? null : null;
+}
+/** Zadání stavu zásoby (kolik je doma teď, bez náplně ve scrubberu) nebo doplnění (nákup). */
+export async function sorbEvent(kind: SorbEvent["kind"], kg: number) {
+  const st = getState(), s = st.lb.settings;
+  const e: SorbEvent = { at: localNow(), kg, kind, ...(kind === "set" ? { ref: curFill(st.metas, s) } : {}) };
+  await saveSettings({ sorb: { ...s.sorb, log: [...(s.sorb?.log || []), e].slice(-50) } });
+}
+export async function setSorbFillKg(kg: number | undefined) {
+  const s = getState().lb.settings;
+  await saveSettings({ sorb: { ...s.sorb, fillKg: kg } });
 }

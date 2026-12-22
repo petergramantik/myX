@@ -1,6 +1,6 @@
 import { backupDue, changedSinceBackup, doBackup, lastBackup } from "../app/backup";
 import { DEC, LOC } from "../app/i18n";
-import { manualFills, scrubDiveOfMeta, scrubMetas } from "../app/scrub";
+import { manualFills, scrubDiveOfMeta, scrubMetas, sorbInfo } from "../app/scrub";
 import { scrubBatches } from "../core/scrubber";
 import { LoadBar, scrubLoadOf } from "./Scrub";
 import { isCC } from "../core/rig";
@@ -120,9 +120,10 @@ function ScrubberTile() {
   const { timeLvl, ageLvl, lvl } = scrubLevel(sc, lb.settings.th.scrubDays);
   const sm = scrubMetas(st.metas), bs = scrubBatches(sm.metas.map(scrubDiveOfMeta), st.guest ? [] : manualFills(lb.settings));
   const load = scrubLoadOf(st, bs[bs.length - 1], sm.serial);
+  const si = st.guest ? null : sorbInfo(st.metas, lb.settings), sorbLow = !!si && !("none" in si) && si.low;
   return (
     <section className={"card scrub link " + (sc.resetMissed && lvl === "ok" ? "warn" : lvl)} onClick={() => go({ t: "scrub" })}>
-      <h2>Scrubber <span className="muted">›</span></h2>
+      <h2 className="sc-h">Scrubber <span className="muted">›</span>{sorbLow && <span className="sc-low">Dochází zásoba</span>}</h2>
       <div className="sc-two">
         <div><b className={"c-" + timeLvl}>{hm(sc.left)}</b><small>zbývá {Math.round(sc.pct)} %</small></div>
         <div className="r"><b className={"c-" + ageLvl}>{sc.days != null ? `${sc.days} dní` : "–"}</b><small>stáří</small></div>

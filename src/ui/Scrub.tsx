@@ -1,14 +1,14 @@
 // Obrazovka Scrubber: aktuální náplň, ruční výměna, historie náplní se seznamem ponorů, souhrn, souvislost CO₂ s náplní a prahy upozornění.
 import { useState } from "react";
 import { ask, askText, choose } from "../app/dialog";
-import { addManualFill, manualFills, removeManualFill, scrubDiveOfMeta, scrubMetas } from "../app/scrub";
+import { addManualFill, manualFills, removeManualFill, scrubDiveOfMeta, scrubMetas, setSorbFillKg, sorbEvent, sorbInfo } from "../app/scrub";
 import { compName, computerCfg, localNow, rigInfo, saveSettings, setComputerRig } from "../app/store";
 import { COLD_C, DEEP_M } from "../core/analysis";
 import { RQ, co2VsBatch, scrubBatches, scrubLoad, scrubState, scrubStats, type Batch, type ScrubLoad } from "../core/scrubber";
 import { ccrModel } from "../app/model";
 import { diveO2Load, personalO2Rate } from "./Dives";
 import { Card, KV, fmtDate, go, hm, num, useFocusSetting, useStore } from "./common";
-import { uD, uT } from "../core/units";
+import { inQ, parseQ, uD, uM, uT, unitOf } from "../core/units";
 
 const DAY = 86400;
 
@@ -102,13 +102,13 @@ export function ScrubScreen({ focus }: { focus?: string } = {}) {
           {isManualCur && <button className="btn" onClick={undo}>Zrušit ruční výměnu</button>}
         </div>}
         {load && <LoadNote load={load} />}
-        <p className="note muted">Připravujeme: zásoba vápna.</p>
+        {!st.guest && <SorbBlock />}
       </section>
 
-      <Card title="Historie náplní">
+      <HistoryCard n={bs.length}>
         {[...bs].reverse().map((b, i) => <BatchRow key={(b.from ?? 0) + ":" + i} b={b} now={now} noOf={noOf} src={SRC[b.src]} load={scrubLoadOf(st, b, serial)} />)}
         <p className="note">{`Náplň začíná ponorem s plným časovačem na počítači nebo ruční výměnou. Studená voda = pod ${uT(COLD_C, String)}, hloubka = pod ${uD(DEEP_M, String)} – obojí snižuje účinnost vápna.`}</p>
-      </Card>
+      </HistoryCard>
 
       <Card title="Souhrn náplní">
         {stats ? (
@@ -211,4 +211,42 @@ function LoadNote({ load }: { load: ScrubLoad & { basis: string; capped: number 
   const [open, setOpen] = useState(false);
   return <p className="note"><a onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Jak se počítá odhad podle zátěže</a>{open && <><br />
     {`Šrafovaný pruh: CO₂ vyprodukované na této náplni proti kapacitě vápna. CO₂ ≈ spotřeba O₂ × ${RQ.toLocaleString("cs-CZ")} (poměr CO₂/O₂ je 0,7–1,0 podle stravy, při těžké práci i víc). Kapacita = ${load.basis} × 1,6 l/min CO₂ (zátěž jako v testu EN 14143: 40 l/min, 4 °C). Spotřeba O₂ z tlaku lahví (s ručně zadanými externími lahvemi), nejvýš 2 l/min – víc už jsou ztráty (proplachy O₂, odpouštění při výstupu, O₂ na deko), ze kterých CO₂ nevzniká; jinak odhad z doby ponoru (medián tvé změřené spotřeby O₂ v rozmezí 0,8–1,6 l/min, bez ní 1,15 l/min). Neřeší vodu studenější než 4 °C, hloubku pod 40 m ani tvrdou práci – tam vápno funguje hůř, než by odpovídalo vyprodukovanému CO₂. Proto je to jen odhad vedle časovače, ne náhrada.`}</>}</p>;
+}
+
+/** Historie náplní – rozbalovací, výchozí sbalená. */
+function HistoryCard({ n, children }: { n: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <Card title={`Historie náplní (${n})`} onTitle={() => setOpen(!open)} right={<a className="muted" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</a>}>{open && children}</Card>;
+}
+
+/** N15: zásoba vápna – stav, upozornění na docházející zásobu, doplnění a velikost náplně. */
+function SorbBlock() {
+  const st = useStore(), s = st.lb.settings;
+  const si = sorbInfo(st.metas, s), fillKg = si.fillKg;
+  const m1 = (n: number) => num(n, 1);
+  const set = async () => {
+    const v = await askText(`Kolik vápna máš teď doma (${unitOf("mass")})? Náplň, která je ve scrubberu, nepočítej – další výměny se odečtou samy.`, "none" in si ? "" : inQ("mass", si.kg));
+    const kg = v == null ? null : parseQ("mass", v);
+    if (kg != null && kg >= 0) await sorbEvent("set", kg);
+  };
+  const add = async () => {
+    const v = await askText(`Kolik vápna přidáváš do zásoby (${unitOf("mass")})?`, "");
+    const kg = v == null ? null : parseQ("mass", v);
+    if (kg != null && kg > 0) await sorbEvent("add", kg);
+  };
+  return (
+    <div className="sorb">
+      <h3 className="subh">Zásoba vápna</h3>
+      {"none" in si ? <p className="sc-s muted">Zásoba nezadaná – zadej, kolik vápna máš doma, a každá další výměna náplně se odečte.</p> : <>
+        <div className="sc-s"><b className={si.low ? "c-warn" : ""}>{uM(si.kg, m1)}</b>{` · na ${si.left} ${si.left === 1 ? "výměnu" : si.left >= 2 && si.left <= 4 ? "výměny" : "výměn"}`}{si.fills ? ` · od zadání odečteno ${si.fills} × ${uM(fillKg!, m1)}` : ""}</div>
+        {si.low && <p className="note c-warn">{si.kg < fillKg! ? "Vápno na další výměnu nemáš – doplň zásobu." : `Dochází zásoba vápna – zbývá už jen na ${si.left} ${si.left === 1 ? "výměnu" : "výměny"}. Doplň zásobu.`}</p>}
+      </>}
+      <div className="row-btns">
+        {!("none" in si) && <button className="btn" onClick={add}>Doplnit zásobu…</button>}
+        <button className="btn" onClick={set}>{"none" in si ? "Zadat zásobu…" : "Opravit stav…"}</button>
+      </div>
+      <label>{`Náplň scrubberu (${unitOf("mass")})`}<input inputMode="decimal" key={fillKg ?? "x"} defaultValue={fillKg != null ? inQ("mass", fillKg) : ""} placeholder="např. 3,3"
+        onBlur={(e) => { const v = parseQ("mass", e.target.value); if (v == null || (v > 0.3 && v < 20)) setSorbFillKg(v ?? undefined); }} /></label>
+    </div>
+  );
 }

@@ -10,7 +10,8 @@ import { RB_TOL, rbMatch, tankEvents } from "../app/gearSync";
 import { isCC } from "../core/rig";
 import { ask, askText as promptText } from "../app/dialog";
 import { Card, go, num, tab, useStore } from "./common";
-import { U, imperial, inQ, numQ, parseQ, uP, unitOf } from "../core/units";
+import { U, imperial, inQ, numQ, parseQ, uM, uP, unitOf } from "../core/units";
+import { sorbInfo } from "../app/scrub";
 
 const GASES = ["AIR", "O₂", "EAN32", "EAN36", "EAN50", "TMX 21/35", "TMX 18/45", "TMX 15/55", "TMX 10/70", "Argon"];
 const HOSE_TYPES: GearHose["type"][] = ["HP", "LP", "inflátor", "Swagelok"];
@@ -177,7 +178,12 @@ function GearHome() {
   const ord = st.lb.settings.tankGroupOrd || {};
   const groups = allGroups(all).sort((a, b) => (ord[a] ?? 1e9) - (ord[b] ?? 1e9) || a.localeCompare(b, "cs"));
   const none = all.filter((t) => !t.groups?.length);
+  const si = cc.length && !st.guest ? sorbInfo(st.metas, st.lb.settings) : null;
   return (<>
+    {si && <section className="card link scrub-link" onClick={() => go({ t: "scrub" })}>
+      <h2 className="sc-h">Scrubber <span className="muted">›</span>{!("none" in si) && si.low && <span className="sc-low">Dochází zásoba</span>}</h2>
+      <div className="sc-s muted">{"none" in si ? "Náplň, výměny a zásoba vápna" : `Zásoba vápna ${uM(si.kg, (n) => num(n, 1))} · na ${si.left} ${si.left === 1 ? "výměnu" : si.left >= 2 && si.left <= 4 ? "výměny" : "výměn"}`}</div>
+    </section>}
     {all.length > 0 && <div className="gview"><div className="seg"><button className={view === "type" ? "on" : ""} onClick={() => setView("type")}>Typ</button><button className={view === "groups" ? "on" : ""} onClick={() => setView("groups")}>Skupiny</button></div></div>}
     {view === "groups" && all.length > 0 ? (<>
       {groups.map((g) => {

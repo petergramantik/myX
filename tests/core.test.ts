@@ -848,6 +848,19 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(fillNote(bak, bak) === null, "obnova: není co doplnit → beze změny");
 }
 
+// N15: zásoba vápna
+{
+  const { sorbStock } = await import("../src/core/sorb");
+  const fills = [100, 200, 300, 400];
+  const a = sorbStock([{ at: 250, kg: 20, kind: "set", ref: 200 }], fills, 3.3)!;
+  ok(a.fills === 2 && a.kg === 13.4 && a.left === 4 && !a.low, "zásoba: od stavu se odečtou jen pozdější náplně (aktuální ne)");
+  const b = sorbStock([{ at: 250, kg: 10, kind: "set", ref: 200 }, { at: 260, kg: 5, kind: "add" }, { at: 50, kg: 99, kind: "add" }], fills, 3.3)!;
+  ok(b.kg === 8.4 && b.left === 2 && b.low, "zásoba: doplnění po stavu se přičte, starší ne; na 2 výměny = dochází");
+  const c = sorbStock([{ at: 10, kg: 30, kind: "set", ref: 10 }, { at: 260, kg: 6, kind: "set", ref: 200 }], fills, 3.3)!;
+  ok(c.kg === -0.6 && c.left === 0 && c.low, "zásoba: platí poslední zadaný stav; nedostatek = 0 výměn");
+  ok(sorbStock([], fills, 3.3) === null && sorbStock([{ at: 1, kg: 5, kind: "set" }], fills, 0) === null, "zásoba: bez stavu nebo velikosti náplně nic");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 

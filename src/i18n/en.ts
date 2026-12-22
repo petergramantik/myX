@@ -1,6 +1,20 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Zásoba vápna (N15): na obrazovce Scrubber stav zásoby, doplnění a velikost náplně; každá výměna náplně se odečte. Při zásobě na 2 výměny žluté „Dochází zásoba“ na kartě i na dlaždici Scrubber.": "Sorb stock (N15): on the Scrubber screen the stock, restocking and the fill size; every fill change is deducted. With stock for 2 fills a yellow “Sorb running low” on the card and on the Scrubber tile.",
+"Scrubber jde otevřít i z Výstroje; historie náplní je sbalená.": "The Scrubber screen can also be opened from Gear; the fill history is collapsed.",
+"Dochází zásoba": "Sorb running low",
+"Náplň, výměny a zásoba vápna": "Fill, changes and sorb stock",
+"výměnu": "fill",
+"výměny": "fills",
+"výměn": "fills",
+"Zásoba vápna": "Sorb stock",
+"Zásoba nezadaná – zadej, kolik vápna máš doma, a každá další výměna náplně se odečte.": "Stock not entered – enter how much sorb you have at home and every further fill will be deducted.",
+"Vápno na další výměnu nemáš – doplň zásobu.": "You don't have sorb for the next fill – restock.",
+"Doplnit zásobu…": "Restock…",
+"Zadat zásobu…": "Enter stock…",
+"Opravit stav…": "Correct stock…",
+"např. 3,3": "e.g. 3.3",
 "Z produkce 1.49.6 (viz níže).": "From production 1.49.6 (see below).",
 "Scrubber podle zátěže: kapacita z výdrže nastavené na časovači (× 1,6 l/min CO₂); spotřeba O₂ z lahví nejvýš 2 l/min (víc jsou ztráty – proplachy, odpouštění, O₂ na deko), odhad z doby v rozmezí 0,8–1,6 l/min.": "Scrubber by load: capacity from the duration set on the timer (× 1.6 l/min CO₂); O₂ consumption from cylinders at most 2 l/min (more is losses – flushes, venting, O₂ on deco), the time-based estimate within 0.8–1.6 l/min.",
 "Opravy z produkce 1.49.4 a 1.49.5 (viz níže).": "Fixes from production 1.49.4 and 1.49.5 (see below).",
@@ -1688,6 +1702,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Zásoba vápna": "Sorb stock",
 "Nové jádro, imperiální jednotky, kontrola čidel a scrubber podle zátěže": "New core, imperial units, sensor check and scrubber by load",
 "Scrubber podle zátěže: oprava odhadu": "Scrubber by load: estimate fix",
 "Oprava ztráty údajů posledního ponoru a obnova": "Fix for lost data of the last dive and restore",
@@ -1853,6 +1868,14 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Zásoba vápna {0} · na {1} {2}": "Sorb stock {0} · for {1} {2}",
+"Historie náplní ({0})": "Fill history ({0})",
+"Kolik vápna máš teď doma ({0})? Náplň, která je ve scrubberu, nepočítej – další výměny se odečtou samy.": "How much sorb do you have at home now ({0})? Don't count the fill in the scrubber – further fills are deducted automatically.",
+"Kolik vápna přidáváš do zásoby ({0})?": "How much sorb are you adding to the stock ({0})?",
+"· na {0} {1}": "· for {0} {1}",
+"· od zadání odečteno {0} × {1}": "· deducted since entry {0} × {1}",
+"Dochází zásoba vápna – zbývá už jen na {0} {1}. Doplň zásobu.": "Sorb stock running low – only enough for {0} {1}. Restock.",
+"Náplň scrubberu ({0})": "Scrubber fill ({0})",
 "výdrž časovače {0}{1}": "timer duration {0}{1}",
 "(výrobce: test EN 14143 {0} min, {1})": "(manufacturer: EN 14143 test {0} min, {1})",
 "u {0} omezený na 2 l/min": "capped at 2 l/min on {0}",

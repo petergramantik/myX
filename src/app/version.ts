@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50";
+export const APP_VERSION = "1.50.1";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.50.1", date: "2026-12-22", title: "Zásoba vápna", items: [
+    "Zásoba vápna (N15): na obrazovce Scrubber stav zásoby, doplnění a velikost náplně; každá výměna náplně se odečte. Při zásobě na 2 výměny žluté „Dochází zásoba“ na kartě i na dlaždici Scrubber.",
+    "Scrubber jde otevřít i z Výstroje; historie náplní je sbalená.",
+  ] },
   { version: "1.50", date: "2026-12-22", title: "Nové jádro, imperiální jednotky, kontrola čidel a scrubber podle zátěže", items: [
     "Jádro aplikace přestavěno: logy se převádějí do společného modelu ponoru, dekódování Shearwater je samostatný adaptér – další výrobci (např. Divesoft) půjdou přidat bez zásahu do analýz.",
     "Analýzy se řídí tím, co log obsahuje: chybí-li v logu údaj (napětí čidel, setpoint, CO₂, tlačítka), příslušná analýza se skryje místo chybného výsledku.",
