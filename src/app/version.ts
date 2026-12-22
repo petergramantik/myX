@@ -1,31 +1,18 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50-dev.7";
+export const APP_VERSION = "1.50";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
-  { version: "1.50-dev.7", date: "2026-12-21", title: "Srovnání: kolik ponorů má společný ponor", items: [
-    "Z produkce 1.49.6 (viz níže).",
-  ] },
-  { version: "1.50-dev.6", date: "2026-12-21", title: "Scrubber podle zátěže: oprava odhadu", items: [
-    "Scrubber podle zátěže: kapacita z výdrže nastavené na časovači (× 1,6 l/min CO₂); spotřeba O₂ z lahví nejvýš 2 l/min (víc jsou ztráty – proplachy, odpouštění, O₂ na deko), odhad z doby v rozmezí 0,8–1,6 l/min.",
-  ] },
-  { version: "1.50-dev.5", date: "2026-12-21", title: "Oprava ztráty údajů posledního ponoru a obnova", items: [
-    "Opravy z produkce 1.49.4 a 1.49.5 (viz níže).",
-  ] },
-  { version: "1.50-dev.3", date: "2026-12-21", title: "Kontrola čidel proplachem a scrubber podle zátěže", items: [
-    "Proplach diluentem: po plném proplachu smyčky reLog porovná čidla s hodnotou diluentu v dané hloubce – upozornění u ponoru a tabulka na obrazovce čidel.",
-    "Scrubber: pod časovačem šrafovaný pruh „podle zátěže“ – CO₂ ze spotřeby O₂ proti kapacitě vápna podle testu výrobce (EN 14143). Jen odhad vedle časovače.",
-  ] },
-  { version: "1.50-dev.2", date: "2026-12-21", title: "Imperiální jednotky", items: [
-    "Nastavení → Zobrazení → Jednotky: metrické nebo imperiální (ft, psi, °F, cuft, lb). Převádí se texty, upozornění, grafy i zadávání tlaků a hloubek; uložená data zůstávají metrická.",
-    "pO₂ a parciální tlaky (bar), CO₂ (mbar), hustota plynu (g/l) a objem lahve (l) zůstávají v původních jednotkách.",
-  ] },
-  { version: "1.50-dev.1", date: "2026-12-21", title: "Nové jádro: společný model ponoru", items: [
+  { version: "1.50", date: "2026-12-22", title: "Nové jádro, imperiální jednotky, kontrola čidel a scrubber podle zátěže", items: [
     "Jádro aplikace přestavěno: logy se převádějí do společného modelu ponoru, dekódování Shearwater je samostatný adaptér – další výrobci (např. Divesoft) půjdou přidat bez zásahu do analýz.",
     "Analýzy se řídí tím, co log obsahuje: chybí-li v logu údaj (napětí čidel, setpoint, CO₂, tlačítka), příslušná analýza se skryje místo chybného výsledku.",
     "Spojený ponor (víc záznamů počítače) bere stav baterie, scrubberu a CNS na konci z poslední části.",
     "Všechny výsledky analýz ověřeny na 339 ponorech proti předchozí verzi – beze změny. Ponory se po spuštění jednou přepočítají.",
+    "Nastavení → Zobrazení → Jednotky: metrické nebo imperiální (ft, psi, °F, cuft, lb). Převádí se texty, upozornění, grafy i zadávání tlaků a hloubek; uložená data zůstávají metrická.",
+    "pO₂ a parciální tlaky (bar), CO₂ (mbar), hustota plynu (g/l) a objem lahve (l) zůstávají v původních jednotkách.",
+    "Proplach diluentem: po plném proplachu smyčky reLog porovná čidla s hodnotou diluentu v dané hloubce – upozornění u ponoru a tabulka na obrazovce čidel.",
+    "Scrubber podle zátěže: kapacita z výdrže nastavené na časovači (× 1,6 l/min CO₂); spotřeba O₂ z lahví nejvýš 2 l/min (víc jsou ztráty – proplachy, odpouštění, O₂ na deko), odhad z doby v rozmezí 0,8–1,6 l/min.",
   ] },
   { version: "1.49.6", date: "2026-12-21", title: "Srovnání: kolik ponorů má společný ponor", items: [
     "Srovnání: pod společnými ponory informace, kolik tvých ponorů má společný ponor a proč ostatní chybí (A135).",

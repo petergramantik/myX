@@ -1688,6 +1688,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Nové jádro, imperiální jednotky, kontrola čidel a scrubber podle zátěže": "New core, imperial units, sensor check and scrubber by load",
 "Scrubber podle zátěže: oprava odhadu": "Scrubber by load: estimate fix",
 "Oprava ztráty údajů posledního ponoru a obnova": "Fix for lost data of the last dive and restore",
 "Kontrola čidel proplachem a scrubber podle zátěže": "Sensor check by diluent flush and scrubber by load",
