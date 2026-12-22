@@ -1,6 +1,11 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Profil: odkaz „🪪 CV“ na řádku Profil rovnou otevře životopis.": "Profile: the “🪪 CV” link on the Profile row opens the CV directly.",
+"Životopis: nadpis „Statistiky z reLogu“.": "CV: heading “reLog statistics”.",
+"Statistiky z reLogu": "reLog statistics",
+"reLog statistics": "reLog statistics",
+"🪪 CV ›": "🪪 CV ›",
 "Certifikace: fotka karty je první položkou formuláře – po jejím přidání se údaje rovnou načtou.": "Certifications: the card photo is the first item of the form – the details are read right after adding it.",
 "Oprava: po přidání další certifikace stránka neskočí na konec nového formuláře.": "Fix: after adding another certification the page no longer jumps to the end of the new form.",
 "📷 Přidat fotku karty": "📷 Add card photo",
@@ -1878,6 +1883,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Odkaz na CV z profilu": "CV link from the profile",
 "Certifikace: nejdřív fotka karty": "Certifications: card photo first",
 "Certifikace z fotky karty": "Certifications from a card photo",
 "Životopis: kompaktní výběr a dva sloupce": "CV: compact selection and two columns",

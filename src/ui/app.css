@@ -794,3 +794,5 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .cert-add-photo b { font-size: 16px; }
 .cert-add-photo small { color: var(--muted); }
 .cert-ed .row small { flex: 1; }
+.cv-link { font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.prof .card { scroll-margin-top: 76px; }

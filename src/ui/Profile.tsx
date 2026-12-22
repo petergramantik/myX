@@ -48,11 +48,21 @@ export async function photoAction(cur: Ph, shape: CropShape, del = true): Promis
 /** Rozbalovací sekce profilu; otevřené sekce si pamatuje telefon. */
 const OPEN_KEY = "relog-prof-open";
 const openSet = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || "[]")); } catch { return new Set(); } };
+const secSubs = new Set<(id: string) => void>();
+const saveOpen = (s: Set<string>) => { try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch { /* bez úložiště */ } };
+/** Rozbalí část a posune stránku na ni (např. odkaz „CV“ z horní karty). */
+function showSec(id: string) {
+  const s = openSet(); s.add(id); saveOpen(s);
+  secSubs.forEach((f) => f(id));
+  // znovu i po vykreslení obsahu (náhled životopisu stránku prodlouží až za chvíli)
+  for (const ms of [50, 400, 1200]) setTimeout(() => document.getElementById("sec-" + id)?.scrollIntoView({ block: "start" }), ms);
+}
 function Sec({ id, title, sum, children }: { id: string; title: string; sum?: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(() => openSet().has(id));
-  const tog = () => { const s = openSet(); open ? s.delete(id) : s.add(id); try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch { /* bez úložiště */ } setOpen(!open); };
+  useEffect(() => { const f = (x: string) => { if (x === id) setOpen(true); }; secSubs.add(f); return () => { secSubs.delete(f); }; }, [id]);
+  const tog = () => { const s = openSet(); open ? s.delete(id) : s.add(id); saveOpen(s); setOpen(!open); };
   return (
-    <Card title={title} onTitle={tog} right={<span className="sec-r" onClick={tog}>{!open && sum ? <span className="sec-sum">{sum}</span> : null} <span className="muted">{open ? "▾" : "▸"}</span></span>}>
+    <Card id={"sec-" + id} title={title} onTitle={tog} right={<span className="sec-r" onClick={tog}>{!open && sum ? <span className="sec-sum">{sum}</span> : null} <span className="muted">{open ? "▾" : "▸"}</span></span>}>
       {open ? children : null}
     </Card>
   );
@@ -64,7 +74,7 @@ export function ProfileScreen() {
   return (
     <div className="screen prof">
       <BLSwitch on="profile" />
-      <Card title="Profil">
+      <Card title="Profil" right={<a className="cv-link" onClick={() => showSec("cv")}>🪪 CV ›</a>}>
         <div className="prof-top">
           <Avatar src={p.photo} name={p.name || st.lb.settings.myName} size={84} onClick={async () => { const x = await photoAction(p, "circle"); if (x) { delete x.file; saveProfile(x); } }} />
           <p className="note">{p.photo ? "Klepnutím na fotku ji upravíš, změníš nebo smažeš." : "Klepnutím přidáš fotku."}</p>

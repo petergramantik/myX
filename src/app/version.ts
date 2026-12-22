@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.2";
+export const APP_VERSION = "1.51.3";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.3", date: "2026-12-22", title: "Odkaz na CV z profilu", items: [
+    "Profil: odkaz „🪪 CV“ na řádku Profil rovnou otevře životopis.",
+    "Životopis: nadpis „Statistiky z reLogu“.",
+  ] },
   { version: "1.51.2", date: "2026-12-22", title: "Certifikace: nejdřív fotka karty", items: [
     "Certifikace: fotka karty je první položkou formuláře – po jejím přidání se údaje rovnou načtou.",
     "Oprava: po přidání další certifikace stránka neskočí na konec nového formuláře.",
