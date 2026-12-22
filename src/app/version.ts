@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51";
+export const APP_VERSION = "1.51.1";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.1", date: "2026-12-22", title: "Certifikace z fotky karty", items: [
+    "Certifikace: „Načíst údaje z fotky“ – text karty se rozpozná přímo v telefonu (fotka nikam neodchází) a předvyplní agenturu, kurz, přístroj, datum a číslo karty; vyplněná pole se bez dotazu nepřepíšou. Rozpoznávač se stáhne při prvním použití.",
+  ] },
   { version: "1.51", date: "2026-12-22", title: "Profil a potápěčský životopis", items: [
     "Profil (B&L → Profil): fotka, jméno, bio (volitelně i anglické), certifikace s fotkami karet (agentury včetně ASTD), pojištění, kontakt pro případ nouze a výstroj; části jsou rozbalovací.",
     "Fotky: úprava výřezu v masce – kolečko u profilu a buddyho, obdélník se zaoblenými rohy u karty; posun prstem, zvětšení sevřením prstů nebo posuvníkem. Klepnutím na fotku: Upravit výřez, Změnit, Smazat.",

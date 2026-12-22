@@ -5,6 +5,9 @@ import { computerCfg, diveTotals, ownLb, ownMetas, saveProfile, saveSettings, sh
 import { cropJpeg, fitJpeg, pickImage, type CropShape } from "../app/photo";
 import { ask, choose } from "../app/dialog";
 import { editCrop } from "./PhotoEdit";
+import { readCert } from "../app/ocr";
+import type { CertGuess } from "../core/certocr";
+import { tr } from "../app/i18n";
 import { scrubMetas } from "../app/scrub";
 import { shareText } from "./share";
 import { LOC } from "../app/i18n";
@@ -25,7 +28,7 @@ export function effProfile(p: Profile): Profile {
 }
 
 const isoDate = (d?: string) => (d ? new Date(d + "T12:00:00").toLocaleDateString(LOC) : "");
-interface Ph { photo?: string; photoSrc?: string; photoCrop?: Crop }
+interface Ph { photo?: string; photoSrc?: string; photoCrop?: Crop; /** nově vybraný soubor v plném rozlišení (neukládá se) */ file?: File }
 /** Klepnutí na fotku: bez fotky rovnou výběr, jinak nabídka Upravit výřez / Změnit / Smazat. Vrací změnu, nebo null. */
 export async function photoAction(cur: Ph, shape: CropShape, del = true): Promise<Ph | null> {
   const k = cur.photo ? await choose(shape === "circle" ? "Profilová fotka" : "Fotka karty", [
@@ -33,12 +36,12 @@ export async function photoAction(cur: Ph, shape: CropShape, del = true): Promis
   ]) : "new";
   try {
     if (k === "del") return (await ask("Smazat fotku?", { danger: true })) ? { photo: undefined, photoSrc: undefined, photoCrop: undefined } : null;
-    let src = cur.photoSrc || cur.photo, crop = cur.photoCrop;
-    if (k === "new") { const f = await pickImage(); if (!f) return null; src = await fitJpeg(f, 1000, 0.8); crop = undefined; }
+    let src = cur.photoSrc || cur.photo, crop = cur.photoCrop, file: File | undefined;
+    if (k === "new") { const f = await pickImage(); if (!f) return null; file = f; src = await fitJpeg(f, 1000, 0.8); crop = undefined; }
     else if (k !== "edit") return null;
     const c = await editCrop(src!, shape, crop);
     if (!c) return null;
-    return { photo: await cropJpeg(src!, c, shape), photoSrc: src, photoCrop: c };
+    return { photo: await cropJpeg(src!, c, shape), photoSrc: src, photoCrop: c, file };
   } catch (e) { toast((e as Error).message); return null; }
 }
 
@@ -63,7 +66,7 @@ export function ProfileScreen() {
       <BLSwitch on="profile" />
       <Card title="Profil">
         <div className="prof-top">
-          <Avatar src={p.photo} name={p.name || st.lb.settings.myName} size={84} onClick={async () => { const x = await photoAction(p, "circle"); if (x) saveProfile(x); }} />
+          <Avatar src={p.photo} name={p.name || st.lb.settings.myName} size={84} onClick={async () => { const x = await photoAction(p, "circle"); if (x) { delete x.file; saveProfile(x); } }} />
           <p className="note">{p.photo ? "Klepnutím na fotku ji upravíš, změníš nebo smažeš." : "Klepnutím přidáš fotku."}</p>
         </div>
         <label className="fl">Jméno a příjmení<input defaultValue={p.name || ""} placeholder="např. Peter Novák" onBlur={(e) => { const v = e.target.value.trim(); if (v !== (p.name || "")) saveProfile({ name: v || undefined }); }} /></label>
@@ -153,7 +156,9 @@ function CertsCard({ p }: { p: Profile }) {
   const certs = p.certs || [];
   const [open, setOpen] = useState<string | null>(null);
   const put = (list: Cert[]) => saveProfile({ certs: list });
-  const upd = (id: string, patch: Partial<Cert>) => put(certs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  // vždy z aktuálního profilu (OCR doplňuje až po uložení fotky)
+  const upd = (id: string, patch: Partial<Cert> & { file?: File }) => { const { file: _f, ...x } = patch; return put((ownLb().profile?.certs || []).map((c) => (c.id === id ? { ...c, ...x } : c))); };
+  const [rev, setRev] = useState(0);
   const move = (i: number, d: number) => { const l = [...certs]; const [x] = l.splice(i, 1); l.splice(i + d, 0, x); put(l); };
   return (
     <Sec id="certs" title={`Certifikace (${certs.length})`} sum={certs[0] ? `${certs[0].agency} ${certs[0].level}` : "nevyplněno"}>
@@ -165,7 +170,7 @@ function CertsCard({ p }: { p: Profile }) {
             {c.photo && <img className="cert-thumb" src={c.photo} alt="" onClick={async (e) => { e.stopPropagation(); const x = await photoAction(c, "card"); if (x) upd(c.id, x); }} />}
             <span className="muted">{open === c.id ? "▾" : "▸"}</span>
           </div>
-          {open === c.id && <CertEdit c={c} onChange={(x) => upd(c.id, x)} />}
+          {open === c.id && <CertEdit key={c.id + ":" + rev} c={c} onChange={(x) => upd(c.id, x)} onFilled={async (x) => { await upd(c.id, x); setRev((r) => r + 1); }} />}
           {open === c.id && (
             <div className="ord">
               <button className="btn ghost" disabled={i === 0} onClick={() => move(i, -1)}>↑ Výš</button>
@@ -180,9 +185,32 @@ function CertsCard({ p }: { p: Profile }) {
   );
 }
 
-function CertEdit({ c, onChange }: { c: Cert; onChange: (p: Partial<Cert>) => void }) {
+const OCR_F: [keyof CertGuess, string][] = [["agency", "Agentura"], ["level", "Kurz"], ["unit", "Přístroj"], ["date", "Datum"], ["num", "Číslo karty"]];
+
+function CertEdit({ c, onChange, onFilled }: { c: Cert; onChange: (p: Partial<Cert> & { file?: File }) => void; onFilled: (p: Partial<Cert>) => Promise<void> }) {
   const other = !!c.agency && !CERT_AGENCIES.includes(c.agency);
   const [oth, setOth] = useState(other);
+  const [busy, setBusy] = useState<string | null>(null);
+  /** N16e: údaje z fotky karty (OCR v telefonu); vyplněná pole se bez dotazu nepřepíšou. */
+  const ocr = async (src: Blob | string) => {
+    setBusy("Připravuji rozpoznávání textu…");
+    try {
+      const gu = await readCert(src, (pct, what) => setBusy(/recogniz/i.test(what) ? `Rozpoznávám text… ${pct} %` : "Stahuji rozpoznávač textu (jen poprvé)…"));
+      setBusy(null);
+      const found = OCR_F.filter(([k]) => gu[k]);
+      if (!found.length) { toast("Na fotce jsem údaje karty nenašel – zkus ostřejší fotku bez odlesků"); return; }
+      const cur = c as unknown as Record<string, string | undefined>;
+      const clash = found.filter(([k]) => cur[k] && cur[k] !== gu[k] && !(k === "agency" && cur[k] === "TDI" && !c.level));
+      const list = found.map(([k, l]) => `${tr(l)}: ${k === "date" ? isoDate(gu[k]) : gu[k]}`).join(" · ");
+      const how = await choose(`Na kartě jsem našel: ${list}`, clash.length
+        ? [{ key: "empty", label: "Doplnit jen prázdná pole", primary: true }, { key: "all", label: "Přepsat i vyplněná" }]
+        : [{ key: "all", label: "Doplnit", primary: true }]);
+      if (!how) return;
+      const patch: Partial<Cert> = {};
+      for (const [k] of found) if (how === "all" || !cur[k] || !clash.some(([x]) => x === k)) (patch as Record<string, string>)[k] = gu[k]!;
+      await onFilled(patch);
+    } catch (e) { setBusy(null); toast((e as Error).message); }
+  };
   return (
     <div className="cert-ed">
       <label className="fl">Agentura
@@ -197,8 +225,10 @@ function CertEdit({ c, onChange }: { c: Cert; onChange: (p: Partial<Cert>) => vo
       <label className="fl">Datum<input type="date" defaultValue={c.date || ""} onChange={(e) => onChange({ date: e.target.value || undefined })} /></label>
       <label className="fl">Číslo karty<input defaultValue={c.num || ""} onBlur={(e) => onChange({ num: e.target.value.trim() || undefined })} /></label>
       <label className="fl">Platné do (jen když má certifikace platnost)<input type="date" defaultValue={c.until || ""} onChange={(e) => onChange({ until: e.target.value || undefined })} /></label>
-      {c.photo ? <><img className="cert-photo" src={c.photo} alt="" onClick={async () => { const x = await photoAction(c, "card"); if (x) onChange(x); }} /><p className="note">Klepnutím na fotku karty ji upravíš, změníš nebo smažeš.</p></>
-        : <button className="btn" onClick={async () => { const x = await photoAction(c, "card"); if (x) onChange(x); }}>Přidat fotku karty…</button>}
+      {c.photo ? <><img className="cert-photo" src={c.photo} alt="" onClick={async () => { const x = await photoAction(c, "card"); if (x) { onChange(x); if (x.file && await ask("Načíst údaje z fotky karty?", { ok: "Načíst" })) ocr(x.file); } }} /><p className="note">Klepnutím na fotku karty ji upravíš, změníš nebo smažeš.</p>
+          <button className="btn" disabled={!!busy} onClick={() => ocr(c.photoSrc || c.photo!)}>Načíst údaje z fotky</button></>
+        : <button className="btn" onClick={async () => { const x = await photoAction(c, "card"); if (x) { onChange(x); if (x.file && await ask("Načíst údaje z fotky karty?", { ok: "Načíst" })) ocr(x.file); } }}>Přidat fotku karty…</button>}
+      {busy && <p className="note">{busy}</p>}
     </div>
   );
 }

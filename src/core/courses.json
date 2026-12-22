@@ -1,0 +1,271 @@
+{
+ "courses": {
+  "ASTD": [
+   "CCR Hypoxic Trimix Diver",
+   "CCR Normoxic Trimix Diver",
+   "CCR Technical Diver",
+   "CCR Diver",
+   "CCR Instructor",
+   "Sport Diving Instructor",
+   "Technical Diving Instructor",
+   "Hypoxic Trimix Diver",
+   "Normoxic Trimix Diver",
+   "Trimix Diver",
+   "Advanced Nitrox Diver",
+   "Nitrox Diver",
+   "Decompression Procedures Diver",
+   "Decompression Procedures",
+   "Full Cave Diver",
+   "Cave Diver",
+   "Cavern Diver",
+   "Sidemount Diver",
+   "Rescue Diver",
+   "Advanced Open Water Diver",
+   "Open Water Diver",
+   "Divemaster",
+   "Dry Suit Diver",
+   "Deep Diver",
+   "Wreck Diver"
+  ],
+  "TDI": [
+   "Advanced Mixed Gas CCR Diver",
+   "Mixed Gas CCR Diver",
+   "Air Diluent Decompression CCR Diver",
+   "Air Diluent CCR Diver",
+   "CCR Diver",
+   "Advanced Trimix Diver",
+   "Advanced Trimix",
+   "Entry Level Trimix Diver",
+   "Entry Level Trimix",
+   "Extended Range Diver",
+   "Decompression Procedures Diver",
+   "Decompression Procedures",
+   "Advanced Nitrox Diver",
+   "Advanced Nitrox",
+   "Nitrox Diver",
+   "Helitrox Diver",
+   "Intro to Tech",
+   "Sidemount Diver",
+   "Full Cave Diver",
+   "Intro to Cave Diver",
+   "Cavern Diver",
+   "Advanced Wreck Diver",
+   "Advanced Gas Blender",
+   "Gas Blender",
+   "Instructor"
+  ],
+  "SDI": [
+   "Open Water Scuba Diver",
+   "Advanced Adventure Diver",
+   "Rescue Diver",
+   "Master Scuba Diver",
+   "Divemaster",
+   "Instructor",
+   "Computer Nitrox Diver",
+   "Deep Diver",
+   "Dry Suit Diver",
+   "Solo Diver"
+  ],
+  "IANTD": [
+   "CCR Advanced Trimix Diver",
+   "CCR Normoxic Trimix Diver",
+   "CCR Trimix Diver",
+   "CCR Diver",
+   "Advanced Trimix Diver",
+   "Normoxic Trimix Diver",
+   "Trimix Diver",
+   "Technical Diver",
+   "Advanced Recreational Trimix Diver",
+   "Advanced Nitrox Diver",
+   "Nitrox Diver",
+   "Advanced EANx Diver",
+   "EANx Diver",
+   "Cave Diver",
+   "Cavern Diver",
+   "Instructor"
+  ],
+  "PADI": [
+   "Tec Trimix Diver",
+   "Tec Trimix 65",
+   "Tec 100 CCR",
+   "Tec 60 CCR",
+   "Tec 40 CCR",
+   "Tec 50",
+   "Tec 45",
+   "Tec 40",
+   "Rebreather Diver",
+   "Advanced Rebreather Diver",
+   "Master Scuba Diver Trainer",
+   "Open Water Scuba Instructor",
+   "Master Scuba Diver",
+   "Divemaster",
+   "Rescue Diver",
+   "Advanced Open Water Diver",
+   "Open Water Diver",
+   "Scuba Diver",
+   "Enriched Air Diver",
+   "Deep Diver",
+   "Wreck Diver",
+   "Dry Suit Diver",
+   "Sidemount Diver",
+   "Emergency First Response"
+  ],
+  "SSI": [
+   "XR CCR Hypoxic Trimix",
+   "XR CCR Normoxic Trimix",
+   "XR CCR",
+   "Hypoxic Trimix",
+   "Extended Range Trimix Diver",
+   "Extended Range Nitrox Diver",
+   "Extended Range Foundations",
+   "Stress & Rescue",
+   "Advanced Adventurer",
+   "Advanced Open Water Diver",
+   "Open Water Diver",
+   "Master Diver",
+   "Dive Guide",
+   "Divemaster",
+   "Enriched Air Nitrox",
+   "Deep Diving",
+   "Dry Suit Diving",
+   "Sidemount",
+   "Instructor"
+  ],
+  "GUE": [
+   "CCR 3",
+   "CCR 2",
+   "CCR 1",
+   "Tech 2",
+   "Tech 1",
+   "Cave 2",
+   "Cave 1",
+   "Rec 3",
+   "Rec 2",
+   "Rec 1",
+   "Fundamentals",
+   "Primer",
+   "Instructor"
+  ],
+  "UTD": [
+   "Trimix Diver",
+   "Technical Diver",
+   "Tech Diver",
+   "Cave Diver",
+   "Sidemount",
+   "Essentials",
+   "Rebreather",
+   "Instructor"
+  ],
+  "RAID": [
+   "Rebreather Diver",
+   "Mixed Gas Rebreather",
+   "Advanced Mixed Gas Rebreather",
+   "Trimix Diver",
+   "Deco Diver",
+   "Advanced Nitrox",
+   "Nitrox Diver",
+   "Open Water 20",
+   "Advanced 35",
+   "Master Rescue",
+   "Divemaster",
+   "Instructor"
+  ],
+  "ISE": [
+   "Trimix Diver",
+   "Technical Diver",
+   "Cave Diver",
+   "Fundamentals",
+   "Instructor"
+  ],
+  "CMAS": [
+   "4 Star Diver",
+   "3 Star Diver",
+   "2 Star Diver",
+   "1 Star Diver",
+   "Nitrox Diver",
+   "Advanced Nitrox Diver",
+   "Trimix Diver",
+   "Instructor"
+  ],
+  "NAUI": [
+   "Technical Diver",
+   "Trimix Diver",
+   "Rescue Scuba Diver",
+   "Advanced Scuba Diver",
+   "Scuba Diver",
+   "Master Scuba Diver",
+   "Divemaster",
+   "Instructor",
+   "Nitrox Diver"
+  ],
+  "BSAC": [
+   "Advanced Diver",
+   "Dive Leader",
+   "Sports Diver",
+   "Ocean Diver",
+   "Instructor"
+  ]
+ },
+ "units": [
+  [
+   "X-CCR",
+   "\\bX[\\s-]?CCR\\b"
+  ],
+  [
+   "JJ-CCR",
+   "\\bJJ[\\s-]?CCR\\b"
+  ],
+  [
+   "rEvo",
+   "\\brEvo\\b"
+  ],
+  [
+   "Liberty",
+   "\\bLiberty\\b"
+  ],
+  [
+   "Divesoft Liberty",
+   "\\bDivesoft\\b"
+  ],
+  [
+   "Inspiration",
+   "\\bInspiration\\b"
+  ],
+  [
+   "Evolution",
+   "\\bEvolution\\b"
+  ],
+  [
+   "SF2",
+   "\\bSF2\\b"
+  ],
+  [
+   "Hollis Prism 2",
+   "\\bPrism\\s*2?\\b"
+  ],
+  [
+   "Triton",
+   "\\bTriton\\b"
+  ],
+  [
+   "KISS",
+   "\\bKISS\\b"
+  ],
+  [
+   "Meg",
+   "\\bMeg\\s?(15|CCR)?\\b"
+  ],
+  [
+   "Fathom",
+   "\\bFathom\\b"
+  ],
+  [
+   "FX CCR",
+   "\\bFX[\\s-]?CCR\\b"
+  ],
+  [
+   "FLEX2",
+   "\\bFLEX\\s?2\\b"
+  ]
+ ]
+}

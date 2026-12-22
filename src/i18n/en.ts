@@ -1,6 +1,20 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"grayscale(1) contrast(1.25)": "grayscale(1) contrast(1.25)",
+"Certifikace: „Načíst údaje z fotky“ – text karty se rozpozná přímo v telefonu (fotka nikam neodchází) a předvyplní agenturu, kurz, přístroj, datum a číslo karty; vyplněná pole se bez dotazu nepřepíšou. Rozpoznávač se stáhne při prvním použití.": "Certifications: “Read details from photo” – the card text is recognized on your phone (the photo goes nowhere) and pre-fills agency, course, unit, date and card number; filled fields are not overwritten without asking. The recognizer downloads on first use.",
+"Načíst údaje z fotky": "Read details from photo",
+"Načíst údaje z fotky karty?": "Read the details from the card photo?",
+"Načíst": "Read",
+"Připravuji rozpoznávání textu…": "Preparing text recognition…",
+"Stahuji rozpoznávač textu (jen poprvé)…": "Downloading the text recognizer (first time only)…",
+"Na fotce jsem údaje karty nenašel – zkus ostřejší fotku bez odlesků": "No card details found in the photo – try a sharper photo without glare",
+"Doplnit jen prázdná pole": "Fill in empty fields only",
+"Přepsat i vyplněná": "Overwrite filled ones too",
+"Kurz": "Course",
+"Přístroj": "Unit",
+"Rozpoznávač textu se nenačetl": "The text recognizer did not load",
+"Rozpoznávač textu se nepodařilo stáhnout – zkontroluj připojení": "The text recognizer could not be downloaded – check your connection",
 "Profil (B&L → Profil): fotka, jméno, bio (volitelně i anglické), certifikace s fotkami karet (agentury včetně ASTD), pojištění, kontakt pro případ nouze a výstroj; části jsou rozbalovací.": "Profile (B&L → Profile): photo, name, bio (optionally also in English), certifications with card photos (agencies including ASTD), insurance, emergency contact and equipment; sections are collapsible.",
 "Fotky: úprava výřezu v masce – kolečko u profilu a buddyho, obdélník se zaoblenými rohy u karty; posun prstem, zvětšení sevřením prstů nebo posuvníkem. Klepnutím na fotku: Upravit výřez, Změnit, Smazat.": "Photos: crop editing in a mask – circle for the profile and buddies, rounded rectangle for cards; move with a finger, zoom with a pinch or the slider. Tap a photo: Edit crop, Change, Delete.",
 "Počet ponorů: ponory před reLogem (celkem, z toho CCR, volitelně hodiny na CCR) se sečtou s ponory v reLogu; zobrazení po stovkách („500+“) nebo přesně.": "Number of dives: dives before reLog (total, of which CCR, optionally CCR hours) are added to the dives in reLog; shown in hundreds (“500+”) or exactly.",
@@ -1859,6 +1873,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Certifikace z fotky karty": "Certifications from a card photo",
 "Životopis: kompaktní výběr a dva sloupce": "CV: compact selection and two columns",
 "Profil: výřez fotek, rozbalovací části, ponory před reLogem": "Profile: photo crop, collapsible sections, dives before reLog",
 "Profil a potápěčský životopis": "Profile and diver CV",
@@ -2030,6 +2045,8 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Rozpoznávám text… {0} %": "Recognizing text… {0} %",
+"Na kartě jsem našel: {0}": "Found on the card: {0}",
 "Počet ponorů {0}": "Number of dives {0}",
 "V reLogu máš {0} ponorů, z toho {1} na CCR ({2} h). Ponory před reLogem se k nim připočtou.": "You have {0} dives in reLog, of which {1} on CCR ({2} h). Dives before reLog are added to them.",
 "Počet ponorů ({0}{1})": "Number of dives ({0}{1})",

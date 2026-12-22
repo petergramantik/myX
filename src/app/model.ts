@@ -14,7 +14,7 @@ export interface Site { id: string; name: string; lat?: number; lon?: number; sp
 export interface Buddy { id: string; name: string; note?: string; /** fotka, kterou jsem buddymu přiřadil (data URL, výřez) */ photo?: string; photoSrc?: string; photoCrop?: Crop; /** profil, který mi buddy poslal (N16) */ shared?: SharedProfile; updated: number }
 
 // ---------- N16: profil a životopis
-export const CERT_AGENCIES = ["PADI", "SSI", "TDI", "IANTD", "GUE", "UTD", "ISE", "RAID", "ASTD", "CMAS", "NAUI", "BSAC"];
+export const CERT_AGENCIES = ["PADI", "SSI", "TDI", "IANTD", "GUE", "UTD", "ISE", "RAID", "ASTD", "SDI", "CMAS", "NAUI", "BSAC"];
 export interface Cert { id: string; agency: string; level: string; /** YYYY-MM-DD */ date?: string; num?: string; /** přístroj (CCR kurzy) */ unit?: string; /** platnost do (YYYY-MM-DD) */ until?: string; /** fotka karty (data URL JPEG, výřez) */ photo?: string; /** zmenšený originál a výřez – pro pozdější úpravu */ photoSrc?: string; photoCrop?: Crop }
 /** Výřez fotky: střed výřezu v originále (0–1) a zvětšení proti „vyplnit rámeček“. */
 export interface Crop { cx: number; cy: number; z: number }

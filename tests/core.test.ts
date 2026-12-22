@@ -871,6 +871,20 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(firstName("  Peter Gramantik ") === "Peter" && firstName(undefined) === "", "N16: křestní jméno");
 }
 
+// N16e: údaje certifikace z textu karty (výstup Tesseractu z testovacích karet, smyšlená jména)
+{
+  const { parseCertText } = await import("../src/core/certocr");
+  const a = parseCertText("ASSOCIATION OF SPORT AND TECHNICAL DIVING\nASTD\n\nName: Petr Novak\nDate of birth: June 25, 1984\nCourse Completion: February 2026\nCertification #: CZ21076\nInstructor: Josef Lukas\nLocation: CZ\n\nCCR X-CCR Normoxic Trimix Diver\n");
+  ok(a.agency === "ASTD" && a.level === "CCR Normoxic Trimix Diver" && a.unit === "X-CCR" && a.num === "CZ21076" && a.date === "2026-02-01", "OCR karty: ASTD, kurz bez přístroje, přístroj, číslo, měsíc ukončení (ne datum narození)");
+  const b = parseCertText("ASSOCIATION OF SPORT AND TECHNICAL DIVING\nASTD\n\nName: Petr Novak\nDate of birth: 25.06.1984\nCourse Completion: 14.03.2024\nCertification #: czZ20991\nInstructor: David Cerny\n\nSport Diving Instructor\n");
+  ok(b.level === "Sport Diving Instructor" && b.date === "2024-03-14" && b.num === "CZZ20991", "OCR karty: datum dd.mm.rrrr, číslo velkými písmeny");
+  const c = parseCertText("TECHNICAL DIVING INTERNATIONAL\nAdvanced Mixed Gas CCR Diver\nCert Date: 05/14/2021\nDiver #: 1234567");
+  ok(c.agency === "TDI" && c.level === "Advanced Mixed Gas CCR Diver" && c.date === "2021-05-14" && c.num === "1234567", "OCR karty: TDI, americké datum");
+  const d = parseCertText("PADI\nRESCUE DIVER\nBirth Date 12 MAR 1990\nCert. Date 03 SEP 2015\nDiver No. 1509AB1234");
+  ok(d.level === "Rescue Diver" && d.date === "2015-09-03" && d.num === "1509AB1234", "OCR karty: PADI, datum s názvem měsíce");
+  ok(Object.keys(parseCertText("nic tu neni")).length === 0, "OCR karty: bez údajů nic");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 
