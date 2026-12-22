@@ -426,6 +426,9 @@ details.card.sec > summary h2 { margin: 0; }
 .legend .lg-t { cursor: pointer; user-select: none; }
 .legend .lg-t.off { opacity: 0.35; text-decoration: line-through; }
 .legend .lg-band i { opacity: 0.45; border-radius: 2px; width: 9px; height: 9px; }
+.legend .lg-band i.lg-strip { opacity: 0.85; width: 12px; height: 4px; border-radius: 1px; }
+.lg-ext { color: var(--accent, #4fc3f7); font-weight: 600; }
+.legend b.lg-ext { margin-left: 4px; }
 .tip-alarm { font-weight: 700; }
 .chart-hint { margin: 0 2px 8px; }
 .logsw { position: relative; flex: 1; min-width: 0; }

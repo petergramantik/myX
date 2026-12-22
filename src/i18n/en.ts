@@ -1,6 +1,13 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Profil a strop: zapínatelná teplota se stupnicí vpravo.": "Profile and ceiling: switchable temperature with a scale on the right.",
+"· ▲ max": "· ▲ max",
+"· ▼ min": "· ▼ min",
+"▲ max": "▲ max",
+"▼ min": "▼ min",
+"Grafy (A136): klepnutí na veličinu v legendě ukáže okamžik jejího maxima, druhé klepnutí minimum. U přepínatelných legend řadu skryje až třetí klepnutí.": "Charts (A136): tapping a quantity in the legend shows the moment of its maximum, a second tap the minimum. In switchable legends the third tap hides the series.",
+"Profil a strop: použité plyny v legendě v barvě plynu.": "Profile and ceiling: gases used shown in the legend in the gas colour.",
 "Zásoba vápna (N15): na obrazovce Scrubber stav zásoby, doplnění a velikost náplně; každá výměna náplně se odečte. Při zásobě na 2 výměny žluté „Dochází zásoba“ na kartě i na dlaždici Scrubber.": "Sorb stock (N15): on the Scrubber screen the stock, restocking and the fill size; every fill change is deducted. With stock for 2 fills a yellow “Sorb running low” on the card and on the Scrubber tile.",
 "Scrubber jde otevřít i z Výstroje; historie náplní je sbalená.": "The Scrubber screen can also be opened from Gear; the fill history is collapsed.",
 "Dochází zásoba": "Sorb running low",
@@ -653,7 +660,7 @@ export const EN: Record<string, string> = {
 "Zastávka": "Stop",
 "tlačítko": "button",
 "stisky tlačítek": "button presses",
-"Zastávka = úseky, kdy jsi byl na dekompresní zastávce (nejvýš 3 m pod její hloubkou). Vyplněná plocha nad stropem je zakázaná zóna. Barevný pruh dole = použitý plyn. Svislé čárkované značky SP = přepnutí setpointu (? = bez potvrzené obsluhy Petrelu).": "Stop = segments when you were at a deco stop (at most 3 m below its depth). The filled area above the ceiling is the forbidden zone. Colored strip at the bottom = gas used. Vertical dashed SP marks = setpoint switch (? = without confirmed Petrel operation).",
+"Zastávka = úseky, kdy jsi byl na dekompresní zastávce (nejvýš 3 m pod její hloubkou). Vyplněná plocha nad stropem je zakázaná zóna. Barevný pruh dole = použitý plyn (barvy v legendě). Teplotu se stupnicí vpravo zapneš klepnutím na Teplota v legendě. Svislé čárkované značky SP = přepnutí setpointu (? = bez potvrzené obsluhy Petrelu).": "Stop = segments when you were at a deco stop (at most 3 m below its depth). The filled area above the ceiling is the forbidden zone. Colored strip at the bottom = gas used (colours in the legend). Turn on temperature with a scale on the right by tapping Temperature in the legend. Vertical dashed SP marks = setpoint switch (? = without confirmed Petrel operation).",
 "vysoké": "high",
 "nízké": "low",
 "Čidla se rozcházejí (nad 0,3 bar)": "Cells disagree (over 0.3 bar)",
@@ -1702,6 +1709,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Maximum a minimum z legendy grafu": "Maximum and minimum from the chart legend",
 "Zásoba vápna": "Sorb stock",
 "Nové jádro, imperiální jednotky, kontrola čidel a scrubber podle zátěže": "New core, imperial units, sensor check and scrubber by load",
 "Scrubber podle zátěže: oprava odhadu": "Scrubber by load: estimate fix",
@@ -1903,7 +1911,7 @@ export const EN_PAT: Record<string, string> = {
 ", s sebou {0}": ", carried {0}",
 "sestup {0}": "descent {0}",
 "{0} % O₂ dává v {1} ({2}) pO₂ {3} bar – nad {4} bar.": "{0} % O₂ gives at {1} ({2}) pO₂ {3} bar – above {4} bar.",
-"Zastávka = úseky, kdy jsi byl na dekompresní zastávce (nejvýš {0} pod její hloubkou). Vyplněná plocha nad stropem je zakázaná zóna. Barevný pruh dole = použitý plyn. Svislé čárkované značky SP = přepnutí setpointu (? = bez potvrzené obsluhy Petrelu).": "Stop = segments when you were at a deco stop (at most {0} below its depth). The filled area above the ceiling is the forbidden zone. Colored strip at the bottom = gas used. Vertical dashed SP marks = setpoint switch (? = without confirmed Petrel operation).",
+"Zastávka = úseky, kdy jsi byl na dekompresní zastávce (nejvýš {0} pod její hloubkou). Vyplněná plocha nad stropem je zakázaná zóna. Barevný pruh dole = použitý plyn (barvy v legendě). Teplotu se stupnicí vpravo zapneš klepnutím na Teplota v legendě. Svislé čárkované značky SP = přepnutí setpointu (? = bez potvrzené obsluhy Petrelu).": "Stop = segments when you were at a deco stop (at most {0} below its depth). The filled area above the ceiling is the forbidden zone. Colored strip at the bottom = gas used (colours in the legend). Turn on temperature with a scale on the right by tapping Temperature in the legend. Vertical dashed SP marks = setpoint switch (? = without confirmed Petrel operation).",
 "Hodnota kolem {0}–{1} u O₂ odpovídá mezitlaku prvního stupně, ne tlaku v láhvi.": "A value around {0}–{1} for O₂ corresponds to first-stage intermediate pressure, not the cylinder pressure.",
 "On-board {0} zavřena už od začátku – externí {1} (pokles {2} → {3} je tlak v hadicích, ne spotřeba)": "On-board {0} closed from the start – external {1} (the drop {2} → {3} is hose pressure, not consumption)",
 "Dlaždice: barva podle plnosti – OK (zeleně), Doplnit (on-board pod {0}, ostatní pod 85 % plnicího tlaku), Prázdná (pod {1}), Ověřit (tlak se po ponoru nepřepsal); revize jako fialový pruh dole (světlý 30 dní předem, sytý po termínu). Přepínač Typ / Skupiny: lahve podle druhu, nebo ve tvých skupinách (lahev ve více skupinách je v každé). Upozornění na revize a servisy jsou jen tady ve Výstroji.": "Tiles: color by fill – OK (green), Refill (on-board below {0}, others below 85 % of fill pressure), Empty (below {1}), Verify (pressure wasn't updated after the dive); inspection as a purple bar at the bottom (light 30 days ahead, strong when overdue). Type / Groups switch: cylinders by kind, or in your groups (a cylinder in several groups appears in each). Inspection and service warnings are only shown here in Gear.",

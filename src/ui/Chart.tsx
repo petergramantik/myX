@@ -9,7 +9,7 @@ export const ChartDefs = createContext<{ profile?: (number | null)[]; zoom?: boo
 /** Společný výřez (zoom) pro grafy jednoho ponoru: [od, do] v sekundách, null = celý ponor. */
 export const ZoomCtx = createContext<{ z: [number, number] | null; setZ: React.Dispatch<React.SetStateAction<[number, number] | null>> } | null>(null);
 
-export interface Series { label: string; color: string; values: (number | null)[]; unit?: string; /** veličina pro převod jednotek (jinak podle unit: m, °C, m/min, l/min, l) */ q?: Qty; right?: boolean; width?: number; dash?: string; fillUp?: boolean; noTip?: boolean; nullText?: string }
+export interface Series { label: string; color: string; values: (number | null)[]; unit?: string; /** veličina pro převod jednotek (jinak podle unit: m, °C, m/min, l/min, l) */ q?: Qty; right?: boolean; width?: number; dash?: string; fillUp?: boolean; noTip?: boolean; nullText?: string; /** řada vypnutá na začátku, v legendě zapínatelná (i v grafu bez `toggle`) */ opt?: boolean }
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
@@ -95,7 +95,9 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
 }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(series0.filter((x) => x.opt).map((x) => x.label)));
+  // A136: klepnutí na veličinu v legendě – posuvník na její maximum, druhé klepnutí minimum
+  const [ext, setExt] = useState<{ label: string; kind: "max" | "min"; i: number } | null>(null);
   const zc = useContext(ZoomCtx), defs = useContext(ChartDefs);
   if (profile === undefined && defs?.profile && !series0.some((x) => x.label === "Hloubka") && !invert) profile = defs.profile;
   if (zoomable === undefined) zoomable = defs?.zoom;
@@ -274,6 +276,34 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
     setZ([lo2, lo2 + span]);
   };
   const hx = hover != null ? X(t[hover]) : 0;
+  /** Index extrému řady ve viditelném výřezu (null = bez hodnot). */
+  const extIdx = (vals: (number | null)[], kind: "max" | "min"): number | null => {
+    let bi: number | null = null;
+    for (let i = 0; i < t.length; i++) {
+      const v = vals[i];
+      if (v == null || !isFinite(v) || t[i] < x0 || t[i] > x1) continue;
+      if (bi == null || (kind === "max" ? v > vals[bi]! : v < vals[bi]!)) bi = i;
+    }
+    return bi;
+  };
+  const showExt = (label: string, vals: (number | null)[], kind: "max" | "min"): boolean => {
+    const i = extIdx(vals, kind);
+    if (i == null) return false;
+    setExt({ label, kind, i }); setHover(i); setPulse((p) => p + 1);
+    return true;
+  };
+  /** Klepnutí na položku legendy: maximum → minimum → (u přepínatelné legendy) skrýt → zobrazit. */
+  const lgTap = (label: string, vals: (number | null)[]) => {
+    const cur = ext && ext.label === label && hover === ext.i ? ext.kind : null;
+    const tg = toggle || !!series0.find((x) => x.label === label)?.opt;
+    if (tg && hidden.has(label)) { const n = new Set(hidden); n.delete(label); setHidden(n); return; }
+    if (cur == null && showExt(label, vals, "max")) return;
+    if (cur === "max" && showExt(label, vals, "min")) return;
+    setExt(null);
+    if (tg) { const n = new Set(hidden); n.add(label); setHidden(n); setHover(null); } else setHover(null);
+  };
+  const extOf = (label: string) => (ext && ext.label === label && hover === ext.i ? ext.kind : null);
+  const ExtTag = ({ label }: { label: string }) => { const k = extOf(label); return k ? <b className="lg-ext">{k === "max" ? "▲ max" : "▼ min"}</b> : null; };
   return (
     <div className="chart">
       <div className="chart-row"><div className="chart-plot" ref={ref}>
@@ -319,7 +349,7 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
       <div className={"chart-info" + (hover == null ? " empty" : "")}>
         {hover == null ? <span className="ci-hint">{zoomable ? "Táhni: hodnoty (u okraje posun) · +/−: přiblížení · Dvojklep: zpět" : "Táhni: hodnoty · Dvojklep: zrušit"}</span> : <>
           <button className="ci-x" aria-label="Zrušit" onClick={() => setHover(null)}>✕</button>
-          <div className="ci-r"><b>{xTitle ? xTitle(t[hover]) : fmtTime(t[hover])}</b>{profile && profile[hover] != null && <span> · {fmtCs(profile[hover], 1)} {unitOf("depth")}</span>}
+          <div className="ci-r"><b>{xTitle ? xTitle(t[hover]) : fmtTime(t[hover])}</b>{ext && ext.i === hover && <span className="lg-ext">{ext.kind === "max" ? " · ▲ max " : " · ▼ min "}<span>{ext.label}</span></span>}{profile && profile[hover] != null && <span> · {fmtCs(profile[hover], 1)} {unitOf("depth")}</span>}
             {bands?.filter((b) => b.label && t[hover] >= b.from && t[hover] <= b.to).map((b, i) => <span key={"bl" + i} className="tip-alarm" style={{ color: b.color }}> ⚠ {b.label}</span>)}</div>
           <div className="ci-v">
             {series.filter((s) => s.label && !s.noTip).map((s, i) => { const v = s.values[hover]; return <span key={i}><i style={{ background: s.color }} />{s.label} <b>{v == null && s.nullText ? s.nullText : fmtCs(v)}</b>{v == null && s.nullText ? "" : s.unit ? " " + s.unit : ""}</span>; })}
@@ -328,10 +358,10 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
         </>}
       </div>
       <div className="legend">
-        {(toggle ? series0 : series).filter((s) => s.label).map((s, i) => toggle
-          ? <span key={i} className={"lg-t" + (hidden.has(s.label) ? " off" : "")} onClick={() => { const n = new Set(hidden); n.has(s.label) ? n.delete(s.label) : n.add(s.label); setHidden(n); }}><LgLine c={s.color} w={s.width} dash={s.dash} op={s.right ? 0.7 : 1} />{s.label}</span>
-          : <span key={i}><LgLine c={s.color} w={s.width} dash={s.dash} op={s.right ? 0.7 : 1} />{s.label}</span>)}
-        {profile && <span className={"lg-t" + (hidden.has("Hloubka") ? " off" : "")} onClick={() => { const n = new Set(hidden); n.has("Hloubka") ? n.delete("Hloubka") : n.add("Hloubka"); setHidden(n); }}><LgLine c="#90a4ae" w={1} op={0.7} />Hloubka</span>}
+        {series0.filter((s) => s.label).map((s, i) =>
+          <span key={i} className={"lg-t" + ((toggle || s.opt) && hidden.has(s.label) ? " off" : "")} onClick={() => lgTap(s.label, s.values)}><LgLine c={s.color} w={s.width} dash={s.dash} op={s.right ? 0.7 : 1} />{s.label}<ExtTag label={s.label} /></span>)}
+        {profile && <span className={"lg-t" + (hidden.has("Hloubka") ? " off" : "")} onClick={() => { if (hidden.has("Hloubka")) { const n = new Set(hidden); n.delete("Hloubka"); setHidden(n); return; } if (!extOf("Hloubka") && showExt("Hloubka", profile!, "max")) return; setExt(null); setHover(null); const n = new Set(hidden); n.add("Hloubka"); setHidden(n); }}><LgLine c="#90a4ae" w={1} op={0.7} />Hloubka<ExtTag label="Hloubka" /></span>}
+        {[...new Map((strip || []).map((g) => [g.label + g.color, g])).values()].map((g, i) => <span key={"st" + i} className="lg-band"><i className="lg-strip" style={{ background: g.color }} />{g.label}</span>)}
         {[...new Map((marks || []).filter((k) => k.label).map((k) => [k.label + k.color, k])).values()].map((k, i) => <span key={"mk" + i}><LgMark c={k.color} />{k.label}</span>)}
         {bandLegend?.map((b, i) => <span key={"bd" + i} className={"lg-band" + (b.onClick ? " lg-t" : "") + (b.off ? " off" : "")} onClick={b.onClick}>{b.mark ? <LgMark c={b.color} /> : <i style={{ background: b.color }} />}{b.label}</span>)}
       </div>

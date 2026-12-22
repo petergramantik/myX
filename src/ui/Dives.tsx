@@ -1135,9 +1135,10 @@ function ProfileCard({ d }: { d: Dive }) {
         ...(hasDeco(d.h) ? [{ label: "Strop", color: C[5], values: s.ceil, unit: "m", fillUp: true },
           { label: "", color: C[1], values: link, width: 1 },
           { label: "Zastávka", color: C[1], values: stops, unit: "m", width: 3 }] : []),
+        ...(s.temp.some((v) => v != null) ? [{ label: "Teplota", color: "#ce93d8", values: s.temp, unit: "°C", right: true, opt: true, noTip: true }] : []),
       ]} vlines={first >= 0 ? [{ t: s.t[first], to: stops[first]!, color: C[1] }] : undefined} strip={segs} pins={isCC(d.h) ? spPins(d) : undefined} marks={btns ? d.buttons.filter((b) => b.t >= 0 && b.t <= d.h.diveTimeS).map((b) => ({ t: b.t, color: b.btn === 2 ? "#ffb74d" : "#b0bec5", label: BTN_NAMES[b.btn] ?? "tlačítko" })) : undefined} extra={[{ label: "Plyn", values: gasAt }, { label: "Teplota", values: s.temp, unit: "°C" }, { label: "pO₂", values: s.ppo2, unit: "bar" }, { label: "TTS", values: s.tts, unit: "min" }]} />
       {d.buttons.length > 0 && <div className="chart-under"><label className="inline" style={{ display: "inline-flex", alignItems: "center", gap: 6, width: "auto" }}><input type="checkbox" checked={btns} onChange={(e) => setBtns(e.target.checked)} /> stisky tlačítek</label></div>}
-      <Desc k="profile"><p className="note">{`Zastávka = úseky, kdy jsi byl na dekompresní zastávce (nejvýš ${uD(3, String)} pod její hloubkou). Vyplněná plocha nad stropem je zakázaná zóna. Barevný pruh dole = použitý plyn. Svislé čárkované značky SP = přepnutí setpointu (? = bez potvrzené obsluhy Petrelu).`}</p></Desc>
+      <Desc k="profile"><p className="note">{`Zastávka = úseky, kdy jsi byl na dekompresní zastávce (nejvýš ${uD(3, String)} pod její hloubkou). Vyplněná plocha nad stropem je zakázaná zóna. Barevný pruh dole = použitý plyn (barvy v legendě). Teplotu se stupnicí vpravo zapneš klepnutím na Teplota v legendě. Svislé čárkované značky SP = přepnutí setpointu (? = bez potvrzené obsluhy Petrelu).`}</p></Desc>
     </Card>
   );
 }

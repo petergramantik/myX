@@ -1,9 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50.1";
+export const APP_VERSION = "1.50.2";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.50.2", date: "2026-12-22", title: "Maximum a minimum z legendy grafu", items: [
+    "Grafy (A136): klepnutí na veličinu v legendě ukáže okamžik jejího maxima, druhé klepnutí minimum. U přepínatelných legend řadu skryje až třetí klepnutí.",
+    "Profil a strop: použité plyny v legendě v barvě plynu.",
+    "Profil a strop: zapínatelná teplota se stupnicí vpravo.",
+  ] },
   { version: "1.50.1", date: "2026-12-22", title: "Zásoba vápna", items: [
     "Zásoba vápna (N15): na obrazovce Scrubber stav zásoby, doplnění a velikost náplně; každá výměna náplně se odečte. Při zásobě na 2 výměny žluté „Dochází zásoba“ na kartě i na dlaždici Scrubber.",
     "Scrubber jde otevřít i z Výstroje; historie náplní je sbalená.",
