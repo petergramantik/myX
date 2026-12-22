@@ -1735,7 +1735,8 @@ export const buddyPhoto = (b?: Buddy | null): string | undefined => b?.photo || 
 /** Soubor s mým profilem pro jiného uživatele reLogu (bez čísel karet, fotek karet, pojištění a ICE). */
 export function sharedProfileJson(): string {
   const p = ownLb().profile || { updated: 0 };
-  const sp: SharedProfile = { name: p.name || myDisplayName(), photo: p.photo, bio: p.bio, dives: p.dives, certs: (p.certs || []).map((c) => ({ agency: c.agency, level: c.level })), at: Date.now() };
+  const dt = diveTotals(p);
+  const sp: SharedProfile = { name: p.name || myDisplayName(), photo: p.photo, bio: p.bio, dives: dt.total || undefined, certs: (p.certs || []).map((c) => ({ agency: c.agency, level: c.level })), at: Date.now() };
   return JSON.stringify({ relogProfile: 1, ...sp });
 }
 /** Načte profil od buddyho: zeptá se, komu patří, a u fotky, kterou zachovat. Vrací id buddyho (null = zrušeno). */
@@ -1761,4 +1762,11 @@ async function importProfile(buf: Uint8Array): Promise<string | null> {
   const b = await upsertBuddy({ ...(cur || {}), id: cur?.id, name: cur?.name || sp.name || "Buddy", photo, shared: sp });
   toast(`Profil uložen u buddyho ${b.name}`);
   return b.id;
+}
+/** Počty ponorů: před reLogem (zadané v profilu) + ponory v reLogu. */
+export function diveTotals(p?: Profile) {
+  const ms = ownMetas(), cc = ms.filter((m) => isCC(m.h));
+  const b = p?.before || {};
+  const hCC = cc.reduce((a, m) => a + m.h.diveTimeS, 0) / 3600;
+  return { n: ms.length, nCC: cc.length, total: (b.total || 0) + ms.length, ccr: (b.ccr || 0) + cc.length, ccrH: (b.ccrH || 0) + hCC, hReLog: hCC };
 }

@@ -1,19 +1,20 @@
 // N16: potápěčský životopis na 1 × A4 – kreslí se do canvasu (bílý podklad pro tisk), česky nebo anglicky
 // podle volby v exportu (nezávisle na jazyce aplikace). Výstup: obrázek PNG ke sdílení, nebo tisk / PDF.
 import type { Cert, CvOpts, Profile } from "../app/model";
-import { ownMetas, toast } from "../app/store";
+import { fmtDives } from "../app/model";
+import { diveTotals, ownLb, ownMetas, toast } from "../app/store";
+import { appUrl } from "../app/appurl";
 import { imgOf } from "../app/photo";
-import { isCC } from "../core/rig";
 import { imperial } from "../core/units";
 
 export const CV_W = 1240, CV_H = 1754; // A4 při 150 dpi
-const M = 90;
+const M = 90, FOOT = 280;
 const C = { fg: "#14202e", muted: "#5d6b7c", accent: "#0277bd", line: "#d5dde6", soft: "#eef4f9" };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 const T = {
-  cs: { cv: "Potápěčský životopis", certs: "Certifikace", ins: "Pojištění", gear: "Výstroj", stats: "Statistiky z logbooku", ice: "Kontakt pro případ nouze", dives: "ponorů", until: "platné do", policy: "č. pojistky", hotline: "nouzová linka", unit: "přístroj", card: "č.", ccrH: "Na CCR", decoN: "Dekompresní ponory", maxD: "Max. hloubka", logged: "Ponory v logbooku", made: "Vytvořeno v reLogu", h: "h", phone: "telefon" },
-  en: { cv: "Diver CV", certs: "Certifications", ins: "Insurance", gear: "Equipment", stats: "Logbook statistics", ice: "Emergency contact", dives: "dives", until: "valid until", policy: "policy no.", hotline: "hotline", unit: "unit", card: "no.", ccrH: "On CCR", decoN: "Deco dives", maxD: "Max depth", logged: "Logged dives", made: "Created with reLog", h: "h", phone: "phone" },
+  cs: { cv: "Potápěčský životopis", certs: "Certifikace", ins: "Pojištění", gear: "Výstroj", stats: "Statistiky z logbooku", ice: "Kontakt pro případ nouze", dives: "ponorů", until: "platné do", policy: "č. pojistky", hotline: "nouzová linka", unit: "přístroj", card: "č.", ccrH: "Na CCR", decoN: "Dekompresní ponory", maxD: "Max. hloubka", logged: "Ponory v logbooku", made: "Vytvořeno v reLogu", h: "h", phone: "telefon", ofCcr: "z toho CCR", total: "Ponorů celkem" },
+  en: { cv: "Diver CV", certs: "Certifications", ins: "Insurance", gear: "Equipment", stats: "Logbook statistics", ice: "Emergency contact", dives: "dives", until: "valid until", policy: "policy no.", hotline: "hotline", unit: "unit", card: "no.", ccrH: "On CCR", decoN: "Deco dives", maxD: "Max depth", logged: "Logged dives", made: "Created with reLog", h: "h", phone: "phone", ofCcr: "of which CCR", total: "Total dives" },
 };
 export const GEAR_LBL: Record<"ccr" | "tech" | "rec", string> = { ccr: "CCR", tech: "OC TECH", rec: "OC Rekre" };
 const GEAR_EN: Record<"ccr" | "tech" | "rec", string> = { ccr: "CCR", tech: "OC Tech", rec: "OC Recreational" };
@@ -22,17 +23,16 @@ const GEAR_EN: Record<"ccr" | "tech" | "rec", string> = { ccr: "CCR", tech: "OC 
 export function cvDefaults(p: Profile): Required<Omit<CvOpts, "certs">> & { certs: string[] } {
   const o = p.cv || {};
   return {
-    lang: o.lang || "cs", certs: o.certs ?? (p.certs || []).slice(0, 3).map((c) => c.id), photos: o.photos ?? true, nums: o.nums ?? true,
+    lang: o.lang || "cs", bio: o.bio ?? true, certs: o.certs ?? (p.certs || []).slice(0, 3).map((c) => c.id), photos: o.photos ?? true, nums: o.nums ?? true,
     ins: o.ins ?? false, insNum: o.insNum ?? false, dives: o.dives ?? true, stats: o.stats ?? false, gear: o.gear ?? (["ccr", "tech", "rec"] as const).filter((k) => p.gear?.[k]?.trim()),
     ice: o.ice ?? false, photo: o.photo ?? true,
   };
 }
 
 /** Statistiky z mého logbooku: hodiny na CCR, dekompresní ponory, max. hloubka. */
-export function cvStats() {
-  const ms = ownMetas();
-  const cc = ms.filter((m) => isCC(m.h));
-  return { n: ms.length, ccrH: cc.reduce((a, m) => a + m.h.diveTimeS, 0) / 3600, deco: ms.filter((m) => (m.sum.decoMin || 0) > 0).length, maxD: ms.reduce((a, m) => Math.max(a, m.h.maxDepth), 0) };
+export function cvStats(p?: Profile) {
+  const ms = ownMetas(), t = diveTotals(p);
+  return { n: t.total, ccrH: t.ccrH, deco: ms.filter((m) => (m.sum.decoMin || 0) > 0).length, maxD: ms.reduce((a, m) => Math.max(a, m.h.maxDepth), 0) };
 }
 
 const fmtDate = (d: string | undefined, lang: "cs" | "en") => {
@@ -87,21 +87,24 @@ export async function renderCv(p: Profile, o: ReturnType<typeof cvDefaults>): Pr
     g.strokeStyle = C.line; g.lineWidth = 3; g.beginPath(); g.arc(M + s / 2, y + s / 2, s / 2, 0, Math.PI * 2); g.stroke();
     tx = M + s + 44;
   }
-  const badgeW = o.dives && p.dives ? 230 : 0;
+  const dt = diveTotals(p);
+  const badgeW = o.dives && dt.total ? 250 : 0;
   const nameMax = CV_W - M - tx - (badgeW ? badgeW + 24 : 0);
   txt(g, L.cv.toUpperCase(), tx, y + 34, 22, C.accent, 700);
-  txt(g, fit(g, p.name || "", 62, 700, nameMax), tx, y + 108, 62, C.fg, 700);
+  txt(g, fit(g, p.name || ownLb().settings.myName || "", 62, 700, nameMax), tx, y + 108, 62, C.fg, 700);
   if (certs[0]) txt(g, fit(g, `${certs[0].agency} · ${certs[0].level}`, 30, 400, nameMax), tx, y + 156, 30, C.muted);
   if (badgeW) {
     const bx = CV_W - M - badgeW, by = y + 20;
-    g.fillStyle = C.soft; rrect(g, bx, by, badgeW, 150, 18); g.fill();
-    txt(g, `${p.dives}+`, bx + badgeW / 2, by + 88, 64, C.accent, 800, "center");
-    txt(g, L.dives, bx + badgeW / 2, by + 128, 26, C.muted, 600, "center");
+    const bh = dt.ccr ? 178 : 150;
+    g.fillStyle = C.soft; rrect(g, bx, by, badgeW, bh, 18); g.fill();
+    txt(g, fit(g, fmtDives(dt.total, p.divesMode), 64, 800, badgeW - 20), bx + badgeW / 2, by + 84, 64, C.accent, 800, "center");
+    txt(g, L.dives, bx + badgeW / 2, by + 120, 26, C.muted, 600, "center");
+    if (dt.ccr) txt(g, `${L.ofCcr} ${fmtDives(dt.ccr, p.divesMode)}`, bx + badgeW / 2, by + 156, 23, C.fg, 600, "center");
   }
-  y += ph ? 236 : 190;
+  y += Math.max(ph ? 236 : 190, badgeW ? (dt.ccr ? 178 : 150) + 44 : 0);
 
   // bio
-  const bio = (o.lang === "en" && p.bioEn?.trim()) || p.bio?.trim();
+  const bio = o.bio ? (o.lang === "en" && p.bioEn?.trim()) || p.bio?.trim() : "";
   if (bio) {
     const lines = wrap(g, bio, 29, CV_W - 2 * M, 7);
     for (const l of lines) { txt(g, l, M, y + 29, 29, C.fg); y += 42; }
@@ -138,7 +141,7 @@ export async function renderCv(p: Profile, o: ReturnType<typeof cvDefaults>): Pr
   }
 
   // ostatní části – jejich výška kvůli místu pro fotky karet
-  const st = o.stats ? cvStats() : null;
+  const st = o.stats ? cvStats(p) : null;
   const gear = o.gear.filter((k) => p.gear?.[k]?.trim());
   const insOk = o.ins && !!(p.ins?.provider || p.ins?.until);
   const iceOk = o.ice && !!(p.ice?.name || p.ice?.phone);
@@ -147,7 +150,7 @@ export async function renderCv(p: Profile, o: ReturnType<typeof cvDefaults>): Pr
   // fotky karet zaškrtnutých certifikací
   const pics = o.photos ? certs.filter((x) => x.photo) : [];
   if (pics.length) {
-    const avail = CV_H - 80 - restH - y - 30;
+    const avail = CV_H - FOOT - restH - y - 30;
     const cols = 3, gap = 24, cw = (CV_W - 2 * M - gap * (cols - 1)) / cols;
     const rows = Math.ceil(pics.length / cols);
     const chMax = cw / 1.586;
@@ -170,7 +173,7 @@ export async function renderCv(p: Profile, o: ReturnType<typeof cvDefaults>): Pr
   if (st) {
     section(L.stats);
     const dep = imperial() ? `${Math.round(st.maxD * 3.28084)} ft` : `${Math.round(st.maxD)} m`;
-    const items: [string, string][] = [[L.logged, String(st.n)], ...(st.ccrH > 0 ? [[L.ccrH, `${Math.round(st.ccrH)} ${L.h}`] as [string, string]] : []), [L.decoN, String(st.deco)], [L.maxD, dep]];
+    const items: [string, string][] = [...(badgeW ? [] : [[L.total, fmtDives(st.n, p.divesMode)] as [string, string]]), ...(st.ccrH > 0 ? [[L.ccrH, `${Math.round(st.ccrH)} ${L.h}`] as [string, string]] : []), [L.decoN, String(st.deco)], [L.maxD, dep]];
     const w = (CV_W - 2 * M) / items.length;
     items.forEach(([k, v], i) => { txt(g, v, M + i * w, y + 40, 40, C.fg, 700); txt(g, k, M + i * w, y + 74, 22, C.muted, 600); });
     y += 84;
@@ -191,9 +194,14 @@ export async function renderCv(p: Profile, o: ReturnType<typeof cvDefaults>): Pr
     kv(p.ice!.name || L.phone, p.ice!.phone || "");
   }
 
-  // patička
-  g.fillStyle = C.line; g.fillRect(M, CV_H - 70, CV_W - 2 * M, 2);
-  txt(g, `${L.made} · ${new Date().toLocaleDateString(o.lang === "cs" ? "cs-CZ" : "en-GB")}`, CV_W - M, CV_H - 36, 20, C.muted, 400, "right");
+  // patička: logo reLogu vpravo dole, vlevo od něj adresa a datum
+  const LG = 200, logo = await imgOf("icons/icon-512.png");
+  if (logo) g.drawImage(logo, CV_W - M - LG, CV_H - 50 - LG, LG, LG);
+  const fy = CV_H - 50 - LG / 2, fx = CV_W - M - (logo ? LG + 30 : 0);
+  g.fillStyle = C.line; g.fillRect(M, fy, fx - M, 2);
+  const host = appUrl().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  txt(g, `${L.made}${host ? " · " + host : ""}`, fx, fy + 44, 24, C.muted, 600, "right");
+  txt(g, new Date().toLocaleDateString(o.lang === "cs" ? "cs-CZ" : "en-GB"), fx, fy + 78, 20, C.muted, 400, "right");
   return c;
 }
 

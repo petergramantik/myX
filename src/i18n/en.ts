@@ -1,6 +1,35 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Profilová fotka": "Profile photo",
+"Fotka karty": "Card photo",
+"Posuň fotku prstem, zvětšení sevřením prstů nebo posuvníkem.": "Move the photo with a finger, zoom with a pinch or the slider.",
+"Na střed": "Center",
+"Hotovo": "Done",
+"Upravit výřez": "Edit crop",
+"Smazat fotku": "Delete photo",
+"Smazat fotku?": "Delete the photo?",
+"Klepnutím na fotku ji upravíš, změníš nebo smažeš.": "Tap the photo to edit, change or delete it.",
+"Klepnutím přidáš fotku.": "Tap to add a photo.",
+"Bio": "Bio",
+"Výstroj pro životopis.": "Equipment for the CV.",
+"Ponory před reLogem – celkem": "Dives before reLog – total",
+"z toho na CCR": "of which on CCR",
+"Hodiny na CCR před reLogem (volitelně)": "CCR hours before reLog (optional)",
+"Po stovkách": "In hundreds",
+"Přesně": "Exactly",
+"Hodiny na CCR": "CCR hours",
+"Klepnutím na fotku karty ji upravíš, změníš nebo smažeš.": "Tap the card photo to edit, change or delete it.",
+"náhled, obrázek, PDF": "preview, image, PDF",
+"z toho CCR": "of which CCR",
+"Ponorů celkem": "Total dives",
+"of which CCR": "of which CCR",
+"Total dives": "Total dives",
+"Obrázek se nepodařilo načíst": "The image could not be loaded",
+"Profil: úprava výřezu fotky – profilová v kolečku, karta certifikace v obdélníku se zaoblenými rohy; posun prstem, zvětšení sevřením prstů nebo posuvníkem. Klepnutím na fotku: Upravit výřez, Změnit, Smazat.": "Profile: photo crop editing – profile photo in a circle, certification card in a rounded rectangle; move with a finger, zoom with a pinch or the slider. Tap the photo: Edit crop, Change, Delete.",
+"Profil: všechny části jsou rozbalovací (Bio, Certifikace, Pojištění, Počet ponorů, Kontakt pro případ nouze, Výstroj, Životopis, Sdílet profil) se souhrnem v záhlaví.": "Profile: all sections are collapsible (Bio, Certifications, Insurance, Number of dives, Emergency contact, Equipment, CV, Share profile) with a summary in the header.",
+"Počet ponorů: ponory před reLogem celkem, z toho na CCR a hodiny na CCR se sečtou s ponory v reLogu; zobrazení po stovkách („500+“) nebo přesně.": "Number of dives: dives before reLog in total, of which on CCR and CCR hours are added to the dives in reLog; shown in hundreds (“500+”) or exactly.",
+"Životopis: logo reLogu a adresa v patičce, volba Bio, u počtu ponorů i „z toho CCR“.": "CV: reLog logo and address in the footer, Bio option, “of which CCR” with the number of dives.",
 "＋ Bio anglicky (pro životopis v angličtině)": "＋ Bio in English (for the English CV)",
 "Bio anglicky (pro životopis v angličtině)": "Bio in English (for the English CV)",
 "Short bio in English…": "Short bio in English…",
@@ -1818,6 +1847,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Profil: výřez fotek, rozbalovací části, ponory před reLogem": "Profile: photo crop, collapsible sections, dives before reLog",
 "Profil a potápěčský životopis": "Profile and diver CV",
 "Zvýraznění položky legendy": "Legend item highlight",
 "Maximum a minimum z legendy grafu": "Maximum and minimum from the chart legend",
@@ -1987,6 +2017,10 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"V reLogu máš {0} ponorů, z toho {1} na CCR ({2} h). Ponory před reLogem se k nim připočtou.": "You have {0} dives in reLog, of which {1} on CCR ({2} h). Dives before reLog are added to them.",
+"Počet ponorů ({0}{1})": "Number of dives ({0}{1})",
+", z toho CCR {0}": ", of which CCR {0}",
+"CCR {0}": "CCR {0}",
 "V reLogu máš {0} ponorů. V životopise se ukáže jako „{1}+“.": "You have {0} dives in reLog. The CV will show “{1}+”.",
 "Certifikace ({0})": "Certifications ({0})",
 "platné do {0}": "valid until {0}",

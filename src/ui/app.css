@@ -776,3 +776,12 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .bud-photo { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
 .list-item.bud-li { display: flex; align-items: center; gap: 10px; }
 .bio { white-space: pre-wrap; }
+.pe-back { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pe { background: var(--panel); border-radius: 14px; padding: 14px 16px; max-width: 452px; width: 100%; box-sizing: border-box; }
+.pe h3 { margin: 0 0 4px; }
+.pe-cv { display: block; margin: 8px auto; touch-action: none; border-radius: 10px; cursor: grab; }
+.pe-z { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.pe-z input { flex: 1; }
+.pe-btns { justify-content: flex-end; }
+.cert-photo, .cert-thumb { cursor: pointer; }
+.prof .sec-sum { color: var(--muted); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }

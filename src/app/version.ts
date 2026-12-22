@@ -1,9 +1,15 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51-dev.1";
+export const APP_VERSION = "1.51-dev.2";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51-dev.2", date: "2026-12-22", title: "Profil: výřez fotek, rozbalovací části, ponory před reLogem", items: [
+    "Profil: úprava výřezu fotky – profilová v kolečku, karta certifikace v obdélníku se zaoblenými rohy; posun prstem, zvětšení sevřením prstů nebo posuvníkem. Klepnutím na fotku: Upravit výřez, Změnit, Smazat.",
+    "Profil: všechny části jsou rozbalovací (Bio, Certifikace, Pojištění, Počet ponorů, Kontakt pro případ nouze, Výstroj, Životopis, Sdílet profil) se souhrnem v záhlaví.",
+    "Počet ponorů: ponory před reLogem celkem, z toho na CCR a hodiny na CCR se sečtou s ponory v reLogu; zobrazení po stovkách („500+“) nebo přesně.",
+    "Životopis: logo reLogu a adresa v patičce, volba Bio, u počtu ponorů i „z toho CCR“.",
+  ] },
   { version: "1.51-dev.1", date: "2026-12-22", title: "Profil a potápěčský životopis", items: [
     "Profil (N16): nová podkarta B&L → Profil – fotka, jméno, bio, certifikace s fotkami karet (agentury včetně ASTD), pojištění, počet ponorů po stovkách, kontakt pro případ nouze a výstroj.",
     "Záhlaví: místo názvu karty malá profilová fotka a křestní jméno; v cizím logu fotka a jméno buddyho.",

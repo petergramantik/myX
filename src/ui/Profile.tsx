@@ -1,13 +1,14 @@
 // N16: B&L → Profil – fotka, jméno, bio, certifikace, pojištění, počet ponorů, ICE, výstroj; export životopisu a sdílení profilu.
 import { useEffect, useRef, useState } from "react";
-import { CERT_AGENCIES, PROFILE_BIO_MAX, ccrModel, firstName, uid, type Cert, type CvOpts, type Profile } from "../app/model";
-import { computerCfg, ownLb, ownMetas, saveProfile, saveSettings, sharedProfileJson, toast } from "../app/store";
-import { fitJpeg, pickImage, squareJpeg } from "../app/photo";
-import { ask } from "../app/dialog";
+import { CERT_AGENCIES, PROFILE_BIO_MAX, ccrModel, firstName, fmtDives, uid, type Cert, type Crop, type CvOpts, type Profile } from "../app/model";
+import { computerCfg, diveTotals, ownLb, ownMetas, saveProfile, saveSettings, sharedProfileJson, toast } from "../app/store";
+import { cropJpeg, fitJpeg, pickImage, type CropShape } from "../app/photo";
+import { ask, choose } from "../app/dialog";
+import { PhotoEditHost, editCrop } from "./PhotoEdit";
 import { scrubMetas } from "../app/scrub";
 import { shareText } from "./share";
 import { LOC } from "../app/i18n";
-import { Avatar, BLSwitch, Card, useStore } from "./common";
+import { Avatar, BLSwitch, Card, KV, useStore } from "./common";
 import { CV_H, CV_W, GEAR_LBL, cvDefaults, printCv, renderCv, shareCv } from "./cv";
 
 /** Rebreather z mých ponorů pro předvyplnění výstroje (jen název, např. „X-CCR“). */
@@ -24,12 +25,34 @@ export function effProfile(p: Profile): Profile {
 }
 
 const isoDate = (d?: string) => (d ? new Date(d + "T12:00:00").toLocaleDateString(LOC) : "");
-const DIVE_STEPS = Array.from({ length: 50 }, (_, i) => (i + 1) * 100);
+interface Ph { photo?: string; photoSrc?: string; photoCrop?: Crop }
+/** Klepnutí na fotku: bez fotky rovnou výběr, jinak nabídka Upravit výřez / Změnit / Smazat. Vrací změnu, nebo null. */
+async function photoAction(cur: Ph, shape: CropShape): Promise<Ph | null> {
+  const k = cur.photo ? await choose(shape === "circle" ? "Profilová fotka" : "Fotka karty", [
+    { key: "edit", label: "Upravit výřez", primary: true }, { key: "new", label: "Změnit fotku…" }, { key: "del", label: "Smazat fotku" },
+  ]) : "new";
+  try {
+    if (k === "del") return (await ask("Smazat fotku?", { danger: true })) ? { photo: undefined, photoSrc: undefined, photoCrop: undefined } : null;
+    let src = cur.photoSrc || cur.photo, crop = cur.photoCrop;
+    if (k === "new") { const f = await pickImage(); if (!f) return null; src = await fitJpeg(f, 1200, 0.85); crop = undefined; }
+    else if (k !== "edit") return null;
+    const c = await editCrop(src!, shape, crop);
+    if (!c) return null;
+    return { photo: await cropJpeg(src!, c, shape), photoSrc: src, photoCrop: c };
+  } catch (e) { toast((e as Error).message); return null; }
+}
 
-async function photoOr(fn: (f: File) => Promise<string>): Promise<string | null> {
-  const f = await pickImage();
-  if (!f) return null;
-  try { return await fn(f); } catch (e) { toast((e as Error).message); return null; }
+/** Rozbalovací sekce profilu; otevřené sekce si pamatuje telefon. */
+const OPEN_KEY = "relog-prof-open";
+const openSet = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || "[]")); } catch { return new Set(); } };
+function Sec({ id, title, sum, children }: { id: string; title: string; sum?: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(() => openSet().has(id));
+  const tog = () => { const s = openSet(); open ? s.delete(id) : s.add(id); try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch { /* bez úložiště */ } setOpen(!open); };
+  return (
+    <Card title={title} onTitle={tog} right={<span className="sec-r" onClick={tog}>{!open && sum ? <span className="sec-sum">{sum}</span> : null} <span className="muted">{open ? "▾" : "▸"}</span></span>}>
+      {open ? children : null}
+    </Card>
+  );
 }
 
 export function ProfileScreen() {
@@ -40,47 +63,66 @@ export function ProfileScreen() {
       <BLSwitch on="profile" />
       <Card title="Profil">
         <div className="prof-top">
-          <Avatar src={p.photo} name={p.name || st.lb.settings.myName} size={84} onClick={async () => { const ph = await photoOr((f) => squareJpeg(f)); if (ph) saveProfile({ photo: ph }); }} />
-          <div className="pt-btns">
-            <button className="btn" onClick={async () => { const ph = await photoOr((f) => squareJpeg(f)); if (ph) saveProfile({ photo: ph }); }}>{p.photo ? "Změnit fotku…" : "Přidat fotku…"}</button>
-            {p.photo && <button className="btn ghost" onClick={async () => { if (await ask("Odebrat profilovou fotku?")) saveProfile({ photo: undefined }); }}>Odebrat fotku</button>}
-          </div>
+          <Avatar src={p.photo} name={p.name || st.lb.settings.myName} size={84} onClick={async () => { const x = await photoAction(p, "circle"); if (x) saveProfile(x); }} />
+          <p className="note">{p.photo ? "Klepnutím na fotku ji upravíš, změníš nebo smažeš." : "Klepnutím přidáš fotku."}</p>
         </div>
         <label className="fl">Jméno a příjmení<input defaultValue={p.name || ""} placeholder="např. Peter Novák" onBlur={(e) => { const v = e.target.value.trim(); if (v !== (p.name || "")) saveProfile({ name: v || undefined }); }} /></label>
         <label className="fl">Jméno v aplikaci (místo „Já“ a v záhlaví)<input defaultValue={st.lb.settings.myName || ""} placeholder={firstName(p.name) || "např. Peter"} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (st.lb.settings.myName || "")) saveSettings({ myName: v || undefined }); }} /></label>
+      </Card>
+      <Sec id="bio" title="Bio" sum={p.bio ? (p.bio.length > 28 ? p.bio.slice(0, 28) + "…" : p.bio) : "nevyplněno"}>
         <Bio p={p} />
         <BioEn p={p} />
-      </Card>
+      </Sec>
       <CertsCard p={p} />
-      <Card title="Pojištění">
+      <Sec id="ins" title="Pojištění" sum={[p.ins?.provider, p.ins?.until ? `do ${isoDate(p.ins.until)}` : ""].filter(Boolean).join(" · ") || "nevyplněno"}>
         <label className="fl">Pojišťovna<input defaultValue={p.ins?.provider || ""} placeholder="např. DAN Europe" onBlur={(e) => saveProfile({ ins: { ...p.ins, provider: e.target.value.trim() || undefined } })} /></label>
         <label className="fl">Číslo pojistky<input defaultValue={p.ins?.num || ""} onBlur={(e) => saveProfile({ ins: { ...p.ins, num: e.target.value.trim() || undefined } })} /></label>
         <label className="fl">Platné do<input type="date" defaultValue={p.ins?.until || ""} onChange={(e) => saveProfile({ ins: { ...p.ins, until: e.target.value || undefined } })} /></label>
         <label className="fl">Nouzová linka<input type="tel" defaultValue={p.ins?.phone || ""} onBlur={(e) => saveProfile({ ins: { ...p.ins, phone: e.target.value.trim() || undefined } })} /></label>
         <p className="note">Měsíc před koncem platnosti tě upozorní Varování.</p>
-      </Card>
-      <Card title="Počet ponorů">
-        <select value={p.dives || 0} onChange={(e) => saveProfile({ dives: +e.target.value || undefined })}>
-          <option value={0}>nezadáno</option>
-          {DIVE_STEPS.map((n) => <option key={n} value={n}>{n}+</option>)}
-        </select>
-        <p className="note">{`V reLogu máš ${ownMetas().length} ponorů. V životopise se ukáže jako „${p.dives || 500}+“.`}</p>
-      </Card>
-      <Card title="Kontakt pro případ nouze">
+      </Sec>
+      <DivesSec p={p} />
+      <Sec id="ice" title="Kontakt pro případ nouze" sum={[p.ice?.name, p.ice?.phone].filter(Boolean).join(" · ") || "nevyplněno"}>
         <label className="fl">Jméno<input defaultValue={p.ice?.name || ""} onBlur={(e) => saveProfile({ ice: { ...p.ice, name: e.target.value.trim() || undefined } })} /></label>
         <label className="fl">Telefon<input type="tel" defaultValue={p.ice?.phone || ""} onBlur={(e) => saveProfile({ ice: { ...p.ice, phone: e.target.value.trim() || undefined } })} /></label>
-      </Card>
-      <Card title="Výstroj pro životopis">
+      </Sec>
+      <Sec id="gear" title="Výstroj" sum={(["ccr", "tech", "rec"] as const).map((k) => effProfile(p).gear?.[k]?.trim()).filter(Boolean).join(" · ") || "nevyplněno"}>
         {(["ccr", "tech", "rec"] as const).map((k) => (
           <label key={k} className="fl">{GEAR_LBL[k]}<input defaultValue={effProfile(p).gear?.[k] || ""} placeholder={k === "tech" ? "např. twinset 2 × 12 l, sidemount" : k === "rec" ? "např. 15 l, křídlo" : "např. X-CCR"} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (effProfile(p).gear?.[k] || "") || p.gear?.[k] === undefined) saveProfile({ gear: { ...effProfile(p).gear, [k]: v } }); }} /></label>
         ))}
-      </Card>
+        <p className="note">Výstroj pro životopis.</p>
+      </Sec>
       <CvCard p={effProfile(p)} />
-      <Card title="Sdílet profil">
+      <Sec id="share" title="Sdílet profil">
         <p className="note">Pošli profil buddymu, který používá reLog – uloží se mu k tobě jako buddymu (fotka, jméno, bio, počet ponorů a názvy certifikací). Čísla a fotky karet, pojištění ani kontakt pro případ nouze se neposílají.</p>
         <button className="btn" onClick={shareProfile}>Sdílet profil do reLogu…</button>
-      </Card>
+      </Sec>
+      <PhotoEditHost />
     </div>
+  );
+}
+
+function DivesSec({ p }: { p: Profile }) {
+  const t = diveTotals(p), b = p.before || {};
+  const numIn = (label: string, k: "total" | "ccr" | "ccrH", ph?: string) => (
+    <label className="fl">{label}<input type="number" inputMode="numeric" min={0} defaultValue={b[k] ?? ""} placeholder={ph} onBlur={(e) => { const v = e.target.value.trim() === "" ? undefined : Math.max(0, Math.round(+e.target.value)); if (v !== b[k]) saveProfile({ before: { ...b, [k]: v } }); }} /></label>
+  );
+  return (
+    <Sec id="dives" title="Počet ponorů" sum={`${fmtDives(t.total, p.divesMode)}${t.ccr ? ` · CCR ${fmtDives(t.ccr, p.divesMode)}` : ""}`}>
+      <p className="note">{`V reLogu máš ${t.n} ponorů, z toho ${t.nCC} na CCR (${Math.round(t.hReLog)} h). Ponory před reLogem se k nim připočtou.`}</p>
+      {numIn("Ponory před reLogem – celkem", "total", "0")}
+      {numIn("z toho na CCR", "ccr", "0")}
+      {numIn("Hodiny na CCR před reLogem (volitelně)", "ccrH", "0")}
+      <div className="seg">
+        <button className={p.divesMode !== "exact" ? "on" : ""} onClick={() => saveProfile({ divesMode: "100" })}>Po stovkách</button>
+        <button className={p.divesMode === "exact" ? "on" : ""} onClick={() => saveProfile({ divesMode: "exact" })}>Přesně</button>
+      </div>
+      <KV rows={[
+        ["Celkem", `${t.total} → ${fmtDives(t.total, p.divesMode)}`],
+        ["Na CCR", `${t.ccr} → ${fmtDives(t.ccr, p.divesMode)}`],
+        ["Hodiny na CCR", `${Math.round(t.ccrH)} h`],
+      ]} />
+    </Sec>
   );
 }
 
@@ -115,13 +157,13 @@ function CertsCard({ p }: { p: Profile }) {
   const upd = (id: string, patch: Partial<Cert>) => put(certs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   const move = (i: number, d: number) => { const l = [...certs]; const [x] = l.splice(i, 1); l.splice(i + d, 0, x); put(l); };
   return (
-    <Card title={`Certifikace (${certs.length})`}>
+    <Sec id="certs" title={`Certifikace (${certs.length})`} sum={certs[0] ? `${certs[0].agency} ${certs[0].level}` : "nevyplněno"}>
       <p className="note">Seřaď od nejvyšší – první tři se v životopise zaškrtnou samy.</p>
       {certs.map((c, i) => (
         <div key={c.id} className="cert">
           <div className="cert-h" onClick={() => setOpen(open === c.id ? null : c.id)}>
             <span className="ct"><b>{c.agency || "?"}</b> {c.level || <i className="muted">bez názvu</i>}<small>{[isoDate(c.date), c.unit, c.until ? `platné do ${isoDate(c.until)}` : ""].filter(Boolean).join(" · ")}</small></span>
-            {c.photo && <img className="cert-thumb" src={c.photo} alt="" />}
+            {c.photo && <img className="cert-thumb" src={c.photo} alt="" onClick={async (e) => { e.stopPropagation(); const x = await photoAction(c, "card"); if (x) upd(c.id, x); }} />}
             <span className="muted">{open === c.id ? "▾" : "▸"}</span>
           </div>
           {open === c.id && <CertEdit c={c} onChange={(x) => upd(c.id, x)} />}
@@ -135,7 +177,7 @@ function CertsCard({ p }: { p: Profile }) {
         </div>
       ))}
       <button className="btn" onClick={() => { const c: Cert = { id: uid(), agency: "TDI", level: "" }; put([...certs, c]); setOpen(c.id); }}>＋ Přidat certifikaci</button>
-    </Card>
+    </Sec>
   );
 }
 
@@ -156,46 +198,44 @@ function CertEdit({ c, onChange }: { c: Cert; onChange: (p: Partial<Cert>) => vo
       <label className="fl">Datum<input type="date" defaultValue={c.date || ""} onChange={(e) => onChange({ date: e.target.value || undefined })} /></label>
       <label className="fl">Číslo karty<input defaultValue={c.num || ""} onBlur={(e) => onChange({ num: e.target.value.trim() || undefined })} /></label>
       <label className="fl">Platné do (jen když má certifikace platnost)<input type="date" defaultValue={c.until || ""} onChange={(e) => onChange({ until: e.target.value || undefined })} /></label>
-      {c.photo && <img className="cert-photo" src={c.photo} alt="" />}
-      <div className="row">
-        <button className="btn" onClick={async () => { const ph = await photoOr((f) => fitJpeg(f)); if (ph) onChange({ photo: ph }); }}>{c.photo ? "Změnit fotku karty…" : "Přidat fotku karty…"}</button>
-        {c.photo && <button className="btn ghost" onClick={() => onChange({ photo: undefined })}>Odebrat fotku</button>}
-      </div>
+      {c.photo ? <><img className="cert-photo" src={c.photo} alt="" onClick={async () => { const x = await photoAction(c, "card"); if (x) onChange(x); }} /><p className="note">Klepnutím na fotku karty ji upravíš, změníš nebo smažeš.</p></>
+        : <button className="btn" onClick={async () => { const x = await photoAction(c, "card"); if (x) onChange(x); }}>Přidat fotku karty…</button>}
     </div>
   );
 }
 
 function CvCard({ p }: { p: Profile }) {
+  return <Sec id="cv" title="Životopis (A4)" sum="náhled, obrázek, PDF"><CvBody p={p} /></Sec>;
+}
+function CvBody({ p }: { p: Profile }) {
   const o = cvDefaults(p);
   const set = (x: Partial<CvOpts>) => saveProfile({ cv: { ...o, ...x } });
   const [prev, setPrev] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
   const cv = useRef<HTMLCanvasElement | null>(null);
   const key = JSON.stringify([o, p.updated]);
   useEffect(() => {
-    if (!open) return;
     let live = true;
     const t = setTimeout(async () => { const c = await renderCv(p, o); if (!live) return; cv.current = c; setPrev(c.toDataURL("image/jpeg", 0.7)); }, 150);
     return () => { live = false; clearTimeout(t); };
-  }, [key, open]);
-  const certs = p.certs || [];
+  }, [key]);
+  const certs = p.certs || [], dt = diveTotals(p);
   const chk = (label: string, on: boolean, f: (v: boolean) => void, dis = false, cls = "") => (
     <label className={cls}><input type="checkbox" checked={on && !dis} disabled={dis} onChange={(e) => f(e.target.checked)} />{label}</label>
   );
   return (
-    <Card title="Životopis (A4)">
-      {!open ? <button className="btn" onClick={() => setOpen(true)}>Připravit životopis…</button> : <>
+    <>
         <div className="seg">
           <button className={o.lang === "cs" ? "on" : ""} onClick={() => set({ lang: "cs" })}>Česky</button>
           <button className={o.lang === "en" ? "on" : ""} onClick={() => set({ lang: "en" })}>English</button>
         </div>
         <div className="cv-opts">
           {chk("Fotka", o.photo, (v) => set({ photo: v }), !p.photo)}
+          {chk("Bio", o.bio, (v) => set({ bio: v }), !(p.bio?.trim() || p.bioEn?.trim()))}
           {certs.length > 0 && <b>Certifikace</b>}
           {certs.map((c) => chk(`${c.agency} ${c.level}`, o.certs.includes(c.id), (v) => set({ certs: v ? certs.filter((x) => x.id === c.id || o.certs.includes(x.id)).map((x) => x.id) : o.certs.filter((x) => x !== c.id) }), false, "sub"))}
           {certs.length > 0 && chk("Čísla karet", o.nums, (v) => set({ nums: v }))}
           {certs.some((c) => c.photo) && chk("Fotky karet", o.photos, (v) => set({ photos: v }))}
-          {chk(`Počet ponorů${p.dives ? ` (${p.dives}+)` : ""}`, o.dives, (v) => set({ dives: v }), !p.dives)}
+          {chk(`Počet ponorů (${fmtDives(dt.total, p.divesMode)}${dt.ccr ? `, z toho CCR ${fmtDives(dt.ccr, p.divesMode)}` : ""})`, o.dives, (v) => set({ dives: v }), !dt.total)}
           {chk("Statistiky z reLogu (hodiny na CCR, dekompresní ponory, max. hloubka)", o.stats, (v) => set({ stats: v }), !ownMetas().length)}
           <b>Výstroj</b>
           {(["ccr", "tech", "rec"] as const).map((k) => chk(GEAR_LBL[k], o.gear.includes(k), (v) => set({ gear: v ? [...o.gear, k] : o.gear.filter((x) => x !== k) }), !p.gear?.[k]?.trim(), "sub"))}
@@ -209,8 +249,7 @@ function CvCard({ p }: { p: Profile }) {
           <button className="btn" disabled={!prev} onClick={() => cv.current && printCv(cv.current)}>Tisk / PDF…</button>
         </div>
         <p className="note">Tisk / PDF: v tiskovém dialogu zvol „Uložit jako PDF“, formát A4, bez okrajů.</p>
-      </>}
-    </Card>
+    </>
   );
 }
 

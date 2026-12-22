@@ -15,12 +15,16 @@ export interface Buddy { id: string; name: string; note?: string; /** fotka, kte
 
 // ---------- N16: profil a životopis
 export const CERT_AGENCIES = ["PADI", "SSI", "TDI", "IANTD", "GUE", "UTD", "ISE", "RAID", "ASTD", "CMAS", "NAUI", "BSAC"];
-export interface Cert { id: string; agency: string; level: string; /** YYYY-MM-DD */ date?: string; num?: string; /** přístroj (CCR kurzy) */ unit?: string; /** platnost do (YYYY-MM-DD) */ until?: string; /** fotka karty (data URL JPEG) */ photo?: string }
-export interface CvOpts { lang?: "cs" | "en"; certs?: string[]; photos?: boolean; nums?: boolean; ins?: boolean; insNum?: boolean; dives?: boolean; stats?: boolean; gear?: ("ccr" | "tech" | "rec")[]; ice?: boolean; photo?: boolean }
+export interface Cert { id: string; agency: string; level: string; /** YYYY-MM-DD */ date?: string; num?: string; /** přístroj (CCR kurzy) */ unit?: string; /** platnost do (YYYY-MM-DD) */ until?: string; /** fotka karty (data URL JPEG, výřez) */ photo?: string; /** zmenšený originál a výřez – pro pozdější úpravu */ photoSrc?: string; photoCrop?: Crop }
+/** Výřez fotky: střed výřezu v originále (0–1) a zvětšení proti „vyplnit rámeček“. */
+export interface Crop { cx: number; cy: number; z: number }
+export interface CvOpts { lang?: "cs" | "en"; bio?: boolean; certs?: string[]; photos?: boolean; nums?: boolean; ins?: boolean; insNum?: boolean; dives?: boolean; stats?: boolean; gear?: ("ccr" | "tech" | "rec")[]; ice?: boolean; photo?: boolean }
 export interface Profile {
-  photo?: string; name?: string; bio?: string; /** bio pro anglický životopis */ bioEn?: string; certs?: Cert[];
+  photo?: string; photoSrc?: string; photoCrop?: Crop; name?: string; bio?: string; /** bio pro anglický životopis */ bioEn?: string; certs?: Cert[];
   ins?: { provider?: string; num?: string; until?: string; phone?: string };
-  /** počet ponorů po stovkách (500 = „500+“) */ dives?: number;
+  /** (zastaralé, dev 1.51-dev.1) počet ponorů po stovkách */ dives?: number;
+  /** ponory před reLogem: celkem, z toho CCR, hodiny na CCR (volitelně) */ before?: { total?: number; ccr?: number; ccrH?: number };
+  /** zobrazení počtu ponorů: po stovkách („500+“) nebo přesně */ divesMode?: "100" | "exact";
   ice?: { name?: string; phone?: string };
   gear?: { ccr?: string; tech?: string; rec?: string };
   cv?: CvOpts;
@@ -29,6 +33,8 @@ export interface Profile {
 /** Profil poslaný jinému uživateli reLogu – bez čísel karet, fotek karet, pojištění a ICE. */
 export interface SharedProfile { name?: string; photo?: string; bio?: string; dives?: number; certs?: { agency: string; level: string }[]; at: number }
 export const PROFILE_BIO_MAX = 400;
+/** Počet ponorů pro zobrazení: po stovkách zaokrouhleno dolů („500+“), jinak přesně. */
+export const fmtDives = (n: number, mode?: "100" | "exact") => (mode !== "exact" && n >= 100 ? `${Math.floor(n / 100) * 100}+` : String(n));
 export const firstName = (n?: string) => (n || "").trim().split(/\s+/)[0] || "";
 export type Rating = "up" | "down" | "problem";
 export interface WeatherSnap { at: number; temp: number; wind: number; gust: number; cloud: number; pressure: number; precip: number; code: number }
