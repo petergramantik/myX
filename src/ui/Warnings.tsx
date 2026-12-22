@@ -8,6 +8,9 @@ import { isHiddenW } from "../core/tags";
 import { CellPrompt, useCells, useCo2 } from "./Cells";
 import { useBatteries } from "./Batteries";
 import { SetLink, fmtDate, go, num, useStore, type Screen } from "./common";
+import { expiring } from "./cv";
+import { LOC } from "../app/i18n";
+const fmtIso = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(LOC);
 
 type Level = "bad" | "warn" | "info";
 export interface WarnGroup { key: string; title: string; level: Level; items: { level: Level; text: string }[]; to?: Screen; prompts: ReturnType<typeof useCells>["prompts"] }
@@ -57,6 +60,8 @@ export function useWarnings() {
   for (const m of st.metas) if (m.h.serial !== lastSer) bySer.set(m.h.serial, [...(bySer.get(m.h.serial) || []), m]);
   for (const [ser, ms] of bySer) for (const a of alerts(ms.map((m) => m.h), localNow(), th, null, st.lb.settings.batSwap?.[String(ser)]).filter((a) => a.kind === "battery"))
     add("pc" + ser, `Baterie – ${compName(ser)}`, a.level, `${a.title}: ${a.text}`);
+  // N16: konec platnosti pojištění a certifikací (≤ 30 dní)
+  if (!st.guest) for (const x of expiring(st.lb.profile)) add("profile", "Profil", x.days < 0 ? "bad" : "warn", x.days < 0 ? `${x.what}: platnost skončila ${fmtIso(x.until)}.` : `${x.what}: platnost končí ${fmtIso(x.until)} (za ${x.days} ${x.days === 1 ? "den" : x.days >= 2 && x.days <= 4 ? "dny" : "dní"}).`, { t: "profile" });
   const list = [...groups.values()].sort((x, y) => RANK[x.level] - RANK[y.level]);
   return { list, count: list.length, worst: list[0]?.level ?? null };
 }

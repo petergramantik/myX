@@ -7,7 +7,7 @@ import { startI18n } from "./app/i18n";
 import { doBackup, hitOnce } from "./app/backup";
 import { gearOnboardSync, init, locate, peekPop, scheduleSync, syncNow, takeShared, toast } from "./app/store";
 
-import { back, go, onBeforePop, tab, useBackLayer, useScreen, useStore, type Screen } from "./ui/common";
+import { Avatar, back, go, onBeforePop, tab, useBackLayer, useScreen, useStore, type Screen } from "./ui/common";
 import { OverviewScreen } from "./ui/Overview";
 import { DiveScreen, DivesScreen } from "./ui/Dives";
 import { BuddiesScreen, BuddyScreen, SiteScreen, SitesScreen } from "./ui/Sites";
@@ -15,6 +15,9 @@ import { AboutScreen, SettingsScreen } from "./ui/Settings";
 import { DraftScreen } from "./ui/Draft";
 import { CellsScreen } from "./ui/Cells";
 import { BatteriesScreen } from "./ui/Batteries";
+import { ProfileScreen } from "./ui/Profile";
+import { firstName } from "./app/model";
+import { buddyPhoto, guestBuddy, ownLb } from "./app/store";
 import { closeGuest, closeTempOwn, openTempOwn, createDraft, localNow, moveDraft, guestIndexLoad, logName, myDisplayName, openGuest, ownerName, type GuestLog } from "./app/store";
 import { WarningsScreen, useWarnings } from "./ui/Warnings";
 import { Co2Screen } from "./ui/Cells";
@@ -53,11 +56,12 @@ function LogSwitch({ label }: { label: string }) {
   const [list, setList] = useState<{ log: GuestLog; n: number }[]>([]);
   useEffect(() => { if (open) guestIndexLoad().then((ix) => setList(ix.map((g) => ({ log: g.log, n: g.metas.length })))); }, [open, st.guestRev]);
   const myName = myDisplayName() || "Můj log";
-  const cur = st.guest ? logName(st.guest) : st.temp ? `${logName(st.temp)} (jako můj)` : myName;
+  const cur = st.guest ? (firstName(logName(st.guest)) || logName(st.guest)) : st.temp ? `${logName(st.temp)} (jako můj)` : myName;
+  const gb = st.guest ? guestBuddy(st.guest) : null;
   const isCur = (l: GuestLog) => !!st.guest && (st.guest.id === l.id || (l.logs || [l]).some((x) => x.id === st.guest!.id));
   return (
     <div className="logsw">
-      <h1 className="logsw-t" onClick={() => setOpen(!open)}>{label} · <span className="logsw-n">{cur}</span> <span className="logsw-a">{open ? "⌄" : "›"}</span></h1>
+      <h1 className="logsw-t" onClick={() => setOpen(!open)} title={label}><Avatar src={st.guest ? buddyPhoto(gb) : ownLb().profile?.photo} name={cur} /><span className="logsw-n">{cur}</span> <span className="logsw-a">{open ? "⌄" : "›"}</span></h1>
       {open && <>
         <div className="logsw-bg" onClick={() => setOpen(false)} />
         <div className="logsw-m">
@@ -95,6 +99,7 @@ function screenName(s: Screen, st: ReturnType<typeof useStore>): string {
     case "scrub": return "Scrubber";
     case "cmp": return "Porovnání";
     case "hub": return "B&L";
+    case "profile": return "B&L";
     case "gear": return "Výstroj";
   }
 }
@@ -119,11 +124,12 @@ function Body({ s }: { s: Screen }) {
     case "scrub": return <ScrubScreen focus={s.focus} />;
     case "cmp": return <CompareScreen id={s.id} other={s.other} />;
     case "hub": return <CompareHub sub={s.sub} who={s.who} />;
+    case "profile": return <ProfileScreen />;
     case "gear": return <GearScreen sub={s.sub} id={s.id} />;
   }
 }
 
-const isTab = (s: Screen) => s.t !== "warn" && (s.t === "sites" || s.t === "hub" || TABS.some(([t]) => t.t === s.t && !("site" in s && s.site) && !("buddy" in s && s.buddy)));
+const isTab = (s: Screen) => s.t !== "warn" && (s.t === "sites" || s.t === "hub" || s.t === "profile" || TABS.some(([t]) => t.t === s.t && !("site" in s && s.site) && !("buddy" in s && s.buddy)));
 
 // Zpět z ponoru parťáka (otevřeného z mého ponoru) zavře jeho log
 onBeforePop((from, to) => peekPop(from as { t: string; id?: string }, to as { t: string; id?: string }));
@@ -132,7 +138,7 @@ function App() {
   const s = useScreen();
   const st = useStore();
   // DB a Nastavení vždy s mými daty – otevřený cizí log se při vstupu zavře
-  useEffect(() => { if ((s.t === "settings" || s.t === "hub" || s.t === "gear") && st.guest) closeGuest(); }, [s.t]);
+  useEffect(() => { if ((s.t === "settings" || s.t === "hub" || s.t === "profile" || s.t === "gear") && st.guest) closeGuest(); }, [s.t]);
   // Výstroj: tlak on-board lahví z posledního ponoru
   useEffect(() => { if (st.ready) gearOnboardSync(); }, [st.ready, st.metas.length, Object.keys(st.lb.tanks || {}).length]);
   useEffect(() => { if (st.ready) hitOnce(); }, [st.ready]);
@@ -143,6 +149,7 @@ function App() {
       let msg = "";
       const r = await takeShared().catch((e: Error) => { msg = e?.message || ""; return null; });
       if (!r) { toast(`Sdílený soubor se nepodařilo načíst${msg ? `: ${msg}` : ""}`); return; }
+      if (r.profile !== undefined) { if (r.profile) go({ t: "buddy", id: r.profile }); return; }
       if (!r.log) { if (r.last) go({ t: "dive", id: r.last.id }); toast(r.own ? `Načten tvůj log: ${r.own} nových ponorů` : "Tvůj log je aktuální – žádné nové ponory"); return; }
       const who = logName(r.log);
       if (r.mine && r.last) { closeGuest(); go({ t: "cmp", id: r.mine.id, other: r.last.id }); toast(`Načten log: ${who} – porovnání s tvým ponorem`); }
@@ -182,7 +189,9 @@ function App() {
       <header className="top">
         {!isTab(s) ? <button className="back" onClick={back} aria-label="Zpět">‹</button> : <img className="logo" src="icons/icon-96.png" alt="reLog" />}
         {IS_DEV ? <span className="dev-badge" title="Dev verze – testovací, vlastní kopie dat, bez synchronizace">DEV</span> : <span className="dev-badge beta-badge" title="Testovací verze">BETA</span>}
-        {s.t === "home" || s.t === "dives" && !s.site && !s.buddy || s.t === "sites" || s.t === "buddies" ? <LogSwitch label={screenName(s, st)} /> : <h1>{title(s, st)}</h1>}
+        {s.t === "home" || s.t === "dives" && !s.site && !s.buddy || s.t === "sites" || s.t === "buddies" ? <LogSwitch label={screenName(s, st)} />
+          : isTab(s) ? <h1 className="logsw-t me-t" onClick={() => s.t !== "profile" && tab({ t: "profile" })}><Avatar src={st.lb.profile?.photo} name={myDisplayName() || "Já"} /><span className="logsw-n">{myDisplayName() || "Můj profil"}</span></h1>
+          : <h1>{title(s, st)}</h1>}
         <button className="warnbtn none helpbtn" onClick={() => (s.t === "help" ? back() : go({ t: "help" }))} aria-label="Nápověda">?</button>
         <button className={"warnbtn " + (w.worst || "none")} onClick={() => (s.t === "warn" ? back() : (setAnim("from-left"), go({ t: "warn" })))} aria-label="Varování">
           ⚠{w.count > 0 && <span>{w.count}</span>}
@@ -210,7 +219,7 @@ function App() {
       </main>
       <nav className="tabs-bottom">
         {TABS.map(([t, l, ic]) => (
-          <button key={l} className={s.t === t.t || (t.t === "dives" && s.t === "dive") || (t.t === "buddies" && ["buddy", "sites", "site", "hub", "cmp"].includes(s.t)) ? "on" : ""} onClick={() => tab(t)}>
+          <button key={l} className={s.t === t.t || (t.t === "dives" && s.t === "dive") || (t.t === "buddies" && ["buddy", "sites", "site", "hub", "cmp", "profile"].includes(s.t)) ? "on" : ""} onClick={() => tab(t)}>
             <span>{ic}</span>{l}
           </button>
         ))}

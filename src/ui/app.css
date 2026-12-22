@@ -753,3 +753,26 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .sc-h { display: flex; align-items: baseline; gap: 6px; }
 .sc-h .sc-low { margin-left: auto; color: var(--warn, #f5b942); font-size: 0.75em; font-weight: 700; text-transform: none; letter-spacing: 0; }
 .scrub .sorb { margin-top: 12px; border-top: 1px solid var(--line, #2a3a55); padding-top: 8px; }
+/* N16: profil */
+.logsw-t { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.avatar { border-radius: 50%; object-fit: cover; flex: none; display: inline-block; vertical-align: middle; }
+.avatar.ini { display: inline-flex; align-items: center; justify-content: center; background: var(--panel2); color: var(--accent); font-weight: 700; border: 1px solid var(--line, #24395c); }
+.prof-top { display: flex; gap: 14px; align-items: center; }
+.prof-top .pt-btns { display: flex; flex-direction: column; gap: 6px; }
+.prof textarea { width: 100%; min-height: 90px; box-sizing: border-box; font: inherit; }
+.prof label.fl { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; font-size: 13px; color: var(--muted); }
+.prof label.fl input, .prof label.fl select { font-size: 15px; }
+.prof .cnt { text-align: right; font-size: 11px; color: var(--muted); }
+.cert { border-top: 1px solid var(--line, #24395c); padding: 8px 0; }
+.cert-h { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.cert-h .ct { flex: 1; min-width: 0; }
+.cert-h .ct small { display: block; color: var(--muted); }
+.cert-thumb { width: 54px; height: 34px; object-fit: cover; border-radius: 4px; flex: none; }
+.cert-photo { max-width: 100%; border-radius: 8px; margin: 6px 0; }
+.cert .ord { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.cv-prev { width: 100%; border-radius: 6px; margin: 8px 0; box-shadow: 0 2px 10px rgba(0,0,0,.4); background: #fff; }
+.cv-opts label { display: flex; gap: 8px; align-items: center; margin: 5px 0; }
+.cv-opts .sub { margin-left: 26px; }
+.bud-photo { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.list-item.bud-li { display: flex; align-items: center; gap: 10px; }
+.bio { white-space: pre-wrap; }

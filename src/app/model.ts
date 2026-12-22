@@ -11,7 +11,25 @@ export interface SpInfo {
   visibility?: number; temps?: (number | null)[]; rating?: string; fetched: number;
 }
 export interface Site { id: string; name: string; lat?: number; lon?: number; spId?: number; sp?: SpInfo; note?: string; updated: number }
-export interface Buddy { id: string; name: string; note?: string; updated: number }
+export interface Buddy { id: string; name: string; note?: string; /** fotka, kterou jsem buddymu přiřadil (data URL, 256 px) */ photo?: string; /** profil, který mi buddy poslal (N16) */ shared?: SharedProfile; updated: number }
+
+// ---------- N16: profil a životopis
+export const CERT_AGENCIES = ["PADI", "SSI", "TDI", "IANTD", "GUE", "UTD", "ISE", "RAID", "ASTD", "CMAS", "NAUI", "BSAC"];
+export interface Cert { id: string; agency: string; level: string; /** YYYY-MM-DD */ date?: string; num?: string; /** přístroj (CCR kurzy) */ unit?: string; /** platnost do (YYYY-MM-DD) */ until?: string; /** fotka karty (data URL JPEG) */ photo?: string }
+export interface CvOpts { lang?: "cs" | "en"; certs?: string[]; photos?: boolean; nums?: boolean; ins?: boolean; insNum?: boolean; dives?: boolean; stats?: boolean; gear?: ("ccr" | "tech" | "rec")[]; ice?: boolean; photo?: boolean }
+export interface Profile {
+  photo?: string; name?: string; bio?: string; /** bio pro anglický životopis */ bioEn?: string; certs?: Cert[];
+  ins?: { provider?: string; num?: string; until?: string; phone?: string };
+  /** počet ponorů po stovkách (500 = „500+“) */ dives?: number;
+  ice?: { name?: string; phone?: string };
+  gear?: { ccr?: string; tech?: string; rec?: string };
+  cv?: CvOpts;
+  updated: number;
+}
+/** Profil poslaný jinému uživateli reLogu – bez čísel karet, fotek karet, pojištění a ICE. */
+export interface SharedProfile { name?: string; photo?: string; bio?: string; dives?: number; certs?: { agency: string; level: string }[]; at: number }
+export const PROFILE_BIO_MAX = 400;
+export const firstName = (n?: string) => (n || "").trim().split(/\s+/)[0] || "";
 export type Rating = "up" | "down" | "problem";
 export interface WeatherSnap { at: number; temp: number; wind: number; gust: number; cloud: number; pressure: number; precip: number; code: number }
 /** Externí lahev připojená během ponoru (Petrel její tlak neměří). */
@@ -86,6 +104,7 @@ export interface Logbook {
   aliases?: Record<string, Alias>;     // jméno buddyho/lokality z cizího logu → můj záznam
   tanks?: Record<string, GearTank>;    // Výstroj: moje lahve
   regs?: Record<string, GearReg>;      // Výstroj: moje sestavy (automatiky)
+  profile?: Profile;                   // N16: můj profil (B&L → Profil)
 }
 
 /** Lahev ve Výstroji. Dvojče = 2 ocelové lahve (objem jedné × 2) jako jedna lahev. */
@@ -254,6 +273,7 @@ export function mergeLogbooks(a: Logbook, b: Logbook): Logbook {
     tanks: mergeMap(a.tanks || {}, b.tanks || {}, deleted),
     regs: mergeMap(a.regs || {}, b.regs || {}, deleted),
     deleted,
+    ...(a.profile || b.profile ? { profile: (b.profile?.updated || 0) > (a.profile?.updated || 0) ? b.profile : a.profile } : {}),
     settings: fixSettings((b.settings?.updated || 0) > a.settings.updated
       ? { ...a.settings, ...b.settings, th: { ...DEFAULT_ALL_TH, ...b.settings.th } }
       : { ...a.settings, th: { ...DEFAULT_ALL_TH, ...a.settings.th } }),

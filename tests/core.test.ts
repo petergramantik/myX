@@ -6,7 +6,7 @@ import { co2VsBatch, scrubBatches, scrubState } from "../src/core/scrubber";
 import { applyOcMistake, ocSegments } from "../src/core/ocswitch";
 import { diveStats, diffRows, conclusion, conclusionSections, groupConclusion, multiRows } from "../src/core/compare";
 import { gasDensity } from "../src/core/effort";
-import { mergeLogbooks, emptyLogbook, aliasKey, co2RecalAfter } from "../src/app/model";
+import { mergeLogbooks, emptyLogbook, aliasKey, co2RecalAfter, firstName } from "../src/app/model";
 import { detectCellEvents, cellStatus, cellDiveWarnings, DEFAULT_CELL_TH, type CellDive } from "../src/core/cells";
 import { gzipSync } from "zlib";
 
@@ -859,6 +859,16 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   const c = sorbStock([{ at: 10, kg: 30, kind: "set", ref: 10 }, { at: 260, kg: 6, kind: "set", ref: 200 }], fills, 3.3)!;
   ok(c.kg === -0.6 && c.left === 0 && c.low, "zásoba: platí poslední zadaný stav; nedostatek = 0 výměn");
   ok(sorbStock([], fills, 3.3) === null && sorbStock([{ at: 1, kg: 5, kind: "set" }], fills, 0) === null, "zásoba: bez stavu nebo velikosti náplně nic");
+}
+
+// N16: profil – sloučení podle času změny, starý logbook bez profilu
+{
+  const a = emptyLogbook(), b = emptyLogbook();
+  a.profile = { name: "Starý", updated: 10 }; b.profile = { name: "Nový", updated: 20 };
+  ok(mergeLogbooks(a, b).profile?.name === "Nový" && mergeLogbooks(b, a).profile?.name === "Nový", "N16: novější profil vyhraje");
+  ok(mergeLogbooks(emptyLogbook(), b).profile?.name === "Nový" && mergeLogbooks(a, emptyLogbook()).profile?.name === "Starý", "N16: profil z jedné strany zůstane");
+  ok(!("profile" in mergeLogbooks(emptyLogbook(), emptyLogbook())), "N16: bez profilu se pole nepřidá");
+  ok(firstName("  Peter Gramantik ") === "Peter" && firstName(undefined) === "", "N16: křestní jméno");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

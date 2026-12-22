@@ -1,9 +1,16 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.50.3";
+export const APP_VERSION = "1.51-dev.1";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51-dev.1", date: "2026-12-22", title: "Profil a potápěčský životopis", items: [
+    "Profil (N16): nová podkarta B&L → Profil – fotka, jméno, bio, certifikace s fotkami karet (agentury včetně ASTD), pojištění, počet ponorů po stovkách, kontakt pro případ nouze a výstroj.",
+    "Záhlaví: místo názvu karty malá profilová fotka a křestní jméno; v cizím logu fotka a jméno buddyho.",
+    "Životopis na 1 × A4 česky nebo anglicky: výběr certifikací (první tři zaškrtnuté), fotky karet, pojištění, počet ponorů, statistiky z reLogu, výstroj a kontakt pro případ nouze; sdílení jako obrázek nebo tisk / PDF.",
+    "Varování měsíc před koncem platnosti pojištění a certifikací.",
+    "Fotka u buddyho a sdílení profilu do reLogu – při jiné přiřazené fotce se reLog zeptá, kterou zachovat.",
+  ] },
   { version: "1.50.3", date: "2026-12-22", title: "Zvýraznění položky legendy", items: [
     "Legenda grafu: položka, u které se ukazuje maximum nebo minimum, má zvýrazněný rámeček (A137).",
   ] },

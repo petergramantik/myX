@@ -185,7 +185,7 @@ export function MyLogCard() {
   return (
     <section className="card logtile mine">
       <div className="lt-h"><b>Můj log</b><span className="pill info">můj</span></div>
-      <label className="lt-name">Moje jméno (místo „Já“)<input defaultValue={st.lb.settings.myName || ""} placeholder="např. Peter" onBlur={(e) => saveSettings({ myName: e.target.value.trim() || undefined })} /></label>
+      <p className="note">Jméno a fotku nastavíš v <a onClick={() => tab({ t: "profile" })}>{"B&L → Profil ›"}</a></p>
       <div className="small muted">{all.length} ponorů{all.length ? ` · ${fmtDate(from)} – ${fmtDate(to)}` : ""} · {common} společných s ostatními</div>
       {cs.map((c) => {
         const ser = parseInt(c.serial, 16), ms = all.filter((m) => m.h.serial === ser), tb = typeBreakdown(ms);

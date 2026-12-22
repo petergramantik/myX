@@ -1,10 +1,12 @@
 import { dur } from "../core/analysis";
 import { ask, askText } from "../app/dialog";
 import { useEffect, useState } from "react";
-import { ME, myNum, adoptForeign, aliasesFor, logName, removeAlias, ownMetas, clockDrift, foreignNames, getState, guestLogs, mergeInto, openGuest, ownLb, remove, toast, upsertBuddy, upsertSite, locate, type GuestLog } from "../app/store";
-import { distKm, norm, siteCoords } from "../app/model";
+import { ME, myNum, adoptForeign, aliasesFor, logName, removeAlias, ownMetas, clockDrift, foreignNames, getState, guestLogs, mergeInto, buddyPhoto, openGuest, ownLb, remove, toast, upsertBuddy, upsertSite, locate, type GuestLog } from "../app/store";
+import { distKm, norm, siteCoords, type Buddy } from "../app/model";
+import { pickImage, squareJpeg } from "../app/photo";
+import { LOC } from "../app/i18n";
 import { loadSpDetail, loadSpList, parseSpRef, searchSp, spUrl, type SpListItem } from "../app/sp";
-import { BLSwitch, Card, ClearInput, KV, Picker, back, fmtDate, go, num, tab, useStore } from "./common";
+import { Avatar, BLSwitch, Card, ClearInput, KV, Picker, back, fmtDate, go, num, tab, useStore } from "./common";
 import { WeatherCard } from "./Weather";
 import { fmtQ, uD } from "../core/units";
 
@@ -264,7 +266,8 @@ function OwnBuddies() {
     <div className="screen">
       <BLSwitch on="buddies" />
       {list.map((b) => (
-        <div key={b.id} className="list-item" onClick={() => go({ t: "buddy", id: b.id })}>
+        <div key={b.id} className="list-item bud-li" onClick={() => go({ t: "buddy", id: b.id })}>
+          {buddyPhoto(b) && <Avatar src={buddyPhoto(b)} name={b.name} size={34} />}
           <div className="li-main"><b>{b.name}</b><small>{counts[b.id] ? `${counts[b.id].n} ponorů · naposledy ${fmtDate(counts[b.id].last)}` : "bez ponorů"}</small></div>
         </div>
       ))}
@@ -383,6 +386,7 @@ export function BuddyScreen({ id }: { id: string }) {
   return (
     <div className="screen">
       <Card title="Buddy">
+        <BuddyPhoto b={b} />
         <div className="row">
           <input value={name} onChange={(e) => setName(e.target.value)} />
           <button className="btn" disabled={!name.trim() || name === b.name} onClick={() => upsertBuddy({ ...b, name: name.trim() })}>Uložit</button>
@@ -395,11 +399,44 @@ export function BuddyScreen({ id }: { id: string }) {
           ["Lokality", Object.entries(sites).sort((a, c) => c[1] - a[1]).map(([s, n]) => `${getState().lb.sites[s]?.name} (${n})`).join(", ") || "–"],
         ]} />
       </Card>
+      {b.shared && <SharedProfileCard b={b} />}
       <AliasCard kind="buddy" id={id} />
       <Card title="Úpravy">
         <MergeRow items={Object.values(my.lb.buddies).filter((x) => x.id !== id)} current={b.name} onMerge={async (into, nm) => { await mergeInto("buddy", id, into, nm); back(); toast("Sloučeno"); }} />
         <button className="btn danger" onClick={async () => { if (await ask(`Smazat parťáka „${b.name}“?`)) { await remove("buddy", id); back(); } }}>Smazat</button>
       </Card>
     </div>
+  );
+}
+
+/** N16: fotka buddyho – moje přiřazená, jinak z jeho sdíleného profilu. */
+function BuddyPhoto({ b }: { b: Buddy }) {
+  const ph = buddyPhoto(b);
+  const pick = async () => { const f = await pickImage(); if (!f) return; try { await upsertBuddy({ ...b, photo: await squareJpeg(f) }); } catch (e) { toast((e as Error).message); } };
+  return (
+    <div className="bud-photo">
+      <Avatar src={ph} name={b.name} size={64} onClick={pick} />
+      <div className="pt-btns">
+        <button className="btn" onClick={pick}>{b.photo ? "Změnit fotku…" : "Přiřadit fotku…"}</button>
+        {b.photo && <button className="btn ghost" onClick={() => upsertBuddy({ ...b, photo: undefined })}>{b.shared?.photo ? "Použít fotku z jeho profilu" : "Odebrat fotku"}</button>}
+      </div>
+    </div>
+  );
+}
+
+/** N16: profil, který buddy poslal ze svého reLogu. */
+function SharedProfileCard({ b }: { b: Buddy }) {
+  const p = b.shared!;
+  return (
+    <Card title="Jeho profil">
+      {p.name && p.name !== b.name && <p><b>{p.name}</b></p>}
+      {p.bio && <p className="bio">{p.bio}</p>}
+      <KV rows={[
+        ...(p.dives ? [["Ponorů", `${p.dives}+`] as [string, string]] : []),
+        ...(p.certs?.length ? [["Certifikace", p.certs.map((c) => `${c.agency} ${c.level}`).join(", ")] as [string, string]] : []),
+        ["Poslán", new Date(p.at).toLocaleDateString(LOC)],
+      ]} />
+      <button className="btn ghost" onClick={async () => { if (await ask(`Odebrat profil od ${b.name}?`)) upsertBuddy({ ...b, shared: undefined }); }}>Odebrat profil</button>
+    </Card>
   );
 }

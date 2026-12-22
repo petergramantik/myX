@@ -9,7 +9,7 @@ export const useStore = (): State => useSyncExternalStore(subscribe, getState);
 export type Screen =
   | { t: "home" } | { t: "dives"; site?: string; buddy?: string } | { t: "dive"; id: string }
   | { t: "sites" } | { t: "site"; id: string; /** doplnit polohu (z detailu ponoru) */ fix?: boolean } | { t: "buddies" } | { t: "buddy"; id: string }
-  | { t: "settings"; focus?: string } | { t: "about" } | { t: "draft"; id: string } | { t: "cells"; pos?: number; install?: string } | { t: "bats"; pos?: number } | { t: "warn" } | { t: "help" } | { t: "co2" } | { t: "scrub"; focus?: string } | { t: "cmp"; id: string; other: string } | { t: "hub"; sub?: "cmp" | "db"; who?: string } | { t: "gear"; sub?: "home" | "tanks" | "regs"; id?: string };
+  | { t: "settings"; focus?: string } | { t: "about" } | { t: "draft"; id: string } | { t: "cells"; pos?: number; install?: string } | { t: "bats"; pos?: number } | { t: "warn" } | { t: "help" } | { t: "co2" } | { t: "scrub"; focus?: string } | { t: "cmp"; id: string; other: string } | { t: "hub"; sub?: "cmp" | "db"; who?: string } | { t: "profile" } | { t: "gear"; sub?: "home" | "tanks" | "regs"; id?: string };
 
 let stack: Screen[] = [{ t: "home" }];
 const navSubs = new Set<() => void>();
@@ -92,9 +92,17 @@ export function Card({ title, children, right, id, onTitle }: { title?: string; 
 }
 
 /** Přepínač podkaret B&L (Buddy | Lokality | DB). */
-export function BLSwitch({ on }: { on: "buddies" | "sites" | "hub" }) {
+/** Kulatá profilová fotka; bez fotky kolečko s iniciálou. */
+export function Avatar({ src, name, size = 28, onClick }: { src?: string; name?: string; size?: number; onClick?: () => void }) {
+  const st = { width: size, height: size, fontSize: Math.round(size * 0.45) };
+  return src ? <img className="avatar" src={src} alt="" style={st} onClick={onClick} />
+    : <span className="avatar ini" style={st} onClick={onClick}>{(name || "?").trim().charAt(0).toUpperCase() || "?"}</span>;
+}
+
+export function BLSwitch({ on }: { on: "profile" | "buddies" | "sites" | "hub" }) {
   return (
     <div className="seg bl">
+      <button className={on === "profile" ? "on" : ""} onClick={() => tab({ t: "profile" })}>Profil</button>
       <button className={on === "buddies" ? "on" : ""} onClick={() => tab({ t: "buddies" })}>Buddy</button>
       <button className={on === "sites" ? "on" : ""} onClick={() => tab({ t: "sites" })}>Lokality</button>
       <button className={on === "hub" ? "on" : ""} onClick={() => tab({ t: "hub" })}>DB</button>

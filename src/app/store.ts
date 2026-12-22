@@ -14,7 +14,7 @@ import { applyOcMistake, ocSegments } from "../core/ocswitch";
 import { RIGS, defaultRig, diveType, isSupported, rigsForMode, type Rig } from "../core/rig";
 import { isCC } from "../core/rig";
 import { dropOrphanOnboard, gearOnboardApply, gearRecompute, rbNextName, type RbRole } from "./gearSync";
-import { aliasKey, cleanForeign, emptyLogbook, fillNote, resetLogbook, mergeLogbooks, uid, distKm, siteCoords, norm, META_V, type Alias, type GearTank, type GearReg, type Computer, type Logbook, type Meta, type Site, type Buddy, type DiveNote, type Draft, type Cell, type Battery, type WeatherSnap } from "./model";
+import { aliasKey, cleanForeign, emptyLogbook, fillNote, resetLogbook, mergeLogbooks, uid, distKm, siteCoords, norm, META_V, firstName, type Profile, type SharedProfile, type Alias, type GearTank, type GearReg, type Computer, type Logbook, type Meta, type Site, type Buddy, type DiveNote, type Draft, type Cell, type Battery, type WeatherSnap } from "./model";
 import { syncKey, workerUrl } from "./config";
 
 export interface Pos { lat: number; lon: number; acc: number; at: number }
@@ -349,10 +349,11 @@ export function ownComputers(): { serial: string; model: string; count: number; 
  * Import exportu Shearwater Cloud. K mým ponorům jdou jen ponory mých počítačů (při úplně prvním importu počítač
  * s nejvíc ponory); každý jiný počítač se načte jako samostatný cizí log jen pro čtení. Logy se nikdy nekombinují.
  */
-export async function importAny(file: File): Promise<{ own: number; guests: GuestLog[] }> {
+export async function importAny(file: File): Promise<{ own: number; guests: GuestLog[]; /** načtený profil buddyho (id buddyho, null = zrušeno) */ profile?: string | null }> {
   if (st.guest) closeGuest();
   const buf = new Uint8Array(await file.arrayBuffer());
   if (buf[0] === 0x7b && new TextDecoder().decode(buf.subarray(0, 12)).includes("myxbt")) return importBtFile(buf);
+  if (buf[0] === 0x7b && new TextDecoder().decode(buf.subarray(0, 20)).includes("relogProfile")) { const id = await importProfile(buf); return { own: 0, guests: [], profile: id }; }
   // SQLite databáze začíná „SQLite format 3“ – jiný soubor (fotka, záloha .json…) odmítnout srozumitelně
   if (new TextDecoder().decode(buf.subarray(0, 15)) !== "SQLite format 3") throw new Error("Soubor není databáze Shearwater (.db). V Shearwater Cloudu: Profil → Možnosti → Export (*.db).");
   const raws = readAny(buf);
@@ -906,7 +907,7 @@ export async function buddyDivesFor(m: Meta): Promise<{ log: GuestLog; meta: Met
 }
 /** Jméno cizího logu pro zobrazení: majitel, jinak model počítače (bez sériového čísla). */
 /** Moje jméno (Nastavení → Sdílení), i když je otevřený cizí log. */
-export const myDisplayName = (): string | undefined => ownLb().settings.myName;
+export const myDisplayName = (): string | undefined => ownLb().settings.myName || firstName(ownLb().profile?.name) || undefined;
 export const logName = (log: GuestLog): string => ownerName(log) || log.model || "Cizí log";
 export const ownerName = (log: GuestLog): string | null => {
   // majitel je v mém logbooku – i když je cizí log otevřený „jako můj“ (dev)
@@ -1029,7 +1030,7 @@ export async function askSameOwner(logs: GuestLog[]) {
   toast(`Počítače spojeny pod majitele ${name.trim()}`);
 }
 
-export async function takeShared(): Promise<{ log: GuestLog | null; last: Meta | null; mine: Meta | null; own: number } | null> {
+export async function takeShared(): Promise<{ log: GuestLog | null; last: Meta | null; mine: Meta | null; own: number; profile?: string | null } | null> {
   if (!("caches" in self)) return null;
   const c = await caches.open("myx-share");
   const r = await c.match("shared.db");
@@ -1038,6 +1039,7 @@ export async function takeShared(): Promise<{ log: GuestLog | null; last: Meta |
   const name = decodeURIComponent(r.headers.get("X-Name") || "sdileny.db");
   const file = new File([await r.blob()], name);
   const res = await importAny(file);
+  if (res.profile !== undefined) return { log: null, last: null, mine: null, own: 0, profile: res.profile };
   const log = res.guests[0] || null;
   if (res.guests.length > 1) await askSameOwner(res.guests);
   if (!log) return { log: null, last: [...st.metas].sort((a, b) => b.start - a.start)[0] || null, mine: null, own: res.own };
@@ -1714,4 +1716,49 @@ export async function wipeLocal() {
   await db.clearAll();
   diveCache.clear();
   set({ metas: [], hidden: [], lb: emptyLogbook() });
+}
+
+// ---------- N16: profil
+/** Uloží změnu mého profilu (B&L → Profil). */
+export async function saveProfile(p: Partial<Profile>) {
+  const lb = structuredClone(ownLb());
+  lb.profile = { ...(lb.profile || { updated: 0 }), ...p, updated: Date.now() };
+  await saveOwnLb(lb);
+}
+/** Buddy, kterému patří cizí log (podle přiřazeného počítače). */
+export function guestBuddy(log: GuestLog | null): Buddy | null {
+  const lb = ownLb(), c = log?.serial ? lb.computers?.[log.serial] : undefined;
+  return (c?.buddyId && lb.buddies[c.buddyId]) || null;
+}
+/** Fotka buddyho: moje přiřazená, jinak z jeho sdíleného profilu. */
+export const buddyPhoto = (b?: Buddy | null): string | undefined => b?.photo || b?.shared?.photo;
+/** Soubor s mým profilem pro jiného uživatele reLogu (bez čísel karet, fotek karet, pojištění a ICE). */
+export function sharedProfileJson(): string {
+  const p = ownLb().profile || { updated: 0 };
+  const sp: SharedProfile = { name: p.name || myDisplayName(), photo: p.photo, bio: p.bio, dives: p.dives, certs: (p.certs || []).map((c) => ({ agency: c.agency, level: c.level })), at: Date.now() };
+  return JSON.stringify({ relogProfile: 1, ...sp });
+}
+/** Načte profil od buddyho: zeptá se, komu patří, a u fotky, kterou zachovat. Vrací id buddyho (null = zrušeno). */
+async function importProfile(buf: Uint8Array): Promise<string | null> {
+  let j: SharedProfile & { relogProfile?: number };
+  try { j = JSON.parse(new TextDecoder().decode(buf)); } catch { throw new Error("Poškozený soubor profilu"); }
+  const sp: SharedProfile = { name: j.name?.slice(0, 80), photo: typeof j.photo === "string" && j.photo.startsWith("data:image/") ? j.photo : undefined, bio: j.bio?.slice(0, 600), dives: typeof j.dives === "number" ? j.dives : undefined, certs: Array.isArray(j.certs) ? j.certs.slice(0, 40).map((c) => ({ agency: String(c.agency || "").slice(0, 40), level: String(c.level || "").slice(0, 80) })) : undefined, at: j.at || Date.now() };
+  const lb = ownLb(), who = sp.name || "bez jména";
+  const buds = Object.values(lb.buddies).sort((a, b) => a.name.localeCompare(b.name));
+  const match = buds.find((b) => norm(b.name) === norm(sp.name || "")) || buds.find((b) => firstName(b.name) && norm(firstName(b.name)) === norm(firstName(sp.name)));
+  const k = await choose(`Profil od ${who} – ke kterému buddymu ho uložit?`, [
+    ...(match ? [{ key: match.id, label: match.name, primary: true }] : []),
+    { key: "_new", label: `Nový buddy: ${who}`, primary: !match },
+    ...buds.filter((b) => b !== match).map((b) => ({ key: b.id, label: b.name })),
+  ]);
+  if (!k) return null;
+  const cur = k === "_new" ? null : lb.buddies[k];
+  let photo = cur?.photo;
+  if (sp.photo && cur?.photo && cur.photo !== sp.photo) {
+    const c = await choose(`${cur.name} má u tebe vlastní fotku. Kterou zachovat?`, [{ key: "mine", label: "Moji přiřazenou", primary: true }, { key: "theirs", label: "Fotku z jeho profilu" }]);
+    if (c === "theirs") photo = undefined;
+  } else if (sp.photo) photo = undefined; // bez vlastní fotky se ukáže fotka z profilu
+  const b = await upsertBuddy({ ...(cur || {}), id: cur?.id, name: cur?.name || sp.name || "Buddy", photo, shared: sp });
+  toast(`Profil uložen u buddyho ${b.name}`);
+  return b.id;
 }
