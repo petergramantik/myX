@@ -7,7 +7,8 @@ import { isCC } from "../core/rig";
 import { useEffect, useRef, useState } from "react";
 import { alerts, scrubberInfo } from "../core/analysis";
 import { PinIcon } from "./NoteEditor";
-import { compName, computerCfg, rigInfo, createDraft, importDb, localNow, locate, nearestSite, toast, upsertSite } from "../app/store";
+import { compName, computerCfg, rigInfo, createDraft, importDb, loadDive, localNow, locate, nearestSite, toast, upsertSite } from "../app/store";
+import { tissueSummary } from "../core/tissues";
 import { AlertBox, Card, RATING, Tiles, fmtDate, fmtDateTime, go, hm, num, useStore } from "./common";
 import { CellTiles, useCells } from "./Cells";
 import { gasUseOf, hasExt, suitUseOf } from "./Dives";
@@ -232,6 +233,7 @@ export function OverviewScreen() {
             ["Max. CO₂", last.sum.co2Max != null ? `${num(last.sum.co2Max, 2)} mbar` : "–"],
             ["Baterie", <BatteryMini />],
           ]} />
+          <TissueEq m={last} />
         </Card>
       ) : (
         <Card title="Začni importem">
@@ -339,4 +341,23 @@ function NewSiteHere({ lat, lon }: { lat: number; lon: number }) {
       <button className="btn" disabled={!name.trim()} onClick={async () => { const s = await upsertSite({ name: name.trim(), lat, lon }); setName(""); go({ t: "site", id: s.id }); }}>Uložit</button>
     </div>
   );
+}
+
+/** A177: odpočet do rovnováhy tkání s hladinou po posledním ponoru (odhad modelu, P). */
+function TissueEq({ m }: { m: Meta }) {
+  const [eqMin, setEqMin] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    let on = true;
+    loadDive(m.id).then((d) => { const s = tissueSummary(d); if (on) setEqMin(s ? s.end.eqMin : null); }).catch(() => {});
+    const iv = setInterval(() => tick((x) => x + 1), 60000);
+    return () => { on = false; clearInterval(iv); };
+  }, [m.id]);
+  if (eqMin == null) return null;
+  // konec ponoru: čas počítače uložený jako UTC → skutečný okamžik v pásmu telefonu
+  const e = new Date((m.start + m.h.diveTimeS) * 1000);
+  const endMs = new Date(e.getUTCFullYear(), e.getUTCMonth(), e.getUTCDate(), e.getUTCHours(), e.getUTCMinutes(), e.getUTCSeconds()).getTime();
+  const left = Math.round((endMs + eqMin * 60000 - Date.now()) / 60000);
+  if (left <= 0) return null;
+  return <p className="small muted tis-eq">Tkáně v rovnováze s hladinou za {left >= 60 ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, "0")} min` : `${left} min`} (odhad modelu, P)</p>;
 }

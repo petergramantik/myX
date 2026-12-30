@@ -385,30 +385,37 @@ function LgMark({ c }: { c: string }) {
 const viridis = ["#440154", "#482878", "#3e4989", "#31688e", "#26828e", "#1f9e89", "#35b779", "#6ece58", "#b5de2b", "#fde725"];
 const col = (f: number) => viridis[Math.max(0, Math.min(9, Math.round(f * 9)))];
 
-export function TissueMap({ snaps, end }: { snaps: { t: number; v: number[] }[]; end: number }) {
+/** Mapa tkání: řádky = 16 tkání (1 nejrychlejší), sloupce = čas, barva = hodnota. scale = pevná škála (jinak min–max),
+ *  tip = text po klepnutí, lead = vedoucí tkáň v čase (zvýrazněná, A176). */
+export function TissueMap({ snaps, end, scale, tip: tipOf, lead, legend }: { snaps: { t: number; v: number[] }[]; end: number; scale?: [number, number]; tip?: (si: number, i: number) => string; lead?: number[]; legend?: string }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<string | null>(null);
   if (!snaps.length) return <div className="chart-empty">Bez snímků tkání</div>;
   const all = snaps.flatMap((s) => s.v);
-  const lo = Math.min(...all), hi = Math.max(...all);
+  const [lo, hi] = scale ?? [Math.min(...all), Math.max(...all)];
   const m = { l: 22, r: 6 }, rowH = 10, H = 16 * rowH + 18;
   const X = (t: number) => m.l + (t / (end || 1)) * (W - m.l - m.r);
+  const txt = (si: number, i: number) => (tipOf ? tipOf(si, i) : `Kompartment ${i + 1}, čas ${fmtTime(snaps[si].t)}: ${snaps[si].v[i].toFixed(3)} bar`);
   return (
     <div className="chart" ref={ref}>
       <svg width={W} height={H} onPointerLeave={() => setTip(null)}>
         {snaps.map((s, si) => {
           const x0 = X(s.t), x1 = si < snaps.length - 1 ? X(snaps[si + 1].t) : W - m.r;
           return s.v.map((v, i) => (
-            <rect key={si + "-" + i} x={x0} y={i * rowH} width={Math.max(1, x1 - x0)} height={rowH - 1} fill={col((v - lo) / (hi - lo || 1))}
-              onPointerDown={() => setTip(`Kompartment ${i + 1}, čas ${fmtTime(s.t)}: ${v.toFixed(3)} bar`)}
-              onPointerEnter={() => setTip(`Kompartment ${i + 1}, čas ${fmtTime(s.t)}: ${v.toFixed(3)} bar`)} />
+            <rect key={si + "-" + i} x={x0} y={i * rowH} width={Math.max(1, x1 - x0)} height={rowH - 1} fill={col(Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1))))}
+              onPointerDown={() => setTip(txt(si, i))} onPointerEnter={() => setTip(txt(si, i))} />
           ));
+        })}
+        {lead && snaps.map((s, si) => {
+          const c = lead[si]; if (!c) return null;
+          const x0 = X(s.t), x1 = si < snaps.length - 1 ? X(snaps[si + 1].t) : W - m.r;
+          return <rect key={"ld" + si} x={x0} y={(c - 1) * rowH + 3} width={Math.max(1, x1 - x0)} height={3} fill="#ffffff" opacity={0.85} pointerEvents="none" />;
         })}
         <text x={m.l - 4} y={rowH - 1} textAnchor="end">1</text>
         <text x={m.l - 4} y={16 * rowH - 1} textAnchor="end">16</text>
         {ticks(0, end / 60, Math.max(2, Math.floor(W / 70))).map((v) => <text key={v} x={X(v * 60)} y={H - 4} textAnchor="middle">{Math.round(v)}′</text>)}
       </svg>
-      <div className="note">{tip || `Klepni na políčko. Škála ${lo.toFixed(2)} bar (tmavá) až ${hi.toFixed(2)} bar (žlutá).`}</div>
+      <div className="note">{tip || legend || `Klepni na políčko. Škála ${lo.toFixed(2)} bar (tmavá) až ${hi.toFixed(2)} bar (žlutá).`}</div>
     </div>
   );
 }

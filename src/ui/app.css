@@ -826,3 +826,10 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .bo-gases span { display: inline-flex; align-items: center; gap: 5px; }
 .bo-gases i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .bo-detail summary { cursor: pointer; color: var(--accent, #4fc3f7); font-size: 14px; margin: 6px 0; }
+/* A175–A180: nasycení tkání */
+.tis-sum p { font-size: 14px; margin: 6px 0; }
+.tis-stops { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 6px; font-size: 13px; }
+.tis-stop { display: grid; grid-template-columns: 56px 1fr 96px; gap: 8px; align-items: center; }
+.tis-stop .bar { height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden; }
+.tis-stop .bar i { display: block; height: 100%; background: #4fc3f7; border-radius: 4px; }
+.tis-stop span:last-child { color: var(--muted); text-align: right; }

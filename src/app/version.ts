@@ -1,9 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.8";
+export const APP_VERSION = "1.51.9";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.9", date: "2026-12-30", title: "Nasycení tkání: jeden graf, přesycení a co z něj plyne", items: [
+    "Jeden graf Nasycení tkání s přepínačem Celkem / N₂ / He a společnou škálou; tkáně mezi snímky Petrelu dopočítané ze skutečného pO₂ (A175).",
+    "Pohled Přesycení: jak blízko povolené meze je každá tkáň, zvýrazněná vedoucí tkáň (A176).",
+    "Pod grafem: stav při vynoření a odhad, za jak dlouho budou tkáně v rovnováze s hladinou (na Přehledu odpočet), zbytková zátěž na začátku opakovaného ponoru, kdo určoval strop a kde se zátěž snižovala (A177–A180).",
+  ] },
   { version: "1.51.8", date: "2026-12-30", title: "Graf teploty a baterie, bailout „Výstup v čase“", items: [
     "Teplota a baterie: vyhlazené čáry bez poskakování na poslední číslici (přesné hodnoty v popisku posuvníku), osa baterie aspoň 0,2 V s hranicí slabé baterie, souhrnný řádek pod grafem (A173).",
     "Bailout: pohled „Výstup v čase“ místo „Podle hloubky“ – profil ponoru a z okamžiku problému promítnutý výstup na hladinu obarvený plynem, s litry po plynech; přepínače Potřeba / Výstup v čase a Praktický / Krizový (A174).",
