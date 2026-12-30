@@ -1,9 +1,13 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.7";
+export const APP_VERSION = "1.51.8";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.8", date: "2026-12-30", title: "Graf teploty a baterie, bailout „Výstup v čase“", items: [
+    "Teplota a baterie: vyhlazené čáry bez poskakování na poslední číslici (přesné hodnoty v popisku posuvníku), osa baterie aspoň 0,2 V s hranicí slabé baterie, souhrnný řádek pod grafem (A173).",
+    "Bailout: pohled „Výstup v čase“ místo „Podle hloubky“ – profil ponoru a z okamžiku problému promítnutý výstup na hladinu obarvený plynem, s litry po plynech; přepínače Potřeba / Výstup v čase a Praktický / Krizový (A174).",
+  ] },
   { version: "1.51.7", date: "2026-12-30", title: "Rychlá volba grafu", items: [
     "Grafy ponoru: řádek štítků pro skok na graf – zůstává nahoře, zvýrazní graf na obrazovce, tečka u grafu s upozorněním; při přechodu na sousední ponor zůstaneš na stejném grafu (A172).",
   ] },

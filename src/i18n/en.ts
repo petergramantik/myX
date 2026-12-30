@@ -1,6 +1,17 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Výstup": "Ascent",
+"min · potřeba": "min · need",
+"· chybí": "· short by",
+"Potřeba v čase": "Need over time",
+"Výstup v čase": "Ascent over time",
+"Podrobně": "Details",
+"Hranice slabé baterie": "Low battery limit",
+"Teplota (záznam)": "Temperature (log)",
+"Baterie (záznam)": "Battery (log)",
+"Šedě profil ponoru, oranžová tečka = okamžik problému. Od ní barevně výstup na hladinu podle tvého výstupového profilu – barva = plyn, který by se v úseku dýchal, červeně čárkovaně = plyn by došel nebo tu žádný nejde dýchat. Sloupce vpravo = hloubky, kde je který plyn dýchatelný (číslo = % O₂). Posuvníkem zvolíš okamžik problému.": "Grey = dive profile, orange dot = moment of the problem. From it, in colour, the ascent to the surface by your ascent profile – colour = gas breathed in that segment, red dashed = the gas would run out or none can be breathed here. Columns on the right = depths where each gas is breathable (number = % O₂). Choose the moment of the problem with the slider.",
+"Čáry jsou vyhlazené: počítač ukládá teplotu po celých stupních a napětí po 0,01 V, takže hodnota na hranici poskakuje. Čára se změní, až nová hodnota vydrží asi minutu; přesné záznamy jsou v popisku posuvníku. Pravá osa baterie má rozsah aspoň 0,2 V, červeně čárkovaná hranice slabé baterie podle počítače.": "The lines are smoothed: the computer logs temperature in whole degrees and voltage in 0.01 V steps, so a value on the boundary flickers. The line changes once a new value lasts about a minute; exact log values are in the slider label. The battery axis spans at least 0.2 V, red dashed = the computer's low battery limit.",
 "Tkáně": "Tissues",
 "Tlaky": "Pressures",
 "Podle hloubky": "By depth",
@@ -1933,6 +1944,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Graf teploty a baterie, bailout „Výstup v čase“": "Temperature and battery chart, bailout “Ascent over time”",
 "Rychlá volba grafu": "Quick chart choice",
 "Bailout: výstupový profil a pohled podle hloubky": "Bailout: ascent profile and by-depth view",
 "Bailout: praktický a krizový výpočet": "Bailout: practical and crisis calculation",
@@ -2111,6 +2123,13 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"Výstup {0} min · potřeba {1} l, s sebou {2} l": "Ascent {0} min · need {1} l, carried {2} l",
+" · chybí {0} l": " · short by {0} l",
+"{0} {1} / {2} l": "{0} {1} / {2} l",
+"Baterie {0} → {1} V (min. {2} V){3}": "Battery {0} → {1} V (min {2} V){3}",
+", hranice {0} V": ", limit {0} V",
+"teplota {0} → {1}{2}": "temperature {0} → {1}{2}",
+", u dna {0}": ", at the bottom {0}",
 "{0} {1} · {2} min": "{0} {1} · {2} min",
 "{0} → {1} · {2} min": "{0} → {1} · {2} min",
 "– chybí {0} l": "– short by {0} l",

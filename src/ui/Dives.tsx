@@ -25,7 +25,7 @@ import { AlertBox, Card, ClearInput, KV, Picker, RATING, Tiles, back, fmtDate, f
 import { BLPanel, RatingCard } from "./NoteEditor";
 import { PrepCard } from "./Prep";
 import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC, BO_SAC2, BO_STRESS_MIN } from "../app/noteWarns";
-import { NO_GAS, bailoutAscent, bailoutPlan, boProfile, gasLabelOf, gasMaxDepth, gasMinDepth, type BoOpts, type BoPlan, type BoProfile, type BoTank } from "../core/bailout";
+import { NO_GAS, bailoutAscent, bailoutPlan, boProfile, gasLabelOf, gasMaxDepth, gasMinDepth, type BoOpts, type BoPlan, type BoProfile, type BoStep, type BoTank } from "../core/bailout";
 import { co2BadRanges, co2Valid, dilVents, effortOf, gasDensity, workloadIndex, workloadSkip, type EffortBase } from "../core/effort";
 import { BuddyDivesCard, commonDives, type Common } from "./Compare";
 import { ChartDefs, LineChart, TissueMap, ZoomCtx } from "./Chart";
@@ -858,11 +858,14 @@ function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<Return
     <section className="card" id="bo-card">
       <h2>Bailout</h2>
       <div className="seg small bo-mode">
-        <button className={!byDepth && !crisis ? "on" : ""} onClick={() => { setCrisis(false); setByDepth(false); }}>Praktický</button>
-        <button className={!byDepth && crisis ? "on" : ""} onClick={() => { setCrisis(true); setByDepth(false); }}>Krizový</button>
-        <button className={byDepth ? "on" : ""} onClick={() => setByDepth(true)}>Podle hloubky</button>
+        <button className={!byDepth ? "on" : ""} onClick={() => setByDepth(false)}>Potřeba v čase</button>
+        <button className={byDepth ? "on" : ""} onClick={() => setByDepth(true)}>Výstup v čase</button>
       </div>
-      {byDepth ? <BoDepthView prof={prof} tk={tk} o={o} plan={plan} cols={Object.fromEntries(plan.gases.map((g, k) => [g, cols[k]]))} crisis={crisis} setCrisis={setCrisis} />
+      <div className="seg small bo-mode">
+        <button className={!crisis ? "on" : ""} onClick={() => setCrisis(false)}>Praktický</button>
+        <button className={crisis ? "on" : ""} onClick={() => setCrisis(true)}>Krizový</button>
+      </div>
+      {byDepth ? <BoDepthView prof={prof} tk={tk} o={o} plan={plan} cols={Object.fromEntries(plan.gases.map((g, k) => [g, cols[k]]))} />
         : <LineChart t={d.s.t} focusT={focusT} extra={extra}
         series={series.length ? series : [{ label: "Potřeba", color: "#ffb74d", values: spread(plan.total), unit: "l", width: 2 }]} />}
       {!byDepth && series.length > 0 && <p className="note">Plná čára = potřeba z plynu při problému v daném okamžiku, čárkovaná = kolik ho máš s sebou. Kde plná přeleze čárkovanou, plyn nestačí.</p>}
@@ -873,24 +876,77 @@ function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<Return
   );
 }
 
-/** Bailout podle hloubky (A170): kde je který plyn dýchatelný a jak by se při problému ve vybraném okamžiku dýchal cestou nahoru. */
-function BoDepthView({ prof, tk, o, plan, cols, crisis, setCrisis }: { prof: BoProfile; tk: BoTank[]; o: BoOpts; plan: BoPlan; cols: Record<string, string>; crisis: boolean; setCrisis: (v: boolean) => void }) {
+/** Bailout – výstup v čase (A174, nahrazuje pohled podle hloubky z A170): profil ponoru a z vybraného okamžiku promítnutý
+ *  výstup na hladinu obarvený plynem, který by se dýchal; vpravo pásma dýchatelnosti plynů. */
+function BoDepthView({ prof, tk, o, plan, cols }: { prof: BoProfile; tk: BoTank[]; o: BoOpts; plan: BoPlan; cols: Record<string, string> }) {
   const [sel, setSel] = useState<number | null>(null);
   const i = sel ?? plan.worst?.i ?? 0;
   if (!tk.length || !prof.t.length) return <p className="note">Bez zadaných bailout lahví (Lahve a spotřeba) není co zobrazit.</p>;
-  const steps = prof.z[i] >= 3 ? bailoutAscent(prof, i, tk, o) : [];
-  const mixes = Object.keys(plan.have);
-  const gases = [...mixes.sort((a, b) => mixOfBo(a) - mixOfBo(b)), ...(steps.some((s) => s.shortGas === NO_GAS) ? [NO_GAS] : [])];
-  const maxD = Math.max(6, Math.ceil(Math.max(...prof.z) / 5) * 5);
-  const W = 340, H = 320, top = 28, bot = 8, left = 34, right = 6;
-  const y = (d: number) => top + (Math.min(Math.max(d, 0), maxD) / maxD) * (H - top - bot);
-  const cw = (W - left - right) / gases.length, x = (k: number) => left + k * cw;
+  const z = prof.z[i], t0 = prof.t[i];
+  const steps = z >= 3 ? bailoutAscent(prof, i, tk, o) : [];
   const col = (g: string) => (g === NO_GAS ? "#ef5350" : cols[g] || "#90a4ae");
-  const tickStep = maxD > 60 ? 20 : maxD > 30 ? 10 : 5;
-  const ticks = Array.from({ length: Math.floor(maxD / tickStep) + 1 }, (_, k) => k * tickStep);
-  const z = prof.z[i];
-  // přehled krokem: sloučit navazující úseky výstupu se stejným plynem
-  type Row = { a: number; b: number; gas: string; l: number; min: number; stop: boolean; short: number };
+  const mixes = Object.keys(plan.have).sort((a, b) => mixOfBo(a) - mixOfBo(b));
+  // průběh výstupu v čase: body (čas s, hloubka) s plynem úseku
+  type Seg = { x0: number; x1: number; z0: number; z1: number; gas: string; short: boolean };
+  const segs: Seg[] = [];
+  let tc = t0;
+  for (const st of steps) {
+    const dur = st.min * 60;
+    const z0 = st.kind === "asc" ? st.from! : st.d, z1 = st.kind === "asc" ? st.to! : st.d;
+    const used = st.use.reduce((a, u) => a + u.l, 0);
+    // úsek s více plyny rozdělit v poměru litrů (přepnutí uprostřed úseku), nedostatek na konec
+    const parts = [...st.use.map((u) => ({ gas: u.gas, l: u.l, short: false })), ...(st.short > 0.5 ? [{ gas: st.shortGas || NO_GAS, l: st.short, short: true }] : [])];
+    const tot = used + (st.short > 0.5 ? st.short : 0) || 1;
+    let f0 = 0;
+    for (const pt of parts) {
+      const f1 = f0 + pt.l / tot;
+      segs.push({ x0: tc + dur * f0, x1: tc + dur * f1, z0: z0 + (z1 - z0) * f0, z1: z0 + (z1 - z0) * f1, gas: pt.gas, short: pt.short });
+      f0 = f1;
+    }
+    tc += dur;
+  }
+  const tEnd = Math.max(prof.t[prof.t.length - 1], tc);
+  const maxD = Math.max(6, Math.ceil(Math.max(...prof.z) / 10) * 10);
+  const W = 340, H = 230, top = 10, bot = 22, left = 30, gw = 14, right = 8 + mixes.length * (gw + 4);
+  const X = (t: number) => left + (t / tEnd) * (W - left - right);
+  const Y = (d: number) => top + (Math.min(Math.max(d, 0), maxD) / maxD) * (H - top - bot);
+  const dTicks = Array.from({ length: Math.floor(maxD / (maxD > 60 ? 20 : 10)) + 1 }, (_, k) => k * (maxD > 60 ? 20 : 10));
+  const tStep = tEnd > 120 * 60 ? 30 : tEnd > 50 * 60 ? 20 : 10;
+  const tTicks = Array.from({ length: Math.floor(tEnd / 60 / tStep) + 1 }, (_, k) => k * tStep);
+  const profPath = prof.t.map((t, k) => `${k ? "L" : "M"}${X(t).toFixed(1)},${Y(prof.z[k]).toFixed(1)}`).join("");
+  // litry podle plynu v tomto výstupu
+  const by = new Map<string, number>(); let shortL = 0;
+  for (const st of steps) { for (const u of st.use) by.set(u.gas, (by.get(u.gas) || 0) + u.l); shortL += st.short > 0.5 ? st.short : 0; }
+  const f = (n: number) => Math.round(n).toLocaleString(LOC);
+  const total = [...by.values()].reduce((a, b) => a + b, 0) + shortL;
+  return (
+    <div className="bo-depth">
+      <svg viewBox={`0 0 ${W} ${H}`} className="bo-depth-svg" role="img" aria-label="Výstup v čase">
+        {dTicks.map((d) => <g key={d}><line x1={left} x2={W - right} y1={Y(d)} y2={Y(d)} stroke="var(--line)" strokeWidth={0.5} /><text x={left - 4} y={Y(d) + 3} textAnchor="end" fontSize="9" fill="var(--muted)">{d}</text></g>)}
+        {tTicks.filter((m) => X(m * 60) < W - right - 8).map((m) => <text key={m} x={X(m * 60)} y={H - 6} textAnchor="middle" fontSize="9" fill="var(--muted)">{m}′</text>)}
+        <line x1={X(prof.t[prof.t.length - 1])} x2={X(prof.t[prof.t.length - 1])} y1={top} y2={H - bot} stroke="var(--line)" strokeDasharray="2 3" />
+        <path d={profPath} fill="none" stroke="#90a4ae" strokeWidth={1.2} opacity={0.7} />
+        {segs.map((g, k) => <line key={k} x1={X(g.x0)} y1={Y(g.z0)} x2={X(g.x1)} y2={Y(g.z1)} stroke={g.short ? "#ef5350" : col(g.gas)} strokeWidth={3.2} strokeLinecap="round" strokeDasharray={g.short ? "4 3" : undefined} />)}
+        {z >= 3 && <circle cx={X(t0)} cy={Y(z)} r={4} fill="#ffb74d" stroke="var(--bg)" strokeWidth={1.5} />}
+        {mixes.map((g, k) => {
+          const lo = gasMinDepth(g, o.surfP, o.sal), hi = Math.min(maxD, gasMaxDepth(g, o.airMax, o.surfP, o.sal)), x = W - right + 6 + k * (gw + 4);
+          return <g key={g}><rect x={x} y={Y(lo)} width={gw} height={Math.max(1.5, Y(hi) - Y(lo))} rx={3} fill={col(g)} opacity={0.75} /><text x={x + gw / 2} y={H - 6} textAnchor="middle" fontSize="8" fill={col(g)} fontWeight="bold">{mixOfBo(g)}</text></g>;
+        })}
+      </svg>
+      <label className="bo-moment">Problém v {dur(t0)} · {uD(Math.round(z), String)}
+        <input type="range" min={0} max={prof.t.length - 1} value={i} onChange={(e) => setSel(+e.target.value)} />
+        {plan.worst && sel != null && sel !== plan.worst.i && <button className="btn small" onClick={() => setSel(null)}>Nejhorší okamžik</button>}
+      </label>
+      {steps.length ? <p className="small">Výstup {Math.round((tc - t0) / 60)} min · potřeba {f(total)} l, s sebou {f(Object.values(plan.have).reduce((a, b) => a + b, 0))} l{shortL > 0.5 ? <span className="c-warn"> · chybí {f(shortL)} l</span> : null}</p> : <p className="note">Mělčeji než 3 m – výstup se nepočítá.</p>}
+      <div className="bo-gases">{mixes.filter((g) => by.has(g)).map((g) => <span key={g}><i style={{ background: col(g) }} />{gasLabelOf(g)} {f(by.get(g)!)} / {f(plan.have[g])} l</span>)}</div>
+      <p className="note">Šedě profil ponoru, oranžová tečka = okamžik problému. Od ní barevně výstup na hladinu podle tvého výstupového profilu – barva = plyn, který by se v úseku dýchal, červeně čárkovaně = plyn by došel nebo tu žádný nejde dýchat. Sloupce vpravo = hloubky, kde je který plyn dýchatelný (číslo = % O₂). Posuvníkem zvolíš okamžik problému.</p>
+      {steps.length > 0 && <details className="bo-detail"><summary>Podrobně</summary><BoStepList steps={steps} col={col} /></details>}
+    </div>
+  );
+}
+/** Seznam kroků výstupu (sloučené navazující úseky se stejným plynem). */
+function BoStepList({ steps, col }: { steps: BoStep[]; col: (g: string) => string }) {
+  type Row = { a: number; b: number; gas: string; l: number; min: number; stop: boolean; short: number; first: boolean };
   const rows: Row[] = [];
   for (const s of steps) {
     const isStop = s.kind === "stop" || s.kind === "deco";
@@ -899,42 +955,14 @@ function BoDepthView({ prof, tk, o, plan, cols, crisis, setCrisis }: { prof: BoP
     const last = rows[rows.length - 1];
     const a = s.kind === "asc" ? s.from! : s.d, b = s.kind === "asc" ? s.to! : s.d;
     if (last && !last.stop && !isStop && s.kind !== "problem" && last.gas === gasK && Math.abs(last.b - a) < 0.01) { last.b = b; last.l += l; last.min += s.min; last.short += s.short; }
-    else rows.push({ a, b, gas: gasK, l, min: s.min, stop: isStop || s.kind === "problem", short: s.short });
+    else rows.push({ a, b, gas: gasK, l, min: s.min, stop: isStop || s.kind === "problem", short: s.short, first: s.kind === "problem" });
   }
   const f = (n: number) => Math.round(n).toLocaleString(LOC);
-  return (
-    <div className="bo-depth">
-      <div className="seg small"><button className={crisis ? "" : "on"} onClick={() => setCrisis(false)}>Praktický</button><button className={crisis ? "on" : ""} onClick={() => setCrisis(true)}>Krizový</button></div>
-      <label className="bo-moment">Problém v {dur(prof.t[i])} · {uD(Math.round(z), String)}
-        <input type="range" min={0} max={prof.t.length - 1} value={i} onChange={(e) => setSel(+e.target.value)} />
-        {plan.worst && sel != null && sel !== plan.worst.i && <button className="btn small" onClick={() => setSel(null)}>Nejhorší okamžik</button>}
-      </label>
-      <svg viewBox={`0 0 ${W} ${H}`} className="bo-depth-svg" role="img" aria-label="Plyny podle hloubky">
-        {ticks.map((d) => <g key={d}><line x1={left} x2={W - right} y1={y(d)} y2={y(d)} stroke="var(--line)" strokeWidth={0.5} /><text x={left - 4} y={y(d) + 3} textAnchor="end" fontSize="9" fill="var(--muted)">{d}</text></g>)}
-        {gases.map((g, k) => {
-          const lo = g === NO_GAS ? 0 : gasMinDepth(g, o.surfP, o.sal), hi = g === NO_GAS ? 0 : Math.min(maxD, gasMaxDepth(g, o.airMax, o.surfP, o.sal));
-          return <g key={g}>
-            <text x={x(k) + cw / 2} y={14} textAnchor="middle" fontSize="10" fill={col(g)}>{gasLabelOf(g)}</text>
-            {g !== NO_GAS && <rect x={x(k) + 3} y={y(lo)} width={cw - 6} height={Math.max(0, y(hi) - y(lo))} fill={col(g)} opacity={0.14} stroke={col(g)} strokeOpacity={0.5} strokeDasharray="3 2" rx={3} />}
-            {steps.map((s, j) => {
-              const u = s.use.find((v) => v.gas === g), miss = s.shortGas === g ? s.short : 0;
-              if (!u && !miss) return null;
-              const fill = miss && !u ? "#ef5350" : col(g);
-              if (s.kind === "asc") return <rect key={j} x={x(k) + cw * 0.3} y={y(s.to!)} width={cw * 0.4} height={Math.max(1.5, y(s.from!) - y(s.to!))} fill={fill} opacity={miss ? 0.95 : 0.85} />;
-              return <rect key={j} x={x(k) + cw * 0.18} y={y(s.d) - 2} width={cw * 0.64} height={4} rx={2} fill={miss ? "#ef5350" : fill} />;
-            })}
-          </g>;
-        })}
-        {z >= 3 && <><line x1={left} x2={W - right} y1={y(z)} y2={y(z)} stroke="#ffb74d" strokeDasharray="4 3" /><text x={W - right} y={y(z) - 3} textAnchor="end" fontSize="9" fill="#ffb74d">problém</text></>}
-      </svg>
-      <p className="note">Čárkovaný rámeček = kde je plyn dýchatelný (MOD při pO₂ 1,6, u vzduchu nastavená hloubka; mělčeji pO₂ nad 0,16). Plný pruh = kde by se cestou nahoru dýchal, vodorovná čárka = zastávka, červeně = plyn by došel nebo tu žádný nejde dýchat.</p>
-      {steps.length ? <ol className="bo-steps">{rows.map((r, k) => (
-        <li key={k} className={r.short > 0.5 ? "c-warn" : ""}><i style={{ background: col(r.gas) }} />
-          {r.stop ? `${k === 0 ? "řešení problému" : "zastávka"} ${uD(Math.round(r.a), String)} · ${Math.round(r.min)} min` : `${uD(Math.round(r.a), String)} → ${uD(Math.round(r.b), String)} · ${Math.round(r.min * 10) / 10} min`}
-          {" · "}{gasLabelOf(r.gas)} {f(r.l)} l{r.short > 0.5 ? ` – chybí ${f(r.short)} l` : ""}
-        </li>))}</ol> : <p className="note">Mělčeji než 3 m – výstup se nepočítá.</p>}
-    </div>
-  );
+  return <ol className="bo-steps">{rows.map((r, k) => (
+    <li key={k} className={r.short > 0.5 ? "c-warn" : ""}><i style={{ background: col(r.gas) }} />
+      {r.stop ? `${r.first ? "řešení problému" : "zastávka"} ${uD(Math.round(r.a), String)} · ${Math.round(r.min)} min` : `${uD(Math.round(r.a), String)} → ${uD(Math.round(r.b), String)} · ${Math.round(r.min * 10) / 10} min`}
+      {" · "}{gasLabelOf(r.gas)} {f(r.l)} l{r.short > 0.5 ? ` – chybí ${f(r.short)} l` : ""}
+    </li>))}</ol>;
 }
 const mixOfBo = (m: string) => +m.split("/")[0] || 21;
 
@@ -1250,6 +1278,61 @@ function ProfileCard({ d }: { d: Dive }) {
   );
 }
 
+/** A173: hodnoty se šumem na poslední číslici (baterie po 0,01 V, teplota po 1 °C) – medián okna ±win s a změna až po minutě trvání. */
+function steady(t: number[], v: (number | null)[], win = 60, hold = 60): (number | null)[] {
+  const n = v.length, med: (number | null)[] = new Array(n).fill(null);
+  let a = 0, b = 0;
+  for (let i = 0; i < n; i++) {
+    while (t[a] < t[i] - win) a++;
+    while (b + 1 < n && t[b + 1] <= t[i] + win) b++;
+    const w: number[] = [];
+    for (let j = a; j <= b; j++) if (v[j] != null) w.push(v[j]!);
+    if (w.length) { w.sort((x, y) => x - y); med[i] = w[Math.floor((w.length - 1) / 2)]; }
+  }
+  const out: (number | null)[] = new Array(n).fill(null);
+  let cur: number | null = null, cand: number | null = null, since = 0;
+  for (let i = 0; i < n; i++) {
+    const m = med[i];
+    if (m == null) { out[i] = cur; continue; }
+    if (cur == null) cur = m;
+    else if (m !== cur) {
+      if (cand == null || Math.sign(m - cur) !== Math.sign(cand - cur)) { cand = m; since = t[i]; }
+      else cand = m;
+      if (t[i] - since >= hold) { cur = cand; cand = null; }
+    } else cand = null;
+    out[i] = cur;
+  }
+  return out;
+}
+/** A173: graf Teplota a baterie – vyhlazené čáry, surové hodnoty v popisku, osa baterie aspoň 0,2 V, hranice slabé baterie, souhrn. */
+function TempBatChart({ d, focusT, extra }: { d: Dive; focusT?: number; extra: Parameters<typeof LineChart>[0]["extra"] }) {
+  const s = d.s;
+  const temp = useMemo(() => steady(s.t, s.temp), [d]);
+  const hasBv = s.bv.some((v) => v != null && v > 0);
+  const bv = useMemo(() => (hasBv ? steady(s.t, s.bv.map((v) => (v != null && v > 0 ? v : null))) : []), [d]);
+  const warn = d.h.bat?.warn;
+  const inD = (i: number) => s.t[i] <= d.h.diveTimeS;
+  const firstLast = (a: (number | null)[]) => { const xs = a.filter((v, i) => v != null && inD(i)) as number[]; return xs.length ? [xs[0], xs[xs.length - 1], Math.min(...xs)] : null; };
+  const tb = firstLast(temp), bb = hasBv ? firstLast(bv) : null;
+  // teplota u dna: medián hodnot v hloubce aspoň 90 % max. hloubky
+  const deep = s.temp.filter((v, i) => v != null && inD(i) && s.depth[i] >= d.h.maxDepth * 0.9).sort((x, y) => x! - y!);
+  const tDeep = deep.length ? deep[Math.floor((deep.length - 1) / 2)] : null;
+  const v2 = (v: number) => v.toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const tC = (v: number) => uT(v, String);
+  const raw = (a: (number | null)[], f: (v: number) => string) => a.map((v) => (v == null ? "–" : f(v)));
+  return (
+    <>
+      <LineChart t={s.t} focusT={focusT} rightSpan={0.2} series={[
+        { label: "Teplota", color: C[1], values: temp, unit: "°C", width: 2 },
+        ...(hasBv ? [{ label: "Baterie", color: C[4], values: bv, unit: "V", right: true, width: 2 }] : []),
+        ...(hasBv && warn ? [{ label: "Hranice slabé baterie", color: "#ef5350", values: s.t.map(() => warn), unit: "V", right: true, dash: "4 3", width: 1, noTip: true }] : []),
+      ]} extra={[{ label: "Teplota (záznam)", values: raw(s.temp, tC) }, ...(hasBv ? [{ label: "Baterie (záznam)", values: raw(s.bv, (v) => `${v2(v)} V`) }] : []), ...(extra || [])]} />
+      <p className="small">{[bb ? `Baterie ${v2(bb[0])} → ${v2(bb[1])} V (min. ${v2(bb[2])} V)${warn ? `, hranice ${v2(warn)} V` : ""}` : "", tb ? `teplota ${tC(tb[0])} → ${tC(tb[1])}${tDeep != null ? `, u dna ${tC(tDeep)}` : ""}` : ""].filter(Boolean).join(" · ")}</p>
+      <Desc k="tempbat"><p className="note">Čáry jsou vyhlazené: počítač ukládá teplotu po celých stupních a napětí po 0,01 V, takže hodnota na hranici poskakuje. Čára se změní, až nová hodnota vydrží asi minutu; přesné záznamy jsou v popisku posuvníku. Pravá osa baterie má rozsah aspoň 0,2 V, červeně čárkovaná hranice slabé baterie podle počítače.</p></Desc>
+    </>
+  );
+}
+
 /** A172: rychlá volba grafu – štítky grafů, které ponor má; přilepené pod záhlavím, aktivní podle posunu, tečka podle upozornění. */
 const QC_LABEL: Record<string, string> = { profile: "Profil", po2: "pO₂", co2: "CO₂", deco: "Deko", tissue: "Tkáně", press: "Tlaky", bailout: "Bailout", temp: "Teplota", speed: "Rychlost", n2: "N₂", he: "He" };
 const QC_OF_CAT: Record<TagCat, string> = { "pO₂": "po2", "CO₂": "co2", "ČIDLO": "po2", "TLAK": "press", "BAT": "temp", "SP": "po2", "BO": "bailout", "GF": "tissue" };
@@ -1422,7 +1505,7 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
       </>}
       {boC && <div data-chart="bailout" data-qc="bailout"><BailoutCard d={d} bo={boC} extra={depthExtra} focusT={fT("bailout")} /></div>}
       <div data-chart="temp" data-qc="temp"><Card title="Teplota a baterie">
-        <LineChart t={s.t} focusT={fT("temp")} series={[{ label: "Teplota", color: C[1], values: s.temp, unit: "°C" }, { label: "Baterie", color: C[4], values: s.bv, unit: "V", right: true }]} extra={depthExtra} />
+        <TempBatChart d={d} focusT={fT("temp")} extra={depthExtra} />
         <ChartEvents warns={warns} keys={["temp"]} focus={focus} />
       </Card></div>
       <div data-qc="speed"><Card title="Rychlost">

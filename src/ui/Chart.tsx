@@ -58,7 +58,9 @@ const fmtCs = (v: number | null | undefined, d = 2) => (v == null || Number.isNa
 const fmt = (v: number | null | undefined, d = 2) => (v == null || Number.isNaN(v) ? "–" : Math.abs(v) >= 100 ? v.toFixed(0) : +v.toFixed(d) + "");
 export const fmtTime = (s: number) => { const r = Math.round(s); return `${Math.floor(r / 60)}′${String(r % 60).padStart(2, "0")}″`; };
 
-export function LineChart({ t, series: series0, height = 190, invert, zero, markers, extra, rightInvert, xFmt, xTitle, bands, vlines, strip, pins, marks, profile, toggle, bandLegend, zoomable, focusT, under, hlines, yInclude, invertLeft, axisUnits }: {
+export function LineChart({ t, series: series0, height = 190, invert, zero, markers, extra, rightInvert, xFmt, xTitle, bands, vlines, strip, pins, marks, profile, toggle, bandLegend, zoomable, focusT, under, hlines, yInclude, invertLeft, axisUnits, rightSpan }: {
+  /** Nejmenší rozsah pravé osy (např. 0,2 V u baterie – šum na poslední číslici pak nevypadá jako skok). */
+  rightSpan?: number;
   /** Obrácená levá osa (0 nahoře) bez vlivu na profil hloubky. */
   invertLeft?: boolean;
   /** Vlastní popisky jednotek os. */
@@ -159,7 +161,8 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
     if (hi === lo) hi = lo + 1;
     return [lo, hi + (hi - lo) * 0.05];
   };
-  let [lo, hi] = range(left, !!z); const [rlo, rhi] = range(right, !rightInvert || !!z);
+  let [lo, hi] = range(left, !!z); let [rlo, rhi] = range(right, !rightInvert || !!z);
+  if (rightSpan && right.length && rhi - rlo < rightSpan) { const c = (rlo + rhi) / 2; rlo = c - rightSpan / 2; rhi = c + rightSpan / 2; }
   if (!z && yInclude?.length && left.length) { lo = Math.min(lo, ...yInclude); const mx = Math.max(...yInclude); if (mx > hi) hi = mx + (mx - lo) * 0.05; }
   // jednotky os: z jednotek čar na dané ose
   const uniq = (a: (string | undefined)[]) => [...new Set(a.filter((x): x is string => !!x))].join(" · ");
