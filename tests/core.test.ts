@@ -890,6 +890,11 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(Math.abs(gasMaxDepth("50/20", 40) - 22) < 0.6 && gasMaxDepth("21/0", 40) === 40, "bailout: MOD trimixu 50/20 při pO₂ 1,6 (~22 m), AIR podle nastavení");
   ok(boOrder(["50/20", "18/45"], 60, 40)[0] === "18/45", "bailout: v 60 m se vybere 18/45, ne 50/20");
   ok(isHypoxicAt("10/70", 3) && !isHypoxicAt("10/70", 30), "bailout: 10/70 je ve 3 m hypoxický, ve 30 m ne");
+  ok(!isHypoxicAt("18/45", 0, 930) && isHypoxicAt("12/60", 0, 1013), "bailout: hranice pO₂ 0,16 – 18/45 v 930 mbar na hladině není hypoxický (A167)");
+  const { bailoutPlan } = await import("../src/core/bailout");
+  const pr = { t: [0, 600], z: [40, 40], tts: [20, 20], stop: [6, 6] }, tk = [{ mix: "21/0", liters: 2400 }];
+  const crP = bailoutPlan(pr, tk, { sac: 35, airMax: 40, ttsMul: 1.5 }), prP = bailoutPlan(pr, tk, { sac: 35, airMax: 40, ttsMul: 1.5, sac2: 20, stressMin: 5 });
+  ok(prP.total[1]! < crP.total[1]! && prP.total[1]! > crP.total[1]! * 20 / 35, "bailout: praktický výpočet (35 → 20 l/min po 5 min) leží mezi běžnou a krizovou spotřebou (A168)");
   const { fillTimeOnDay, misplacedFills, isReset } = await import("../src/core/scrubber");
   const D0 = 1_766_016_000; // půlnoc (UTC = místní čas v uložení)
   const sd = (id: string, start: number, ls: number, le: number) => ({ id, start, diveS: 3600, total: 240, leftStart: ls, leftEnd: le });

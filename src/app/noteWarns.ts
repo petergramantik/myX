@@ -5,8 +5,18 @@ const num2 = (v: number) => v.toLocaleString(LOC, { minimumFractionDigits: 2 });
 import { LOC } from "./i18n";
 import { uD, uG, uV } from "../core/units";
 
-export const BO_SAC = 20, BO_AIR_MAX = 40, BO_TTS_MUL = 1.5, SURF_GF_LIM = 70;
-export const boOpts = (m: Meta, set: Settings) => ({ sac: set.boSac || BO_SAC, airMax: set.boAirMax || BO_AIR_MAX, ttsMul: set.boTtsMul || BO_TTS_MUL, surfP: m.h.surfP, sal: m.h.salinity });
+export const BO_SAC = 20, BO_SAC2 = 20, BO_STRESS_MIN = 5, BO_AIR_MAX = 40, BO_TTS_MUL = 1.5, SURF_GF_LIM = 70;
+/** Volby výpočtu: crisis = krizová spotřeba po celou dobu, jinak praktický (krizová jen prvních pár minut, pak běžná) – A168. */
+export const boOpts = (m: Meta, set: Settings, crisis = false) => {
+  const sac = set.boSac || BO_SAC;
+  return { sac, airMax: set.boAirMax || BO_AIR_MAX, ttsMul: set.boTtsMul || BO_TTS_MUL, surfP: m.h.surfP, sal: m.h.salinity,
+    ...(crisis ? {} : { sac2: Math.min(set.boSac2 || BO_SAC2, sac), stressMin: set.boStressMin ?? BO_STRESS_MIN }) };
+};
+/** Popis spotřeby do textů. */
+export const boSacText = (set: Settings, crisis: boolean) => {
+  const sac = set.boSac || BO_SAC, sac2 = Math.min(set.boSac2 || BO_SAC2, sac), min = set.boStressMin ?? BO_STRESS_MIN;
+  return crisis || sac2 === sac ? `spotřeba ${uG(sac, String)}` : `spotřeba ${uG(sac, String)} prvních ${min} min, pak ${uG(sac2, String)}`;
+};
 
 /** BO a deko lahve z „Lahve a spotřeba“ (tlak před × objem) podle směsi; null = nezadané nebo neúplné.
  *  Externí O₂ a diluent se počítají také (O₂ od 6 m podle MOD) – s tlakem po ponoru (část se spotřebovala do smyčky),
@@ -25,10 +35,11 @@ export function boTanks(note?: DiveNote): { mix: string; liters: number }[] | nu
 }
 
 /** Bailout: plán podle plynů a souhrn pro dlaždici. */
-export function bailoutOf(m: Meta, note: DiveNote | undefined, set: Settings): { plan: BoPlan | null; need: number; have: number | null; t: number; tanks: number; reserve: number | null; short: { gas: string; need: number; have: number; short: number; depth?: number } | null } | null {
+type BoShort = { gas: string; need: number; have: number; short: number; depth?: number };
+export function bailoutOf(m: Meta, note: DiveNote | undefined, set: Settings, crisis = false): { plan: BoPlan | null; need: number; have: number | null; t: number; tanks: number; reserve: number | null; short: { gas: string; need: number; have: number; short: number; depth?: number } | null } | null {
   if (!m.sum.boP?.t.length) return null;
   const tanks = boTanks(note);
-  const plan = bailoutPlan(m.sum.boP, tanks || [], boOpts(m, set));
+  const plan = bailoutPlan(m.sum.boP, tanks || [], boOpts(m, set, crisis));
   const w = plan.worst;
   if (!w) return null;
   const nTanks = (note?.prep?.tanks || []).filter((t) => t.role === "bo" || t.role === "deco").length;
@@ -47,8 +58,13 @@ export function surfGfOf(m: Meta, set: Settings): { gf: number; lim: number; ove
 const mmss = (s: number) => `${Math.floor(s / 60)}′${String(Math.round(s % 60)).padStart(2, "0")}″`;
 
 /** Upozornění pro seznam, detail a ⚠ (název určuje kategorii štítku: „Bailout…“ → BO, „SurfGF…“ → GF). */
-export function noteWarns(m: Meta, note: DiveNote | undefined, set: Settings): { level: "warn" | "bad"; title: string; text: string }[] {
-  const out: { level: "warn" | "bad"; title: string; text: string }[] = [];
+function shortText(bo: { t: number; short: BoShort | null }, set: Settings, crisis: boolean): string {
+  const s = bo.short!;
+  return `${gasLabelOf(s.gas)}: při problému v ${mmss(bo.t)} by došel v ${s.depth != null ? uD(s.depth, String) : "? m"} i po využití ostatních lahví – potřeba asi ${uV(s.need, String)}, s sebou ${uV(s.have, String)}, chybělo ${uV(s.short, String)} (${boSacText(set, crisis)}, deko × ${set.boTtsMul || BO_TTS_MUL}).`;
+}
+
+export function noteWarns(m: Meta, note: DiveNote | undefined, set: Settings): { level: "warn" | "bad" | "info"; title: string; text: string }[] {
+  const out: { level: "warn" | "bad" | "info"; title: string; text: string }[] = [];
   const bo = bailoutOf(m, note, set);
   if (bo?.short) {
     if (bo.short.gas === NO_GAS) {
@@ -61,11 +77,14 @@ export function noteWarns(m: Meta, note: DiveNote | undefined, set: Settings): {
       const why = air && lim === airMax ? `vzduch je jako bailout povolen jen do ${uD(airMax, String)} (Nastavení → Výbava → Bailout: AIR dýchat do hloubky)` : `žádný plyn s sebou tam nejde dýchat (MOD při pO₂ 1,6)`;
       out.push({ level: "warn", title: `Chybí bailout pod ${uD(lim, String)}`, text: `V ${mmss(bo.t)} (${uD(z, String)}) by bylo potřeba asi ${uV(bo.short.need, String)} plynu, který tam jde dýchat – ${why}.` });
     } else {
-      const g = `${gasLabelOf(bo.short.gas)}:`;
-      out.push({ level: "warn", title: "Bailout by nestačil", text: `${g} při problému v ${mmss(bo.t)} by došel v ${bo.short.depth != null ? uD(bo.short.depth, String) : "? m"} i po využití ostatních lahví – potřeba asi ${uV(bo.short.need, String)}, s sebou ${uV(bo.short.have, String)}, chybělo ${uV(bo.short.short, String)} (spotřeba ${uG(set.boSac || BO_SAC, String)}, deko × ${set.boTtsMul || BO_TTS_MUL}).` });
+      out.push({ level: "warn", title: "Bailout by nestačil", text: shortText(bo, set, false) });
     }
+  } else if (bo && bo.have != null) {
+    // praktický výpočet vychází, krizový (krizová spotřeba po celou dobu) ne – jen informace (A168)
+    const cr = bailoutOf(m, note, set, true);
+    if (cr?.short && cr.short.gas !== NO_GAS) out.push({ level: "info", title: "Bailout při krizové spotřebě", text: `Bailout by nestačil při krizové spotřebě po celou dobu – ${shortText(cr, set, true)}` });
   }
-  // hypoxický bailout: plyn, který by se mělčeji musel dýchat s pO₂ pod 0,18 bar, protože jiný nebyl (A144)
+  // hypoxický bailout: plyn, který by se mělčeji musel dýchat s pO₂ pod 0,16 bar, protože jiný nebyl (A144)
   for (const [g, d] of Object.entries(bo?.plan?.hypoxic || {})) out.push({ level: "warn", title: "Bailout: hypoxický plyn", text: `${gasLabelOf(g)} má mělčeji než ${uD(Math.ceil(gasMinDepth(g, m.h.surfP, m.h.salinity)), String)} pO₂ pod ${num2(BO_PO2_MIN)} bar – při výstupu by se musel dýchat až do ${uD(d, String)}, protože jiný plyn s sebou není nebo došel. Přidej cestovní nebo deko plyn.` });
   const sg = surfGfOf(m, set);
   if (sg?.over) out.push({ level: "warn", title: "SurfGF nad hranicí", text: `SurfGF při vynoření ${sg.gf} % (hranice ${sg.lim} %)${sg.shallowMin != null ? `, mělčeji než 7 m ${sg.shallowMin} min` : ""}. Delší poslední zastávka by ho snížila.` });
