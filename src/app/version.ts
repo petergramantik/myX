@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.6";
+export const APP_VERSION = "1.51.7";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.7", date: "2026-12-30", title: "Rychlá volba grafu", items: [
+    "Grafy ponoru: řádek štítků pro skok na graf – zůstává nahoře, zvýrazní graf na obrazovce, tečka u grafu s upozorněním; při přechodu na sousední ponor zůstaneš na stejném grafu (A172).",
+  ] },
   { version: "1.51.6", date: "2026-12-30", title: "Bailout: výstupový profil a pohled podle hloubky", items: [
     "Výstup pro výpočet bailoutu: Standard 9 m/min, GUE, Ratio Deco, 9 / 3 / 1 (9 m/min do 50 % max. hloubky, 3 m/min do 25 %, 1 m/min na hladinu) nebo vlastní pásma a zastávky; čas výstupu se odečte od dekomprese (A171).",
     "Graf bailoutu – pohled „Podle hloubky“: kde je který plyn dýchatelný a jak by se při problému ve zvoleném okamžiku dýchal cestou nahoru, s litry a místem, kde by došel (A170).",
