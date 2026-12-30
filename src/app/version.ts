@@ -14,6 +14,10 @@ export const RELEASES: Release[] = [
     "Synchronizace hlásí ponory, které se nenahrály nebo nestáhly; beze změny logbook nezapisuje (A154, A157).",
     "Zrušená odpověď „omyl / bailout“ se synchronizací nevrátí; nastavení se slučuje po položkách (A155, A156).",
   ] },
+  { version: "1.51.11", date: "2026-12-30", title: "Bailout: přepínače na jednom řádku, stresová spotřeba", items: [
+    "Graf bailoutu: přepínače Výstup / Potřeba (Výstup první a výchozí) a Norm / Stres na jednom řádku (A182).",
+    "„Krizová spotřeba“ přejmenovaná na „stresová spotřeba“ v Nastavení, upozorněních i nápovědě; výpočty normální a stresový.",
+  ] },
   { version: "1.51.10", date: "2026-12-30", title: "Rozjetá čidla oranžově", items: [
     "Graf pO₂: úseky, kde se čidla rozcházejí, jsou průhledně oranžové místo zelené, i v legendě (A181).",
   ] },

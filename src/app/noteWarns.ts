@@ -6,7 +6,7 @@ import { LOC } from "./i18n";
 import { uD, uG, uV } from "../core/units";
 
 export const BO_SAC = 20, BO_SAC2 = 20, BO_STRESS_MIN = 5, BO_AIR_MAX = 40, BO_TTS_MUL = 1.5, SURF_GF_LIM = 70;
-/** Volby výpočtu: crisis = krizová spotřeba po celou dobu, jinak praktický (krizová jen prvních pár minut, pak běžná) – A168. */
+/** Volby výpočtu: crisis = stresová spotřeba po celou dobu, jinak normální (stresová jen prvních pár minut, pak běžná) – A168. */
 /** Výstupový profil pro bailout (A171): předvolba, nebo vlastní pásma. */
 export const ascPreset = (set: Settings): AscPreset => set.boAsc || "std";
 export function ascBands(set: Settings): AscBand[] {
@@ -87,9 +87,9 @@ export function noteWarns(m: Meta, note: DiveNote | undefined, set: Settings): {
       out.push({ level: "warn", title: "Bailout by nestačil", text: shortText(bo, set, false) });
     }
   } else if (bo && bo.have != null) {
-    // praktický výpočet vychází, krizový (krizová spotřeba po celou dobu) ne – jen informace (A168)
+    // normální výpočet vychází, stresový (stresová spotřeba po celou dobu) ne – jen informace (A168)
     const cr = bailoutOf(m, note, set, true);
-    if (cr?.short && cr.short.gas !== NO_GAS) out.push({ level: "info", title: "Bailout při krizové spotřebě", text: `Bailout by nestačil při krizové spotřebě po celou dobu – ${shortText(cr, set, true)}` });
+    if (cr?.short && cr.short.gas !== NO_GAS) out.push({ level: "info", title: "Bailout při stresové spotřebě", text: `Bailout by nestačil při stresové spotřebě po celou dobu – ${shortText(cr, set, true)}` });
   }
   // hypoxický bailout: plyn, který by se mělčeji musel dýchat s pO₂ pod 0,16 bar, protože jiný nebyl (A144)
   for (const [g, d] of Object.entries(bo?.plan?.hypoxic || {})) out.push({ level: "warn", title: "Bailout: hypoxický plyn", text: `${gasLabelOf(g)} má mělčeji než ${uD(Math.ceil(gasMinDepth(g, m.h.surfP, m.h.salinity)), String)} pO₂ pod ${num2(BO_PO2_MIN)} bar – při výstupu by se musel dýchat až do ${uD(d, String)}, protože jiný plyn s sebou není nebo došel. Přidej cestovní nebo deko plyn.` });

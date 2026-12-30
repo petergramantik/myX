@@ -833,3 +833,5 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .tis-stop .bar { height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden; }
 .tis-stop .bar i { display: block; height: 100%; background: #4fc3f7; border-radius: 4px; }
 .tis-stop span:last-child { color: var(--muted); text-align: right; }
+/* A182: přepínače bailoutu na jednom řádku */
+.bo-switch { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
