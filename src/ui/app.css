@@ -822,3 +822,7 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .qc-dot.warn { background: #ffb74d; } .qc-dot.bad { background: #ef5350; }
 @keyframes qcflash { 0% { box-shadow: 0 0 0 2px #4fc3f7; } 100% { box-shadow: 0 0 0 2px transparent; } }
 .card.qc-flash { animation: qcflash 1.4s ease-out; }
+.bo-gases { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin: 4px 0; }
+.bo-gases span { display: inline-flex; align-items: center; gap: 5px; }
+.bo-gases i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.bo-detail summary { cursor: pointer; color: var(--accent, #4fc3f7); font-size: 14px; margin: 6px 0; }
