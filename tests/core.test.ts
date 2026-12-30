@@ -6,7 +6,7 @@ import { co2VsBatch, scrubBatches, scrubState } from "../src/core/scrubber";
 import { applyOcMistake, ocSegments } from "../src/core/ocswitch";
 import { diveStats, diffRows, conclusion, conclusionSections, groupConclusion, multiRows } from "../src/core/compare";
 import { gasDensity } from "../src/core/effort";
-import { mergeLogbooks, emptyLogbook, aliasKey, co2RecalAfter, firstName } from "../src/app/model";
+import { mergeLogbooks, emptyLogbook, aliasKey, co2RecalAfter, firstName, regPosts, regTemplate, withPosts, type GearReg } from "../src/app/model";
 import { detectCellEvents, cellStatus, cellDiveWarnings, DEFAULT_CELL_TH, type CellDive } from "../src/core/cells";
 import { gzipSync } from "zlib";
 
@@ -931,6 +931,19 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   const html = `<h1>Svobodné Heřmanice - lom Šífr</h1><fieldset><legend>Parametry lokality</legend><table><tr><td><i>Stát</i></td><td><b>Česko</b></td></tr><tr><td><i>Oblast</i></td><td><b>Moravskoslezský kraj</b></td></tr><tr><td><i>Typ</i></td><td><b>Sladká - lom</b></td></tr><tr><td><i>Nadm. výška</i></td><td><b>450 m.n.m</b></td></tr><tr><td><i>Max. hloubka</i></td><td><b>36 m</b></td></tr><tr><td><i>Poloha GPS</i></td><td>N49 56.450, E017 39.385</td></tr></table></fieldset><fieldset><legend>Hodnocení lokality</legend>Hezká</fieldset>`;
   const sp = parseSpDetail(268, html);
   ok(sp.country === "Česko" && sp.region === "Moravskoslezský kraj" && sp.type === "Sladká - lom" && sp.alt === 450 && sp.maxDepth === 36 && Math.abs(sp.lat! - 49.9408) < 0.001, "Strany potápěčské: stát, oblast, typ, výška, hloubka a GPS podle popisků");
+}
+
+// A186: sestavy automatik – starší sestava = jeden post, šablony, zrcadlení prvního postu do s1/s2/hoses
+{
+  const old: GearReg = { id: "r", name: "Rekre 1", s1: { model: "A", svcLast: "2025-01-01" }, s2: { model: "B" }, hoses: [{ id: "h", type: "LP" }], faults: [], updated: 1 };
+  const ps = regPosts(old);
+  ok(ps.length === 1 && ps[0].s1.model === "A" && ps[0].s2s.length === 1 && ps[0].s2s[0].model === "B" && ps[0].hoses.length === 1, "A186: starší sestava jako jeden post");
+  const tech = regTemplate("tech");
+  ok(tech.posts.length === 2 && tech.posts[0].side === "Levý" && tech.posts[1].s2s[0].role === "long hose" && tech.posts[0].hoses.some((h) => h.type === "suchý oblek"), "A186: šablona technické sestavy");
+  const rb = regTemplate("rb");
+  ok(!!rb.rb && rb.posts.length === 2 && rb.posts.every((p) => p.s2s.length === 0), "A186: šablona rebreatheru bez 2. stupňů");
+  const w = withPosts({ ...old, kind: "tech" }, tech.posts.map((p, i) => (i === 0 ? { ...p, s1: { model: "X" }, s2s: [{ ...p.s2s[0], model: "Y" }] } : p)));
+  ok(w.s1.model === "X" && w.s2.model === "Y" && !("role" in w.s2) && w.hoses.length === 3 && w.posts!.length === 2, "A186: první post zrcadlený do s1/s2/hoses");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

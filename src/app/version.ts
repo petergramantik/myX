@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.14";
+export const APP_VERSION = "1.51.15";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.15", date: "2026-12-31", title: "Sestavy automatik: technická, rekreační, sidemount, rebreather, stage", items: [
+    "Výstroj → Automatiky: ＋ Přidat sestavu s výběrem druhu (technická, rekreační, sidemount, rebreather, stage / CCR bailout, jiná) a předvyplněnými díly; jeden nebo dva posty (levý / pravý, u rebreatheru O₂ / diluent) s 1. stupněm, až třemi 2. stupni s rolí (primární, oktopus, long hose, necklace) a hadicemi a příslušenstvím (HP manometr, inflátor, suchý oblek…); sériová čísla; u rebreatheru servis přístroje; panel sestavy s posty vedle sebe a termíny servisu jen u 1. a 2. stupňů a rebreatheru; závada se dá přiřadit dílu; starší sestavy zůstávají (druh Jiná) (A186).",
+  ] },
   { version: "1.51.14", date: "2026-12-30", title: "Strany potápěčské: správné základní údaje", items: [
     "Lokalita ze Stran potápěčských: Stát, Oblast, Typ, nadmořská výška a max. hloubka podle popisků stránky (opravená chybná oblast); hodnocení a viditelnost odstraněny – víc v odkazu na stránku lokality; lokality načtené dřív se po otevření načtou znovu (A185).",
   ] },
