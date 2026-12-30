@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.12";
+export const APP_VERSION = "1.51.13";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.13", date: "2026-12-30", title: "Fotky parťáků u ponoru", items: [
+    "Parťáci v rozpracovaném ponoru a v detailu ponoru (B&L) s fotkou – vlastní, jinak ze sdíleného profilu; bez fotky barva a iniciály. Fotky i v rychlé volbě parťáků, při výběru majitele počítače a v seznamu Buddy (bez fotky iniciála) (A184).",
+  ] },
   { version: "1.51.12", date: "2026-12-30", title: "Bailout: Norm / Stres vpravo", items: [
     "Graf bailoutu: přepínač Norm / Stres zarovnaný k pravému okraji (A183).",
   ] },
