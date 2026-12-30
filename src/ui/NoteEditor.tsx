@@ -1,11 +1,11 @@
 // Společný editor logbooku (lokalita, buddy, hodnocení, poznámka, počasí) pro ponor i rozpracovaný ponor.
 import { useEffect, useRef, useState } from "react";
 import { siteCoords, type DiveNote, type Meta } from "../app/model";
-import { findBuddyByName, findSiteByName, upsertBuddy, upsertSite } from "../app/store";
+import { buddyPhoto, findBuddyByName, findSiteByName, upsertBuddy, upsertSite } from "../app/store";
 import { weatherAt } from "../app/weather";
 import { ask } from "../app/dialog";
 import { PrepCard } from "./Prep";
-import { Card, Picker, RatingPicker, go, num, useAutoText, useStore } from "./common";
+import { Avatar as PhotoAvatar, Card, Picker, RatingPicker, go, num, useAutoText, useStore } from "./common";
 import { uD, uT, uW } from "../core/units";
 
 export function NoteEditor({ note, onChange, pos, real, cc, diveId, noPrep }: { /** „Lahve a spotřeba“ se vykresluje jinde (detail ponoru: pod grafem profilu) */ noPrep?: boolean; note: DiveNote; onChange: (p: Partial<DiveNote>) => void; pos?: { lat?: number; lon?: number }; real?: { dil: number | null; o2: number | null }; cc?: boolean; diveId?: string }) {
@@ -54,9 +54,10 @@ function useHold(onTap: () => void, onHold?: () => void) {
   };
 }
 
-function Avatar({ id, name, sub, onRemove }: { id: string; name: string; sub: string; onRemove?: () => void }) {
+function Avatar({ id, name, sub, photo, onRemove }: { id: string; name: string; sub: string; photo?: string; onRemove?: () => void }) {
   const h = useHold(() => go({ t: "buddy", id }), onRemove && (async () => { if (await ask(`Odebrat parťáka ${name} z ponoru?`, { ok: "Odebrat" })) onRemove(); }));
-  return <button className="bl-av" {...h}><i style={{ background: colorOf(id) }}>{initials(name)}</i><span>{name.split(/\s+/)[0]}</span><small>{sub}</small></button>;
+  // fotka parťáka (vlastní, jinak ze sdíleného profilu), bez ní barva a iniciály (A184)
+  return <button className="bl-av" {...h}><i style={{ background: colorOf(id) }}>{photo ? <img src={photo} alt="" /> : initials(name)}</i><span>{name.split(/\s+/)[0]}</span><small>{sub}</small></button>;
 }
 
 /** Panel B&L: lokalita (hlavička karty), počasí, parťáci. Bez onChange jen ke čtení.
@@ -97,7 +98,7 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
   const buddies = <>
       {page && <div className="lp-lab">Parťáci</div>}
       <div className={"bl-bud" + (page ? " lp" : "")}>
-        {note.buddyIds.map((b) => lb.buddies[b] && <Avatar key={b} id={b} name={lb.buddies[b].name} sub={`spolu ${together(b)}×`} onRemove={onChange && (() => onChange({ buddyIds: note.buddyIds.filter((x) => x !== b) }))} />)}
+        {note.buddyIds.map((b) => lb.buddies[b] && <Avatar key={b} id={b} name={lb.buddies[b].name} photo={buddyPhoto(lb.buddies[b])} sub={`spolu ${together(b)}×`} onRemove={onChange && (() => onChange({ buddyIds: note.buddyIds.filter((x) => x !== b) }))} />)}
         {onChange && <button className={"bl-av add" + (add ? " on" : "")} onClick={() => setAdd(!add)}><i>＋</i><span>přidat</span></button>}
         {!onChange && !note.buddyIds.length && <span className="muted small">bez parťáků</span>}
       </div>
@@ -105,7 +106,7 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
         <div className="bl-add">
           <Picker items={buddyItems} placeholder="Přidat parťáka" onPick={(bid) => onChange({ buddyIds: [...note.buddyIds, bid] })}
             onCreate={async (name) => { const b = findBuddyByName(name) || (await upsertBuddy({ name })); onChange({ buddyIds: [...new Set([...note.buddyIds, b.id])] }); }} />
-          {topBuddies.length > 0 && <div className="quick">{topBuddies.map((id) => <button key={id} className="btn small" onClick={() => onChange({ buddyIds: [...note.buddyIds, id] })}>＋ {lb.buddies[id].name}</button>)}</div>}
+          {topBuddies.length > 0 && <div className="quick">{topBuddies.map((id) => <button key={id} className="btn small bud-q" onClick={() => onChange({ buddyIds: [...note.buddyIds, id] })}><PhotoAvatar src={buddyPhoto(lb.buddies[id])} name={lb.buddies[id].name} size={20} />{lb.buddies[id].name}</button>)}</div>}
         </div>
       )}
   </>;

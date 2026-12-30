@@ -1,6 +1,6 @@
 // Přiřazení cizího logu (počítače podle sériového čísla) buddymu.
-import { ownLb, setComputerOwner, type GuestLog } from "../app/store";
-import { Picker } from "./common";
+import { buddyPhoto, ownLb, setComputerOwner, type GuestLog } from "../app/store";
+import { Avatar, Picker } from "./common";
 
 export function OwnerPicker({ log, onDone }: { log: GuestLog; onDone?: () => void }) {
   const lb = ownLb();
@@ -13,7 +13,7 @@ export function OwnerPicker({ log, onDone }: { log: GuestLog; onDone?: () => voi
   return (
     <div className="ownerbox">
       <b>Čí je to log? </b><small className="muted">{log.name} – zapamatuje se pro další logy z tohoto počítače</small>
-      {top.length > 0 && <div className="quick">{top.map((id) => <button key={id} className="btn small" onClick={() => done({ id })}>{lb.buddies[id].name}</button>)}</div>}
+      {top.length > 0 && <div className="quick">{top.map((id) => <button key={id} className="btn small bud-q" onClick={() => done({ id })}><Avatar src={buddyPhoto(lb.buddies[id])} name={lb.buddies[id].name} size={20} />{lb.buddies[id].name}</button>)}</div>}
       <Picker items={buddies.map((b) => ({ id: b.id, name: b.name }))} placeholder="Vyber parťáka nebo napiš jméno" onPick={(id) => done({ id })} onCreate={(name) => done({ name })} />
     </div>
   );

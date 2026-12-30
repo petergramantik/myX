@@ -267,7 +267,7 @@ function OwnBuddies() {
       <BLSwitch on="buddies" />
       {list.map((b) => (
         <div key={b.id} className="list-item bud-li" onClick={() => go({ t: "buddy", id: b.id })}>
-          {buddyPhoto(b) && <Avatar src={buddyPhoto(b)} name={b.name} size={34} />}
+          <Avatar src={buddyPhoto(b)} name={b.name} size={34} />
           <div className="li-main"><b>{b.name}</b><small>{counts[b.id] ? `${counts[b.id].n} ponorů · naposledy ${fmtDate(counts[b.id].last)}` : "bez ponorů"}</small></div>
         </div>
       ))}
