@@ -14,6 +14,10 @@ export const RELEASES: Release[] = [
     "Synchronizace hlásí ponory, které se nenahrály nebo nestáhly; beze změny logbook nezapisuje (A154, A157).",
     "Zrušená odpověď „omyl / bailout“ se synchronizací nevrátí; nastavení se slučuje po položkách (A155, A156).",
   ] },
+  { version: "1.51.6", date: "2026-12-30", title: "Bailout: výstupový profil a pohled podle hloubky", items: [
+    "Výstup pro výpočet bailoutu: Standard 9 m/min, GUE, Ratio Deco, 9 / 3 / 1 (9 m/min do 50 % max. hloubky, 3 m/min do 25 %, 1 m/min na hladinu) nebo vlastní pásma a zastávky; čas výstupu se odečte od dekomprese (A171).",
+    "Graf bailoutu – pohled „Podle hloubky“: kde je který plyn dýchatelný a jak by se při problému ve zvoleném okamžiku dýchal cestou nahoru, s litry a místem, kde by došel (A170).",
+  ] },
   { version: "1.51.5", date: "2026-12-30", title: "Bailout: praktický a krizový výpočet", items: [
     "Hranice hypoxického bailoutu pO₂ 0,16 bar podle agentur – 18/45 na hladině ve vyšší nadmořské výšce už varování nedostane (A167).",
     "Dva výpočty bailoutu: praktický (krizová spotřeba jen prvních pár minut, pak běžná) a krizový (krizová po celou dobu); upozornění se řídí praktickým, nedostatek jen v krizovém je informace. V Nastavení → Výbava nová běžná spotřeba a délka krizové spotřeby (A168).",

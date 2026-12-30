@@ -18,6 +18,8 @@ import { openDivesPick } from "./Dives";
 import { computerCfg, openTempOwn, ownHidden, ownLb, rigChoices, setAiDil, setComputerRig, typeBreakdown } from "../app/store";
 import type { Rig } from "../core/rig";
 import { Card, KV, fmtDate, go, tab, useBackLayer, useStore, useFocusSetting } from "./common";
+import { ASC_NAMES, ascBands, ascPreset } from "../app/noteWarns";
+import type { AscBand, AscPreset } from "../core/bailout";
 import { ImportButton } from "./Overview";
 import { imperial, inQ, numQ, parseQ, setUnitSystem, type Qty, type UnitSystem, uD, uP, unitOf, unitSystem } from "../core/units";
 
@@ -53,6 +55,7 @@ export function SettingsScreen({ focus }: { focus?: string } = {}) {
         <label>{`Lahve: výchozí plnicí tlak (${unitOf("pressure")})`}<input inputMode="numeric" defaultValue={inQ("pressure", st.lb.settings.fillBar ?? 200)} onBlur={(e) => { const p = parseQ("pressure", e.target.value) ?? NaN, v = imperial() ? p : Math.round(p); if (v >= 50 && v <= 350) saveSettings({ fillBar: v }); }} /></label>
         <p className="note">{`Platí pro lahve ve Výstroji mimo on-board lahve rebreatheru (ty „Doplnit“ pod ${uP(100, String)}) a lahve na plnění. Plnicí tlak jde u lahve zadat zvlášť (např. ocel ${numQ("pressure", 232, String)} nebo ${uP(300, String)}). Prázdná pod ${uP(50, String)}.`}</p>
         <label data-set="boAir">{`Bailout: AIR dýchat do hloubky (${unitOf("depth")})`}<input inputMode="numeric" defaultValue={inQ("depth", st.lb.settings.boAirMax ?? 40)} onBlur={(e) => { const p = parseQ("depth", e.target.value) ?? NaN, v = imperial() ? p : Math.round(p); if (v > 0 && v <= 70) saveSettings({ boAirMax: v }); }} /></label>
+        <AscSettings />
         <label>Bailout: násobek TTS pro dekompresi na otevřeném okruhu<input inputMode="decimal" defaultValue={st.lb.settings.boTtsMul ?? 1.5} onBlur={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); if (v >= 1 && v <= 4) saveSettings({ boTtsMul: v }); }} /></label>
         <p className="note">Bailout po ponoru: potřeba plynu v nejhorším okamžiku ponoru proti BO a deko lahvím z „Lahve a spotřeba“, po plynech (AIR do nastavené hloubky, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6, hypoxické až od pO₂ 0,16). Dva výpočty: praktický – krizová spotřeba jen na začátku (řešení problému a první minuty výstupu), pak běžná; krizový – krizová spotřeba po celou dobu. Upozornění se řídí praktickým, když nestačí jen krizový, je to informace. TTS z počítače platí pro CCR – dekomprese na otevřeném okruhu je delší, proto násobek (P, prozatím; přesněji až s vlastním modelem dekomprese).</p>
         <label className="check" data-set="surfgf"><input type="checkbox" checked={!st.lb.settings.surfGfOff} onChange={(e) => saveSettings({ surfGfOff: !e.target.checked })} /> SurfGF při vynoření (dlaždice, trend a upozornění)</label>
@@ -466,4 +469,39 @@ async function editRig(serial: number, mode: string) {
     if (v != null && +v.replace(",", ".") > 1) patch.pscrRatio = +v.replace(",", ".");
   }
   await setComputerRig(serial, patch);
+}
+
+/** Bailout: výstupový profil – předvolba nebo vlastní pásma rychlostí a zastávek (A171). */
+function AscSettings() {
+  const st = useStore();
+  const set = st.lb.settings, preset = ascPreset(set);
+  const bands = ascBands(set);
+  const save = (b: AscBand[]) => saveSettings({ boAsc: "custom", boAscBands: b });
+  const upd = (k: number, patch: Partial<Record<"to" | "at" | "rate" | "min", number>> & { unit?: "%" | "m" }) => save(bands.map((b, j) => (j === k ? ({ ...b, ...patch } as AscBand) : b)));
+  const num = (v: string) => parseFloat(v.replace(",", "."));
+  const depthLbl = (v: number, u: "%" | "m") => (u === "%" ? `${v} % max. hloubky` : uD(v, String));
+  return (
+    <div className="asc-set">
+      <label>Bailout: výstup<select value={preset} onChange={(e) => { const p = e.target.value as AscPreset; saveSettings(p === "custom" ? { boAsc: "custom", boAscBands: bands } : { boAsc: p }); }}>
+        {(Object.keys(ASC_NAMES) as AscPreset[]).map((k) => <option key={k} value={k}>{ASC_NAMES[k]}</option>)}
+      </select></label>
+      {preset !== "custom" ? <p className="note">{bands.map((b) => ("rate" in b ? `${b.rate} m/min do ${b.to === 0 ? "hladiny" : depthLbl(b.to, b.unit)}` : `zastávka ${b.min} min v ${depthLbl(b.at, b.unit)}`)).join(" · ")}. Pro úpravu zvol Vlastní.</p>
+        : <div className="asc-rows">
+          {bands.map((b, k) => (
+            <div className="asc-row" key={k + JSON.stringify(b)}>
+              {"rate" in b ? <>
+                <input inputMode="decimal" defaultValue={b.rate} onBlur={(e) => { const v = num(e.target.value); if (v > 0 && v <= 30) upd(k, { rate: v }); }} /><span>m/min do</span>
+                <input inputMode="decimal" defaultValue={b.to} onBlur={(e) => { const v = num(e.target.value); if (v >= 0) upd(k, { to: v }); }} />
+              </> : <>
+                <span>zastávka</span><input inputMode="decimal" defaultValue={b.min} onBlur={(e) => { const v = num(e.target.value); if (v > 0 && v <= 120) upd(k, { min: v }); }} /><span>min v</span>
+                <input inputMode="decimal" defaultValue={b.at} onBlur={(e) => { const v = num(e.target.value); if (v > 0) upd(k, { at: v }); }} />
+              </>}
+              <select value={b.unit} onChange={(e) => upd(k, { unit: e.target.value as "%" | "m" })}><option value="%">% max.</option><option value="m">m</option></select>
+              <button className="btn small" aria-label="Smazat" onClick={() => bands.length > 1 && save(bands.filter((_, j) => j !== k))}>✕</button>
+            </div>))}
+          <div className="row"><button className="btn small" onClick={() => save([...bands, { to: 0, unit: "m", rate: 1 }])}>+ pásmo</button><button className="btn small" onClick={() => save([...bands, { at: 6, unit: "m", min: 1 }])}>+ zastávka</button></div>
+          <p className="note">Každé pásmo platí od konce hlubšího pásma (nebo od hloubky problému) do zadané hloubky; „do 0 m“ = až na hladinu. Procenta jsou z max. hloubky ponoru. Čas výstupu a zastávek se odečte od dekomprese (TTS × násobek).</p>
+        </div>}
+    </div>
+  );
 }

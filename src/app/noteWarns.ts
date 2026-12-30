@@ -1,15 +1,22 @@
 // Upozornění ponoru, která závisí na údajích uživatele (lahve v „Lahve a spotřeba“, nastavení): bailout a SurfGF při vynoření.
 import { tankMix, tankVol, type DiveNote, type Meta, type Settings } from "./model";
-import { BO_PO2_MIN, NO_GAS, bailoutPlan, gasLabelOf, gasMaxDepth, gasMinDepth, type BoPlan } from "../core/bailout";
+import { ASC_PRESETS, BO_PO2_MIN, NO_GAS, bailoutPlan, gasLabelOf, gasMaxDepth, gasMinDepth, type AscBand, type AscPreset, type BoPlan } from "../core/bailout";
 const num2 = (v: number) => v.toLocaleString(LOC, { minimumFractionDigits: 2 });
 import { LOC } from "./i18n";
 import { uD, uG, uV } from "../core/units";
 
 export const BO_SAC = 20, BO_SAC2 = 20, BO_STRESS_MIN = 5, BO_AIR_MAX = 40, BO_TTS_MUL = 1.5, SURF_GF_LIM = 70;
 /** Volby výpočtu: crisis = krizová spotřeba po celou dobu, jinak praktický (krizová jen prvních pár minut, pak běžná) – A168. */
+/** Výstupový profil pro bailout (A171): předvolba, nebo vlastní pásma. */
+export const ascPreset = (set: Settings): AscPreset => set.boAsc || "std";
+export function ascBands(set: Settings): AscBand[] {
+  const p = ascPreset(set);
+  return p === "custom" ? (set.boAscBands?.length ? set.boAscBands : ASC_PRESETS.std) : ASC_PRESETS[p];
+}
+export const ASC_NAMES: Record<AscPreset, string> = { std: "Standard 9 m/min", gue: "GUE", rd: "Ratio Deco", "931": "9 / 3 / 1", custom: "Vlastní" };
 export const boOpts = (m: Meta, set: Settings, crisis = false) => {
   const sac = set.boSac || BO_SAC;
-  return { sac, airMax: set.boAirMax || BO_AIR_MAX, ttsMul: set.boTtsMul || BO_TTS_MUL, surfP: m.h.surfP, sal: m.h.salinity,
+  return { asc: ascBands(set), sac, airMax: set.boAirMax || BO_AIR_MAX, ttsMul: set.boTtsMul || BO_TTS_MUL, surfP: m.h.surfP, sal: m.h.salinity,
     ...(crisis ? {} : { sac2: Math.min(set.boSac2 || BO_SAC2, sac), stressMin: set.boStressMin ?? BO_STRESS_MIN }) };
 };
 /** Popis spotřeby do textů. */
@@ -60,7 +67,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}′${String(Math.round(s % 60)
 /** Upozornění pro seznam, detail a ⚠ (název určuje kategorii štítku: „Bailout…“ → BO, „SurfGF…“ → GF). */
 function shortText(bo: { t: number; short: BoShort | null }, set: Settings, crisis: boolean): string {
   const s = bo.short!;
-  return `${gasLabelOf(s.gas)}: při problému v ${mmss(bo.t)} by došel v ${s.depth != null ? uD(s.depth, String) : "? m"} i po využití ostatních lahví – potřeba asi ${uV(s.need, String)}, s sebou ${uV(s.have, String)}, chybělo ${uV(s.short, String)} (${boSacText(set, crisis)}, deko × ${set.boTtsMul || BO_TTS_MUL}).`;
+  return `${gasLabelOf(s.gas)}: při problému v ${mmss(bo.t)} by došel v ${s.depth != null ? uD(s.depth, String) : "? m"} i po využití ostatních lahví – potřeba asi ${uV(s.need, String)}, s sebou ${uV(s.have, String)}, chybělo ${uV(s.short, String)} (${boSacText(set, crisis)}, deko × ${set.boTtsMul || BO_TTS_MUL}${ascPreset(set) === "std" ? "" : `, výstup ${ASC_NAMES[ascPreset(set)]}`}).`;
 }
 
 export function noteWarns(m: Meta, note: DiveNote | undefined, set: Settings): { level: "warn" | "bad" | "info"; title: string; text: string }[] {

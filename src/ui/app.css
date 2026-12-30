@@ -800,3 +800,16 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .toast-act { margin-left: 12px; background: none; border: 0; color: var(--accent); font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
 .fix-card { border: 1px solid var(--warn); }
 .fix-card p { margin: 0 0 8px; }
+/* bailout: pohled podle hloubky (A170), výstupový profil (A171) */
+.bo-mode { margin: 4px 0 8px; flex-wrap: wrap; }
+.bo-depth .seg { margin-bottom: 6px; }
+.bo-moment { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.bo-moment input[type=range] { width: 100%; }
+.bo-depth-svg { width: 100%; height: auto; display: block; margin: 6px 0; }
+.bo-steps { margin: 6px 0 0; padding-left: 0; list-style: none; font-size: 13px; }
+.bo-steps li { display: flex; align-items: center; gap: 6px; padding: 2px 0; flex-wrap: wrap; }
+.bo-steps li i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.asc-rows { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.asc-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.asc-row input { width: 58px; }
+.asc-row select { width: auto; }

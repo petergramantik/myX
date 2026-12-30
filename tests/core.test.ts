@@ -895,6 +895,12 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   const pr = { t: [0, 600], z: [40, 40], tts: [20, 20], stop: [6, 6] }, tk = [{ mix: "21/0", liters: 2400 }];
   const crP = bailoutPlan(pr, tk, { sac: 35, airMax: 40, ttsMul: 1.5 }), prP = bailoutPlan(pr, tk, { sac: 35, airMax: 40, ttsMul: 1.5, sac2: 20, stressMin: 5 });
   ok(prP.total[1]! < crP.total[1]! && prP.total[1]! > crP.total[1]! * 20 / 35, "bailout: praktický výpočet (35 → 20 l/min po 5 min) leží mezi běžnou a krizovou spotřebou (A168)");
+  const { slices, ASC_PRESETS } = await import("../src/core/bailout");
+  const asc = (xs: { kind: string; min: number }[]) => xs.filter((x) => x.kind === "asc" || x.kind === "stop").reduce((a, x) => a + x.min, 0);
+  const sl = slices(60, 40, 9, 1, ASC_PRESETS["931"], 60);
+  ok(Math.abs(asc(sl) - (30 / 9 + 15 / 3 + 15)) < 0.01 && Math.abs(sl.filter((x) => x.kind === "deco").reduce((a, x) => a + x.min, 0) - (40 - asc(sl))) < 0.01, "výstup 9/3/1: pásma z % max. hloubky, čas výstupu se odečte od deko (A171)");
+  ok(Math.abs(asc(slices(30, 0, 0, 1, ASC_PRESETS["931"], 60)) - (15 / 3 + 15)) < 0.01, "výstup 9/3/1: problém mělčeji – procenta z max. hloubky ponoru, ne z hloubky problému");
+  ok(Math.abs(asc(slices(60, 0, 0, 1, ASC_PRESETS.std, 60)) - 60 / 9) < 0.01, "výstup Standard: 9 m/min jako dřív");
   const { fillTimeOnDay, misplacedFills, isReset } = await import("../src/core/scrubber");
   const D0 = 1_766_016_000; // půlnoc (UTC = místní čas v uložení)
   const sd = (id: string, start: number, ls: number, le: number) => ({ id, start, diveS: 3600, total: 240, leftStart: ls, leftEnd: le });
