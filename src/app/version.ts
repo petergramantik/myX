@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.11";
+export const APP_VERSION = "1.51.12";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.12", date: "2026-12-30", title: "Bailout: Norm / Stres vpravo", items: [
+    "Graf bailoutu: přepínač Norm / Stres zarovnaný k pravému okraji (A183).",
+  ] },
   { version: "1.51.11", date: "2026-12-30", title: "Bailout: přepínače na jednom řádku, stresová spotřeba", items: [
     "Graf bailoutu: přepínače Výstup / Potřeba (Výstup první a výchozí) a Norm / Stres na jednom řádku (A182).",
     "„Krizová spotřeba“ přejmenovaná na „stresová spotřeba“ v Nastavení, upozorněních i nápovědě; výpočty normální a stresový.",

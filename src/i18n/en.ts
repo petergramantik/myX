@@ -1977,6 +1977,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Bailout: Norm / Stres vpravo": "Bailout: Norm / Stress on the right",
 "Bailout: přepínače na jednom řádku, stresová spotřeba": "Bailout: switches on one line, stress consumption",
 "Rozjetá čidla oranžově": "Diverging cells in orange",
 "Nasycení tkání: jeden graf, přesycení a co z něj plyne": "Tissue loading: one chart, supersaturation and what follows from it",
