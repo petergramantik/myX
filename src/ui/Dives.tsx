@@ -6,7 +6,7 @@ import { DEC, LOC } from "../app/i18n";
 import { gasDisp } from "../app/gas";
 import { obShut, onboardPress } from "../app/gearSync";
 import { prepSuitOnly } from "../app/model";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Dive } from "../core/dive";
 import { type Thresholds, BTN_NAMES, pressGaps, GAS_COLOR, dur, tpt, po2HighZones, po2DilZones, po2HiLevel, cellCalibration, pressureAnalysis, cellSpread, diveWarnings, batSwapInfo, gasLabel, gasSegments, o2Doses, realStops, scrName, setpointChanges, summarize, type Alert } from "../core/analysis";
 import { answerOc, ME, adoptForeign, aliasGuess, compModel, deleteGuestDives, toast, nearestPair, applySuggestion, diveHeads, loadDive, myNum, ownMetas, segInfo, setNote, setSegOverride, suggestionsFor, viewMetas, type Suggest } from "../app/store";
@@ -221,6 +221,8 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
 type Tab = "log" | "charts" | "values" | "events";
 // přechod na sousední ponor (swipe, ‹ ›) zachová otevřenou záložku
 let carryTab: Tab | null = null;
+/** A172: graf, na kterém uživatel v záložce Grafy právě je (podle posunu), a graf k obnovení po přechodu na sousední ponor. */
+let activeChart: string | null = null, carryChart: string | null = null;
 // režim Tech / Log se při přechodu na sousední ponor zachová
 let carryView: "tech" | "log" | null = null;
 
@@ -253,16 +255,16 @@ export function DiveScreen({ id }: { id: string }) {
     if (!t0) return;
     const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    if (dx < 0 && next) { carryTab = tab; carryView = view; setSlide("from-right"); go({ t: "dive", id: next.id }); }
-    else if (dx > 0 && prev) { carryTab = tab; carryView = view; setSlide("from-left"); go({ t: "dive", id: prev.id }); }
+    if (dx < 0 && next) { carryTab = tab; carryView = view; carryChart = tab === "charts" ? activeChart : null; setSlide("from-right"); go({ t: "dive", id: next.id }); }
+    else if (dx > 0 && prev) { carryTab = tab; carryView = view; carryChart = tab === "charts" ? activeChart : null; setSlide("from-left"); go({ t: "dive", id: prev.id }); }
   };
   return (
     <div className={"screen " + slide} key={id} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onAnimationEnd={() => setSlide("")}>
       <div className="dive-head">
-        <button className="btn small" disabled={!prev} onClick={() => { if (prev) { carryTab = tab; carryView = view; setSlide("from-left"); go({ t: "dive", id: prev.id }); } }}>‹</button>
+        <button className="btn small" disabled={!prev} onClick={() => { if (prev) { carryTab = tab; carryView = view; carryChart = tab === "charts" ? activeChart : null; setSlide("from-left"); go({ t: "dive", id: prev.id }); } }}>‹</button>
         <div><b>Ponor {myNum(id)}</b><small>{fmtDateTime(meta.start)} · v počítači #{meta.num}</small></div>
         <button className="btn small share-btn" title="Sdílet ponor" onClick={async () => { const k = await choose("Sdílet ponor", [{ key: "img", label: "Jako obrázek", note: "Základní údaje a profil ponoru – např. do WhatsAppu.", primary: true }, { key: "log", label: "Log ponoru (soubor)", note: "Pro otevření v reLogu nebo Shearwater Cloudu." }]); if (k === "img") await shareDiveImage(meta); else if (k === "log") await shareDives([meta]); }}><ShareIcon /></button>
-        <button className="btn small" disabled={!next} onClick={() => { if (next) { carryTab = tab; carryView = view; setSlide("from-right"); go({ t: "dive", id: next.id }); } }}>›</button>
+        <button className="btn small" disabled={!next} onClick={() => { if (next) { carryTab = tab; carryView = view; carryChart = tab === "charts" ? activeChart : null; setSlide("from-right"); go({ t: "dive", id: next.id }); } }}>›</button>
       </div>
       <div className="tabs">
         {([["log", "Logbook"], ["charts", "Grafy"], ["values", "Hodnoty"], ["events", "Události"]] as [Tab, string][]).map(([k, l]) =>
@@ -1248,6 +1250,62 @@ function ProfileCard({ d }: { d: Dive }) {
   );
 }
 
+/** A172: rychlá volba grafu – štítky grafů, které ponor má; přilepené pod záhlavím, aktivní podle posunu, tečka podle upozornění. */
+const QC_LABEL: Record<string, string> = { profile: "Profil", po2: "pO₂", co2: "CO₂", deco: "Deko", tissue: "Tkáně", press: "Tlaky", bailout: "Bailout", temp: "Teplota", speed: "Rychlost", n2: "N₂", he: "He" };
+const QC_OF_CAT: Record<TagCat, string> = { "pO₂": "po2", "CO₂": "co2", "ČIDLO": "po2", "TLAK": "press", "BAT": "temp", "SP": "po2", "BO": "bailout", "GF": "tissue" };
+function QuickCharts({ d, skip }: { d: Dive; skip: boolean }) {
+  const st = useStore();
+  const [keys, setKeys] = useState<string[]>([]);
+  const [act, setAct] = useState<string | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const meta = viewMetas().find((m) => m.id === d.id) || st.metas.find((m) => m.id === d.id);
+  // tečky: nejzávažnější upozornění ponoru (stejné jako štítky v seznamu, bez skrytých) u grafu, kam patří
+  const dots: Record<string, "warn" | "bad"> = {};
+  if (meta) for (const t of diveTagsOfMeta(st.metas, meta, st.lb.settings.th)) { const k = QC_OF_CAT[t.cat]; if (k && dots[k] !== "bad") dots[k] = t.level; }
+  const offset = () => ((document.querySelector(".top") as HTMLElement | null)?.getBoundingClientRect().bottom ?? 0) + (bar.current?.offsetHeight ?? 0) + 6;
+  const jump = (k: string, smooth = true) => {
+    const el = document.querySelector(`[data-qc="${k}"]`) as HTMLElement | null;
+    if (!el) return;
+    window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - offset(), behavior: smooth ? "smooth" : "auto" });
+    const card = el.querySelector(".card") as HTMLElement | null;
+    if (card && smooth) { card.classList.remove("qc-flash"); void card.offsetWidth; card.classList.add("qc-flash"); }
+  };
+  // grafy, které se opravdu vykreslily (prázdné obaly se vynechají)
+  useLayoutEffect(() => {
+    const ks = [...document.querySelectorAll<HTMLElement>("[data-qc]")].filter((e) => e.offsetHeight > 0).map((e) => e.dataset.qc!);
+    setKeys((p) => (p.join() === ks.join() ? p : ks));
+    const top = (document.querySelector(".top") as HTMLElement | null)?.offsetHeight ?? 0;
+    if (bar.current) bar.current.style.top = `${top}px`;
+  });
+  // po přechodu na sousední ponor stejný graf (bod 4)
+  useEffect(() => {
+    const k = carryChart; carryChart = null;
+    if (k && !skip) requestAnimationFrame(() => requestAnimationFrame(() => jump(k, false)));
+    return () => { activeChart = null; };
+  }, [d.id]);
+  // aktivní štítek podle posunu
+  useEffect(() => {
+    let raf = 0;
+    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+      const lim = offset() + 40;
+      let cur: string | null = null;
+      for (const e of document.querySelectorAll<HTMLElement>("[data-qc]")) if (e.offsetHeight > 0 && e.getBoundingClientRect().top <= lim) cur = e.dataset.qc!;
+      cur ??= document.querySelector<HTMLElement>("[data-qc]")?.dataset.qc ?? null; // nahoře stránky první graf
+      activeChart = cur; setAct(cur);
+    }); };
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
+  }, []);
+  // aktivní štítek držet ve viditelné části řádku
+  useEffect(() => { bar.current?.querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [act]);
+  return (
+    <div className="qc-bar" ref={bar}>
+      {keys.map((k) => <button key={k} className={"qc" + (act === k ? " on" : "")} onClick={() => jump(k)}>{QC_LABEL[k] || k}{dots[k] && <i className={"qc-dot " + dots[k]} />}</button>)}
+    </div>
+  );
+}
+
 function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
   const s = d.s;
   const stC = useStore();
@@ -1313,9 +1371,10 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
   return (
     <ZoomCtx.Provider value={{ z: zoom, setZ: setZoom }}>
     <ChartDefs.Provider value={{ profile: s.depth, zoom: true }}>
-      <ProfileCard d={d} />
+      <QuickCharts d={d} skip={!!focus} />
+      <div data-qc="profile"><ProfileCard d={d} /></div>
       {cc ? <>
-      <div data-chart="po2"><Card title="pO₂ a čidla">
+      <div data-chart="po2" data-qc="po2"><Card title="pO₂ a čidla">
         {cellMode === "cal" ? (
           <LineChart t={s.t} focusT={fT("po2")} under={cellSeg} yInclude={[1.6]} hlines={[{ v: Math.max(...s.ppo2.filter((v, i) => s.t[i] <= d.h.diveTimeS)), color: "#b0bec5" }, { v: 1.6, color: "#ef5350" }]} toggle bandLegend={usedBands} marks={doses.map((x) => ({ t: x.t, color: DOSE_COLOR[x.kind], label: DOSE_LABEL[x.kind] }))} pins={spPins(d)} bands={po2Bands} series={[
             { label: "Průměr pO₂", color: C[0], values: s.ppo2, unit: "bar", width: 2 }, { label: cellName(1), color: C[1], values: cells[0], unit: "bar", width: 1 },
@@ -1333,10 +1392,10 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
           Čárky dole = nárůsty O₂ podle druhu: <span style={{ color: DOSE_COLOR.sol }}>■ solenoid (pravděpodobně) {doses.filter((x) => x.kind === "sol").length}×</span>, <span style={{ color: DOSE_COLOR.man }}>■ ručně O₂ {doses.filter((x) => x.kind === "man").length}×</span>, <span style={{ color: DOSE_COLOR.amb }}>■ ručně O₂, nebo diluent {doses.filter((x) => x.kind === "amb").length}×</span>, <span style={{ color: DOSE_COLOR.dil }}>■ diluent {doses.filter((x) => x.kind === "dil").length}×</span>. Solenoid dávkuje jen pod setpointem – nárůst nad ním je ruční. Pásma: červené = alarm vysokého pO₂ z počítače, oranžové = alarm nízkého pO₂, žluté / sytě červené = vlastní detekce vysokého pO₂, tyrkysové = čidla se rozcházejí o víc než 0,3 bar.
         </p></Desc>
       </Card></div>
-      </> : <div data-chart="po2"><SupplyPo2Card d={d} focusT={fT("po2")} warns={warns} focus={focus} /></div>}
-      <div data-chart="co2"><Co2Card d={d} focusT={fT("co2") ?? fT("effort")} warns={warns} focus={focus} /></div>
+      </> : <div data-chart="po2" data-qc="po2"><SupplyPo2Card d={d} focusT={fT("po2")} warns={warns} focus={focus} /></div>}
+      <div data-chart="co2" data-qc="co2"><Co2Card d={d} focusT={fT("co2") ?? fT("effort")} warns={warns} focus={focus} /></div>
       {deco && <>
-      <Card title="Dekomprese">
+      <div data-qc="deco"><Card title="Dekomprese">
         <LineChart t={s.t} invertLeft axisUnits={{ l: "min ↓", r: "min" }} series={[
           // NDL doplňkově na pravé ose omezené na 30 min (vyšší hodnoty u horního okraje), aby deko údaje měly celé měřítko
           { label: "NDL", color: C[0], values: s.stopt.map((v, i) => (s.stop[i] > 0 || s.t[i] > d.h.diveTimeS ? null : Math.min(30, v))), unit: "min", right: true, noTip: true },
@@ -1345,36 +1404,36 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
           { label: "", color: "transparent", values: s.t.map((_, i) => (i === 0 ? 10 : null)), noTip: true }, // měřítko aspoň 0–10 min (krátké TTS nevypadá dramaticky)
         ]} extra={[{ label: "NDL", values: s.stopt.map((v, i) => (s.stop[i] > 0 || s.t[i] > d.h.diveTimeS ? "–" : v >= 99 ? "> 99 min" : `${v} min`)) }, { label: "Zastávka", values: s.stop.map((v) => (v > 0 ? `${uD(v, String)}` : "–")) }]} />
         <Desc k="deco"><p className="note"><b>Deko údaje rostou dolů</b> (levá osa, 0 nahoře), NDL nahoru – dokud máš rezervu, je NDL nahoře a deko čáry leží u horního okraje; když NDL dojde k nule, deko čáry začnou klesat. <b>NDL</b> (tenká čára, pravá osa omezená na 30 min – vyšší hodnoty jsou u horního okraje, přesná hodnota v pruhu pod grafem) – kolik minut můžeš zůstat v aktuální hloubce bez povinné zastávky. <b>Čas na zastávce</b> – zbývající čas na aktuální deko zastávce (hloubka zastávky v popisku posuvníku). <b>TTS</b> – celkový čas výstupu na hladinu včetně zastávek, kdybys začal stoupat hned. <b>@+5</b> – jaké by bylo TTS, kdybys v aktuální hloubce zůstal ještě 5 min (rozdíl proti TTS = jak rychle deko roste).</p></Desc>
-      </Card>
-      <Card title="Tkáně a kyslík">
+      </Card></div>
+      <div data-qc="tissue"><Card title="Tkáně a kyslík">
         <LineChart t={s.t} bands={gfLoad.map((r) => ({ ...r, color: "#90a4ae" }))} bandLegend={gfLoad.length ? [{ color: "#90a4ae", label: "nasycování (počítač ukazuje --)" }] : []} series={[
           { label: "GF99", color: C[5], values: s.gf99, unit: "%", width: 2, nullText: "--" }, { label: `GF High ${d.h.gfHi}`, color: "#b0bec5", values: s.t.map(() => d.h.gfHi), unit: "%", dash: "4 3", width: 1, noTip: true },
           { label: "CNS", color: C[4], values: s.cns, unit: "%" },
         ]} />
         <Desc k="tissue"><p className="note"><b>GF99</b> – jak blízko jsou tkáně povolenému přesycení (0 % = bez přesycení, 100 % = hranice modelu Bühlmann); při výstupu roste, na zastávkách klesá. Čárkovaně tvůj GF High – výš by se jít nemělo. Šedě úseky, kdy se tkáně teprve nasycují (sestup, dno, opětovné zanoření) – přesycení není, počítač ukazuje „--“. Skok na konci je <b>Surface GF</b> po vynoření – během povrchového intervalu pak klesá. <b>CNS</b> – kumulativní kyslíková zátěž centrální nervové soustavy, limit 100 %.</p></Desc>
-      </Card>
+      </Card></div>
       </>}
       {hasPress && <>
-      <div data-chart="press"><Card title="Tlak v láhvích">
+      <div data-chart="press" data-qc="press"><Card title="Tlak v láhvích">
         <LineChart t={s.t} focusT={fT("press")} series={[{ label: "Diluent", color: GAS_COLOR[gasLabel(gasSegments(d).map((g) => g.mix).find((m) => m !== "100/0") || "21/0").cls], values: pressGaps(s.dil), unit: "bar", q: "pressure" }, { label: "O₂", color: GAS_COLOR.o2, values: pressGaps(s.o2p), unit: "bar", q: "pressure" }]} extra={depthExtra} />
         <ChartEvents warns={warns} keys={["press"]} focus={focus} />
         <Desc k="press"><p className="note">{`Hodnota kolem ${numQ("pressure", 8, String)}–${uP(11, String)} u O₂ odpovídá mezitlaku prvního stupně, ne tlaku v láhvi.`}</p></Desc>
       </Card></div>
       </>}
-      {boC && <div data-chart="bailout"><BailoutCard d={d} bo={boC} extra={depthExtra} focusT={fT("bailout")} /></div>}
-      <div data-chart="temp"><Card title="Teplota a baterie">
+      {boC && <div data-chart="bailout" data-qc="bailout"><BailoutCard d={d} bo={boC} extra={depthExtra} focusT={fT("bailout")} /></div>}
+      <div data-chart="temp" data-qc="temp"><Card title="Teplota a baterie">
         <LineChart t={s.t} focusT={fT("temp")} series={[{ label: "Teplota", color: C[1], values: s.temp, unit: "°C" }, { label: "Baterie", color: C[4], values: s.bv, unit: "V", right: true }]} extra={depthExtra} />
         <ChartEvents warns={warns} keys={["temp"]} focus={focus} />
       </Card></div>
-      <Card title="Rychlost">
+      <div data-qc="speed"><Card title="Rychlost">
         <LineChart t={s.t} zero series={[{ label: "Rychlost", color: C[0], values: vrate, unit: "m/min" }]} extra={depthExtra} />
         <Desc k="speed"><p className="note">Vertikální rychlost v m/min, průměr za 30 s. <b>Nad nulou výstup, pod nulou klesání</b> – čím dál od nuly, tím rychleji; zuby jsou střídání zrychlení a zpomalení. Max. výstup a klesání ve V kostce jsou z jednotlivých 5s vzorků, proto bývají vyšší než v grafu.</p></Desc>
-      </Card>
+      </Card></div>
       {deco && <>
-      <Card title="Nasycení tkání N₂">
+      <div data-qc="n2"><Card title="Nasycení tkání N₂">
         <TissueMap snaps={d.tissues.map((x) => ({ t: x.t, v: x.n2 }))} end={s.t[s.t.length - 1]} />
-      </Card>
-      {hasHe && <Card title="Nasycení tkání He"><TissueMap snaps={d.tissues.map((x) => ({ t: x.t, v: x.he }))} end={s.t[s.t.length - 1]} /></Card>}
+      </Card></div>
+      {hasHe && <div data-qc="he"><Card title="Nasycení tkání He"><TissueMap snaps={d.tissues.map((x) => ({ t: x.t, v: x.he }))} end={s.t[s.t.length - 1]} /></Card></div>}
       </>}
     </ChartDefs.Provider>
     </ZoomCtx.Provider>

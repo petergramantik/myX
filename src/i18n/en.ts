@@ -9,6 +9,8 @@ export const EN: Record<string, string> = {
 "ponorů se nestáhlo": "dives were not downloaded",
 "Synchronizace:": "Sync:",
 "ponory jsou": "dives are",
+"Tkáně": "Tissues",
+"Tlaky": "Pressures",
 "Podle hloubky": "By depth",
 "Bez zadaných bailout lahví (Lahve a spotřeba) není co zobrazit.": "No bailout cylinders entered (Cylinders and gas use) – nothing to show.",
 "Problém v": "Problem at",
@@ -1940,6 +1942,7 @@ export const EN: Record<string, string> = {
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Audit: dekodér, spojené ponory a synchronizace": "Audit: decoder, joined dives and sync",
+"Rychlá volba grafu": "Quick chart choice",
 "Bailout: výstupový profil a pohled podle hloubky": "Bailout: ascent profile and by-depth view",
 "Bailout: praktický a krizový výpočet": "Bailout: practical and crisis calculation",
 "Opravy z auditu: bezpečnost dat a bailout": "Audit fixes: data safety and bailout",

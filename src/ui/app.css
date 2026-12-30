@@ -813,3 +813,12 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .asc-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
 .asc-row input { width: 58px; }
 .asc-row select { width: auto; }
+/* A172: rychlá volba grafu */
+.qc-bar { position: sticky; z-index: 9; display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px 8px; margin: 0 -2px 6px; background: var(--bg); scrollbar-width: none; }
+.qc-bar::-webkit-scrollbar { display: none; }
+.qc-bar .qc { position: relative; flex: none; background: var(--panel); border: 1px solid var(--line); color: var(--muted); border-radius: 16px; padding: 5px 12px; font-size: 13px; white-space: nowrap; }
+.qc-bar .qc.on { background: #0277bd; color: #fff; border-color: #0288d1; }
+.qc-dot { position: absolute; top: 2px; right: 3px; width: 7px; height: 7px; border-radius: 50%; }
+.qc-dot.warn { background: #ffb74d; } .qc-dot.bad { background: #ef5350; }
+@keyframes qcflash { 0% { box-shadow: 0 0 0 2px #4fc3f7; } 100% { box-shadow: 0 0 0 2px transparent; } }
+.card.qc-flash { animation: qcflash 1.4s ease-out; }
