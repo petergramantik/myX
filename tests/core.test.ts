@@ -928,6 +928,8 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(!mergeLogbooks(L1, L2).answered["oc:d1"] && !mergeLogbooks(L2, L1).answered["oc:d1"], "odpověď OC: zrušení se synchronizací nevrátí");
   const { canonId } = await import("../src/app/store");
   ok(canonId("cloud1", "ble-306e13c5-1") === "ble-306e13c5-1" && canonId("ble-306e13c5-1", "cloud1") === "ble-306e13c5-1" && canonId("b", "a") === "a", "duplicita: obě zařízení zvolí stejné id (Bluetooth, jinak menší)");
+}
+
 { // A175–A180: tkáně
   const { gfAt, minutesToEq } = await import("../src/core/tissues");
   const eq = (1.013 - 0.0627) * 0.7902;
