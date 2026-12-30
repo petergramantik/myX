@@ -816,9 +816,9 @@ const BO_COL = ["#4fc3f7", "#ffb74d", "#81c784", "#ce93d8", "#e57373", "#fff176"
 function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<ReturnType<typeof bailoutOf>>; extra?: Parameters<typeof LineChart>[0]["extra"]; focusT?: number }) {
   const st = useStore();
   const m = viewMetas().find((x) => x.id === d.id) || st.metas.find((x) => x.id === d.id);
-  // A168: praktický výpočet (krizová spotřeba jen na začátku) nebo krizový (krizová po celou dobu)
+  // A168: normální výpočet (stresová spotřeba jen na začátku) nebo stresový (stresová po celou dobu)
   const [crisis, setCrisis] = useState(false);
-  const [byDepth, setByDepth] = useState(false); // A170: pohled „Podle hloubky“
+  const [byDepth, setByDepth] = useState(true); // A182: výchozí pohled „Výstup v čase“
   const set = st.lb.settings;
   const o = m ? boOpts(m, set, crisis) : { sac: BO_SAC, airMax: 40, ttsMul: 1.5 };
   const tk = boTanks(st.lb.notes[d.id]) || [];
@@ -858,13 +858,15 @@ function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<Return
   return (
     <section className="card" id="bo-card">
       <h2>Bailout</h2>
-      <div className="seg small bo-mode">
-        <button className={!byDepth ? "on" : ""} onClick={() => setByDepth(false)}>Potřeba v čase</button>
-        <button className={byDepth ? "on" : ""} onClick={() => setByDepth(true)}>Výstup v čase</button>
-      </div>
-      <div className="seg small bo-mode">
-        <button className={!crisis ? "on" : ""} onClick={() => setCrisis(false)}>Praktický</button>
-        <button className={crisis ? "on" : ""} onClick={() => setCrisis(true)}>Krizový</button>
+      <div className="bo-switch">
+        <div className="seg small">
+          <button className={byDepth ? "on" : ""} title="Výstup v čase" onClick={() => setByDepth(true)}>Výstup</button>
+          <button className={!byDepth ? "on" : ""} title="Potřeba v čase" onClick={() => setByDepth(false)}>Potřeba</button>
+        </div>
+        <div className="seg small">
+          <button className={!crisis ? "on" : ""} title="Normální výpočet: stresová spotřeba jen na začátku, pak běžná" onClick={() => setCrisis(false)}>Norm</button>
+          <button className={crisis ? "on" : ""} title="Stresový výpočet: stresová spotřeba po celou dobu" onClick={() => setCrisis(true)}>Stres</button>
+        </div>
       </div>
       {byDepth ? <BoDepthView prof={prof} tk={tk} o={o} plan={plan} cols={Object.fromEntries(plan.gases.map((g, k) => [g, cols[k]]))} />
         : <LineChart t={d.s.t} focusT={focusT} extra={extra}
@@ -872,7 +874,7 @@ function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<Return
       {!byDepth && series.length > 0 && <p className="note">Plná čára = potřeba z plynu při problému v daném okamžiku, čárkovaná = kolik ho máš s sebou. Kde plná přeleze čárkovanou, plyn nestačí.</p>}
       {w && <p className="small">{sh ? <span className="c-warn">Nejhůř v {dur(w.t)}: {`${gasLabelOf(sh.gas)} dojde v ${sh.depth != null ? uD(sh.depth, String) : "? m"}`} – potřeba {uV(sh.need, String)}, s sebou {uV(sh.have, String)}, chybí {uV(sh.short, String)}.</span>
         : <>Nejhůř v {dur(w.t)}: celkem {uV(w.total, String)}{cr?.have != null ? `, s sebou ${uV(cr.have, String)}` : " – bailout lahve nezadány"}.</>}</p>}
-      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup {uR(9, String)} a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách. Praktický výpočet: krizová spotřeba {uG(set.boSac || BO_SAC, String)} prvních {set.boStressMin ?? BO_STRESS_MIN} min, pak běžná {uG(Math.min(set.boSac2 || BO_SAC2, set.boSac || BO_SAC), String)}; krizový: krizová spotřeba po celou dobu. Upozornění „Bailout by nestačil“ se řídí praktickým výpočtem, když nestačí jen krizový, je to informace. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6 a od pO₂ 0,16 (hypoxický plyn mělčeji jen nouzově); červeně úseky, kde žádný zadaný plyn dýchat nejde. Plyn s sebou: BO a deko lahve z „Lahve a spotřeba“ (tlak před × objem), externí O₂ a diluent s tlakem po ponoru. Nastavení → Výbava: spotřeby, hloubka pro vzduch, násobek TTS.</p></Desc>
+      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup {uR(9, String)} a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách. Normální výpočet: stresová spotřeba {uG(set.boSac || BO_SAC, String)} prvních {set.boStressMin ?? BO_STRESS_MIN} min, pak běžná {uG(Math.min(set.boSac2 || BO_SAC2, set.boSac || BO_SAC), String)}; stresový: stresová spotřeba po celou dobu. Upozornění „Bailout by nestačil“ se řídí normálním výpočtem, když nestačí jen stresový, je to informace. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6 a od pO₂ 0,16 (hypoxický plyn mělčeji jen nouzově); červeně úseky, kde žádný zadaný plyn dýchat nejde. Plyn s sebou: BO a deko lahve z „Lahve a spotřeba“ (tlak před × objem), externí O₂ a diluent s tlakem po ponoru. Nastavení → Výbava: spotřeby, hloubka pro vzduch, násobek TTS.</p></Desc>
     </section>
   );
 }
