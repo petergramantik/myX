@@ -9,6 +9,9 @@ export const EN: Record<string, string> = {
 "ponorů se nestáhlo": "dives were not downloaded",
 "Synchronizace:": "Sync:",
 "ponory jsou": "dives are",
+"Stát": "Country",
+"Oblast": "Region",
+"Nadm. výška": "Altitude",
 "Normální výpočet: stresová spotřeba jen na začátku, pak běžná": "Normal calculation: stress consumption only at the start, then normal",
 "Norm": "Norm",
 "Stresový výpočet: stresová spotřeba po celou dobu": "Stress calculation: stress consumption the whole time",
@@ -1986,6 +1989,7 @@ export const EN: Record<string, string> = {
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Audit: dekodér, spojené ponory a synchronizace": "Audit: decoder, joined dives and sync",
+"Strany potápěčské: správné základní údaje": "Strany potápěčské: correct basic data",
 "Fotky parťáků u ponoru": "Buddy photos on dives",
 "Bailout: Norm / Stres vpravo": "Bailout: Norm / Stress on the right",
 "Bailout: přepínače na jednom řádku, stresová spotřeba": "Bailout: switches on one line, stress consumption",
@@ -2172,6 +2176,7 @@ export const EN_REL: Record<string, string> = {
 export const EN_PAT: Record<string, string> = {
 "{0} {1} v telefonu dvakrát (stejný počítač a začátek, např. z Bluetooth i ze Shearwater Cloud). Sloučit? Údaje obou kopií (lokalita, buddy, poznámka, odpovědi) se spojí u jedné.": "{0} {1} on this phone twice (same computer and start, e.g. from Bluetooth and from Shearwater Cloud). Merge them? The data of both copies (site, buddy, note, answers) will be combined in one.",
 "Sloučeno zdvojených ponorů: {0}": "Duplicate dives merged: {0}",
+"{0} m n. m.": "{0} m a.s.l.",
 "Tkáň {0}, {1}: přesycení {2} % (N₂ {3} + He {4} bar, okolní tlak {5} bar){6}": "Tissue {0}, {1}: supersaturation {2} % (N₂ {3} + He {4} bar, ambient {5} bar){6}",
 "Tkáň {0}, {1}: N₂ {2} + He {3} = {4} bar": "Tissue {0}, {1}: N₂ {2} + He {3} = {4} bar",
 "Tlak {0} ve tkáni, škála {1}–{2} bar (stejná pro N₂, He i celkem). Klepni na políčko.": "{0} pressure in the tissue, scale {1}–{2} bar (same for N₂, He and total). Tap a cell.",

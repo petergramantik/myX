@@ -5,7 +5,10 @@ import { ME, myNum, adoptForeign, aliasesFor, logName, removeAlias, ownMetas, cl
 import { distKm, norm, siteCoords, type Buddy } from "../app/model";
 import { photoAction } from "./Profile";
 import { LOC } from "../app/i18n";
-import { loadSpDetail, loadSpList, parseSpRef, searchSp, spUrl, type SpListItem } from "../app/sp";
+import { SP_PARSE_V, loadSpDetail, loadSpList, parseSpRef, searchSp, spUrl, type SpListItem } from "../app/sp";
+/** Lokality, které se v této relaci už znovu načítaly (A185). */
+const spRefreshed = new Set<string>();
+const uAlt = (m: number) => `${Math.round(m).toLocaleString(LOC)} m n. m.`;
 import { Avatar, BLSwitch, Card, ClearInput, KV, Picker, back, fmtDate, go, num, tab, useStore } from "./common";
 import { WeatherCard } from "./Weather";
 import { fmtQ, uD } from "../core/units";
@@ -92,6 +95,12 @@ export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
     if (!s || s.spId) return;
     loadSpList().then((l) => setCands(searchSp(l, s.name))).catch(() => setCands(null));
   }, [id, s?.name, s?.spId]);
+  // lokalitu načtenou starší verzí rozboru načíst znovu na pozadí (opraví chybnou oblast a hodnocení, A185)
+  useEffect(() => {
+    if (!s?.spId || (s.sp?.v ?? 0) >= SP_PARSE_V || spRefreshed.has(s.id) || !navigator.onLine) return;
+    spRefreshed.add(s.id);
+    loadSpDetail(s.spId).then((sp) => { const cur = ownLb().sites[s.id]; if (cur?.spId === sp.id) return upsertSite({ ...cur, sp }); }).catch(() => {});
+  }, [s?.id, s?.spId, s?.sp?.v]);
   if (!s) return <div className="screen"><p>Lokalita neexistuje.</p></div>;
   const dives = my.metas.filter((m) => my.lb.notes[m.id]?.siteId === id);
   const c = siteCoords(s);
@@ -166,16 +175,14 @@ export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
           <>
             <p><a href={spUrl(s.spId)} target="_blank" rel="noreferrer">{s.sp?.name || "Otevřít popis lokality"} ↗</a></p>
             {s.sp && <KV rows={[
+              // jen základní parametry; víc (hodnocení, stavy, teploty) na stránce lokality přes odkaz výše (A185)
+              ...(s.sp.country ? [["Stát", s.sp.country] as [string, string]] : []),
+              ...(s.sp.v && s.sp.region ? [["Oblast", s.sp.region] as [string, string]] : []),
               ...(s.sp.type ? [["Typ", s.sp.type] as [string, string]] : []),
-              ...(s.sp.region ? [["Region", s.sp.region] as [string, string]] : []),
+              ...(s.sp.alt != null ? [["Nadm. výška", `${uAlt(s.sp.alt)}`] as [string, string]] : []),
               ...(s.sp.maxDepth ? [["Max. hloubka", `${uD(s.sp.maxDepth, String)}`] as [string, string]] : []),
-              ...(s.sp.visibility ? [["Prům. viditelnost", `${uD(s.sp.visibility, String)}`] as [string, string]] : []),
-              ...(s.sp.rating ? [["Hodnocení", s.sp.rating] as [string, string]] : []),
               ["Načteno", fmtDate(s.sp.fetched / 1000 - new Date().getTimezoneOffset() * 60)],
             ]} />}
-            {s.sp?.temps && (
-              <div className="months">{s.sp.temps.map((t, i) => <div key={i} className={i === new Date().getMonth() ? "on" : ""}><small>{MONTHS[i]}</small>{t ?? "–"}°</div>)}</div>
-            )}
             <div className="row two">
               <button className="btn" disabled={busy} onClick={() => linkSp(s.spId!)}>Načíst znovu</button>
               <button className="btn" onClick={() => upsertSite({ ...s, spId: undefined, sp: undefined })}>Zrušit</button>

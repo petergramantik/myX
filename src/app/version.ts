@@ -14,6 +14,9 @@ export const RELEASES: Release[] = [
     "Synchronizace hlásí ponory, které se nenahrály nebo nestáhly; beze změny logbook nezapisuje (A154, A157).",
     "Zrušená odpověď „omyl / bailout“ se synchronizací nevrátí; nastavení se slučuje po položkách (A155, A156).",
   ] },
+  { version: "1.51.14", date: "2026-12-30", title: "Strany potápěčské: správné základní údaje", items: [
+    "Lokalita ze Stran potápěčských: Stát, Oblast, Typ, nadmořská výška a max. hloubka podle popisků stránky (opravená chybná oblast); hodnocení a viditelnost odstraněny – víc v odkazu na stránku lokality; lokality načtené dřív se po otevření načtou znovu (A185).",
+  ] },
   { version: "1.51.13", date: "2026-12-30", title: "Fotky parťáků u ponoru", items: [
     "Parťáci v rozpracovaném ponoru a v detailu ponoru (B&L) s fotkou – vlastní, jinak ze sdíleného profilu; bez fotky barva a iniciály. Fotky i v rychlé volbě parťáků, při výběru majitele počítače a v seznamu Buddy (bez fotky iniciála) (A184).",
   ] },
