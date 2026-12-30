@@ -835,3 +835,6 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .tis-stop span:last-child { color: var(--muted); text-align: right; }
 /* A182: přepínače bailoutu na jednom řádku */
 .bo-switch { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+/* A183: Norm | Stres vpravo (i po zalomení) */
+.bo-switch { justify-content: space-between; }
+.bo-switch > .seg:last-child { margin-left: auto; }
