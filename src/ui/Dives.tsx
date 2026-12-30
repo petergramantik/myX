@@ -1492,7 +1492,7 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
     ...d.alarms.filter((a) => a.kind === "po2high" || a.kind === "po2low").map((a) => ({ from: a.start, to: a.end, color: a.kind === "po2high" ? "#ef5350" : "#ffb74d", label: `Alarm z počítače: ${a.kind === "po2high" ? "vysoké" : "nízké"} pO₂` })),
     ...hz.map((z) => ({ from: z.from, to: z.to, color: z.level === "bad" ? "#ff1744" : "#ffee58", label: z.level === "bad" ? `pO₂ nad ${fmtSp(th.po2HiBad ?? 1.6)} bar (max ${fmtSp(+z.max.toFixed(2))})` : `pO₂ nad ${fmtSp(th.po2HiWarn ?? 1.4)} bar mimo deko (max ${fmtSp(+z.max.toFixed(2))})` })),
     ...(dilOn ? dz.map((z) => ({ from: z.from, to: z.to, color: "#4fc3f7", label: `pO₂ z diluentu nad ${fmtSp(th.po2HiWarn ?? 1.4)} bar (max ${fmtSp(+z.max.toFixed(2))})` })) : []),
-    ...(spread?.bands || []).map((b) => ({ ...b, to: b.to + 5, color: "#26a69a", label: "Čidla se rozcházejí (nad 0,3 bar)" })),
+    ...(spread?.bands || []).map((b) => ({ ...b, to: b.to + 5, color: "#ff9800", label: "Čidla se rozcházejí (nad 0,3 bar)" })),
     ...((d as Dive & { surf?: { from: number; to: number }[] }).surf || []).map((b) => ({ ...b, color: "#90a4ae", label: "Hladina" })),
   ];
   const usedBands = [
@@ -1501,7 +1501,7 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
     ...(hz.some((z) => z.level === "warn") ? [{ color: "#ffee58", label: `nad ${fmtSp(th.po2HiWarn ?? 1.4)} bar mimo deko` }] : []),
     ...(hz.some((z) => z.level === "bad") ? [{ color: "#ff1744", label: `nad ${fmtSp(th.po2HiBad ?? 1.6)} bar` }] : []),
     ...(dz.length ? [{ color: "#4fc3f7", label: `pO₂ z diluentu > ${fmtSp(th.po2HiWarn ?? 1.4)}`, off: !dilOn, onClick: flipDil }] : []),
-    ...(spread?.bands?.length ? [{ color: "#26a69a", label: "rozjetá čidla" }] : []),
+    ...(spread?.bands?.length ? [{ color: "#ff9800", label: "rozjetá čidla" }] : []),
     ...((d as Dive & { surf?: unknown[] }).surf?.length ? [{ color: "#90a4ae", label: "hladina" }] : []),
   ];
   const cellSeg = <div className="seg"><button className={cellMode === "cal" ? "on" : ""} onClick={() => setCellMode("cal")}>pO₂</button><button className={cellMode === "mv" ? "on" : ""} onClick={() => setCellMode("mv")}>mV</button></div>;

@@ -1973,6 +1973,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Rozjetá čidla oranžově": "Diverging cells in orange",
 "Nasycení tkání: jeden graf, přesycení a co z něj plyne": "Tissue loading: one chart, supersaturation and what follows from it",
 "Graf teploty a baterie, bailout „Výstup v čase“": "Temperature and battery chart, bailout “Ascent over time”",
 "Rychlá volba grafu": "Quick chart choice",

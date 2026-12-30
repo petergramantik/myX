@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.9";
+export const APP_VERSION = "1.51.10";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.10", date: "2026-12-30", title: "Rozjetá čidla oranžově", items: [
+    "Graf pO₂: úseky, kde se čidla rozcházejí, jsou průhledně oranžové místo zelené, i v legendě (A181).",
+  ] },
   { version: "1.51.9", date: "2026-12-30", title: "Nasycení tkání: jeden graf, přesycení a co z něj plyne", items: [
     "Jeden graf Nasycení tkání s přepínačem Celkem / N₂ / He a společnou škálou; tkáně mezi snímky Petrelu dopočítané ze skutečného pO₂ (A175).",
     "Pohled Přesycení: jak blízko povolené meze je každá tkáň, zvýrazněná vedoucí tkáň (A176).",
