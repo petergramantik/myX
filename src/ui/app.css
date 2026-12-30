@@ -842,3 +842,15 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .bl-av i { overflow: hidden; }
 .bl-av i img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .btn.bud-q { display: inline-flex; align-items: center; gap: 6px; }
+/* A186 sestavy automatik */
+.rp-posts { display: grid; gap: 8px; margin: 6px 0; }
+.rp-posts.two { grid-template-columns: 1fr 1fr; }
+.rp-post { background: rgba(255,255,255,.03); border: 1px solid var(--line, #22344d); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.rp-side { font-weight: 600; font-size: 12px; opacity: .8; margin-bottom: 2px; text-transform: uppercase; letter-spacing: .04em; }
+.rp-part { display: flex; flex-direction: column; padding: 3px 0; border-bottom: 1px dashed var(--line, #22344d); font-size: 13px; }
+.rp-part:last-child { border-bottom: 0; }
+.rp-part.hose { opacity: .75; font-size: 12px; }
+.rp-part small { font-size: 11px; }
+.reg-post { border: 1px solid var(--line, #22344d); border-radius: 8px; padding: 6px 10px; margin: 10px 0; }
+.reg-post-h { display: flex; gap: 8px; align-items: center; }
+.reg-post-h input.side { flex: 1; font-weight: 600; margin: 0; }

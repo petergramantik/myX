@@ -140,11 +140,42 @@ export const TWIN_VOLS = [8, 10, 12, 15, 18];
 /** Celkový objem lahve (l). */
 export const gearVol = (t: GearTank) => (t.kind === "Dvojče" ? 2 * t.vol : t.vol);
 export const gearKindVol = (k: string): number | null => ({ S80: 11.1, S40: 5.7, "12 l": 12, "3 l": 3, "2,5 l": 2.5, Dvojče: 12 } as Record<string, number>)[k] ?? null;
-export interface GearStage { model?: string; svcLast?: string; svcNext?: string; svcYears?: number }
-export interface GearHose { id: string; len?: number; type: "HP" | "LP" | "inflátor" | "Swagelok"; o2?: boolean; note?: string }
-export interface GearFault { id: string; at: number; text: string; diveId?: string; fix?: { at: number; kind: "oprava" | "výměna"; text?: string } }
-/** Sestava = automatika (1. a 2. stupeň s hadicemi). */
-export interface GearReg { id: string; name: string; s1: GearStage; s2: GearStage; hoses: GearHose[]; o2?: boolean; faults: GearFault[]; note?: string; updated: number }
+export interface GearStage { model?: string; sn?: string; svcLast?: string; svcNext?: string; svcYears?: number }
+export interface GearHose { id: string; len?: number; type: "HP" | "LP" | "inflátor" | "Swagelok" | "HP manometr" | "suchý oblek" | "jiná"; o2?: boolean; note?: string }
+export interface GearFault { id: string; at: number; text: string; diveId?: string; /** díl sestavy, např. „Levý · 2. st.“ (A186) */ part?: string; fix?: { at: number; kind: "oprava" | "výměna"; text?: string } }
+/** A186: druh sestavy, druhý stupeň s rolí a post (1. stupeň s 2. stupni a hadicemi). */
+export type RegKind = "stage" | "rekre" | "tech" | "sm" | "rb" | "jina";
+export const REG_KINDS: [RegKind, string][] = [["tech", "Technická"], ["rekre", "Rekreační"], ["sm", "Sidemount"], ["rb", "Rebreather"], ["stage", "Stage / CCR bailout"], ["jina", "Jiná"]];
+export type S2Role = "primární" | "oktopus" | "long hose" | "necklace";
+export interface RegSecond extends GearStage { id: string; role?: S2Role; len?: number }
+export interface RegPost { id: string; side?: string; s1: GearStage; s2s: RegSecond[]; hoses: GearHose[] }
+/** Sestava automatik: jeden nebo dva posty, u rebreatheru i servis přístroje. s1/s2/hoses = první post pro starší verze aplikace. */
+export interface GearReg { id: string; name: string; s1: GearStage; s2: GearStage; hoses: GearHose[]; o2?: boolean; faults: GearFault[]; note?: string; updated: number;
+  kind?: RegKind; posts?: RegPost[]; /** servis rebreatheru (kind „rb“) */ rb?: GearStage }
+/** Posty sestavy – starší sestava (bez postů) = jeden post z s1, s2 a hadic. */
+export function regPosts(r: GearReg): RegPost[] {
+  if (r.posts) return r.posts;
+  return [{ id: "p1", s1: r.s1 || {}, s2s: [{ ...(r.s2 || {}), id: "s2" }], hoses: r.hoses || [] }];
+}
+/** Uložení postů: s1/s2/hoses zrcadlí první post (kompatibilita se staršími verzemi). */
+export function withPosts(r: GearReg, posts: RegPost[]): GearReg {
+  const p0 = posts[0];
+  return { ...r, posts, s1: p0?.s1 || {}, s2: p0?.s2s[0] ? (({ id: _i, role: _r, len: _l, ...s }) => s)(p0.s2s[0]) : {}, hoses: posts.flatMap((p) => p.hoses) };
+}
+/** Předvyplněné díly podle druhu sestavy (A186). */
+export function regTemplate(kind: RegKind): { posts: RegPost[]; rb?: GearStage } {
+  const h = (type: GearHose["type"]): GearHose => ({ id: uid(), type });
+  const s2 = (role?: S2Role): RegSecond => ({ id: uid(), ...(role ? { role } : {}) });
+  const post = (side: string | undefined, s2s: RegSecond[], hoses: GearHose[]): RegPost => ({ id: uid(), ...(side ? { side } : {}), s1: {}, s2s, hoses });
+  switch (kind) {
+    case "stage": return { posts: [post(undefined, [s2("primární")], [h("HP manometr")])] };
+    case "rekre": return { posts: [post(undefined, [s2("primární"), s2("oktopus")], [h("inflátor"), h("HP manometr")])] };
+    case "tech": return { posts: [post("Levý", [s2("necklace")], [h("suchý oblek"), h("HP manometr")]), post("Pravý", [s2("long hose")], [h("inflátor")])] };
+    case "sm": return { posts: [post("Levý", [s2("necklace")], [h("HP manometr"), h("inflátor")]), post("Pravý", [s2("long hose")], [h("HP manometr")])] };
+    case "rb": return { rb: {}, posts: [post("O₂", [], [h("HP manometr")]), post("Diluent", [], [h("HP manometr"), h("inflátor")])] };
+    default: return { posts: [post(undefined, [s2()], [])] };
+  }
+}
 /** Jak dlouho po termínu (revize): „3 roky“, „7 měsíců“, „méně než měsíc“ – roky zaokrouhlené, pod rok měsíce. */
 export function overdueText(due: string, now = Date.now()): string {
   const m = Math.round((now - new Date(due).getTime()) / (30.44 * 86400000));

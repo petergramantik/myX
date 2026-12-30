@@ -4,17 +4,30 @@ import { LOC } from "../app/i18n";
 import { useEffect, useState } from "react";
 import { gasColorOf, gasDisp } from "../app/gas";
 import type { Settings } from "../app/model";
-import { overdueText, tankLowBar, FILL_BAR, GEAR_TANK_KINDS, REV_YEARS, SVC_YEARS, TWIN_VOLS, dueState, diveMs, tankMix, gearKindVol, gearVol, nextDue, uid, type GearFault, type GearHose, type GearReg, type GearStage, type GearTank } from "../app/model";
+import { overdueText, tankLowBar, FILL_BAR, GEAR_TANK_KINDS, REG_KINDS, REV_YEARS, SVC_YEARS, TWIN_VOLS, dueState, diveMs, regPosts, regTemplate, tankMix, gearKindVol, gearVol, nextDue, uid, withPosts, type GearFault, type GearHose, type GearReg, type GearStage, type GearTank, type RegKind, type RegPost, type S2Role } from "../app/model";
 import { deleteReg, deleteTank, ownMetas, saveTankGroup, saveReg, saveTank, tankCheck } from "../app/store";
 import { RB_TOL, rbMatch, tankEvents } from "../app/gearSync";
 import { isCC } from "../core/rig";
-import { ask, askText as promptText } from "../app/dialog";
+import { ask, askText as promptText, choose } from "../app/dialog";
 import { Card, go, num, tab, useStore } from "./common";
 import { U, imperial, inQ, numQ, parseQ, uM, uP, unitOf } from "../core/units";
 import { sorbInfo } from "../app/scrub";
 
 const GASES = ["AIR", "O₂", "EAN32", "EAN36", "EAN50", "TMX 21/35", "TMX 18/45", "TMX 15/55", "TMX 10/70", "Argon"];
-const HOSE_TYPES: GearHose["type"][] = ["HP", "LP", "inflátor", "Swagelok"];
+const HOSE_TYPES: GearHose["type"][] = ["HP manometr", "inflátor", "suchý oblek", "LP", "HP", "Swagelok", "jiná"];
+const S2_ROLES: S2Role[] = ["primární", "oktopus", "long hose", "necklace"];
+const kindName = (k?: RegKind) => REG_KINDS.find(([x]) => x === (k || "jina"))![1];
+/** Termíny servisu sestavy (jen stupně a rebreather – hadice ani inflátor se nehlídají): díl, termín. */
+function regDues(r: GearReg): { part: string; due?: string }[] {
+  const out: { part: string; due?: string }[] = [];
+  if (r.kind === "rb") out.push({ part: "Rebreather", due: stageDue(r.rb || {}) });
+  for (const p of regPosts(r)) {
+    const pre = p.side ? `${p.side} · ` : "";
+    out.push({ part: `${pre}1. st.`, due: stageDue(p.s1) });
+    p.s2s.forEach((x, i) => out.push({ part: `${pre}2. st.${p.s2s.length > 1 ? ` ${x.role || i + 1}` : ""}`, due: stageDue(x) }));
+  }
+  return out;
+}
 const fmtD = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(LOC, { day: "numeric", month: "numeric", year: "numeric" }) : "–");
 const fmtMs = (ms: number) => new Date(ms).toLocaleDateString(LOC, { day: "numeric", month: "numeric", year: "numeric" });
 const DUE_CLS = { over: "c-bad", soon: "c-warn", ok: "", none: "muted" } as const;
@@ -28,7 +41,7 @@ const worst = (xs: ("over" | "soon" | "ok" | "none")[]) => (xs.includes("over") 
 export function gearHealth(tanks: GearTank[], regs: GearReg[]): { ok: number; n: number } {
   let ok = 0;
   for (const t of tanks) if (dueState(tankDue(t)) !== "over") ok++;
-  for (const r of regs) if (!r.faults.some((f) => !f.fix) && dueState(stageDue(r.s1)) !== "over" && dueState(stageDue(r.s2)) !== "over") ok++;
+  for (const r of regs) if (!r.faults.some((f) => !f.fix) && regDues(r).every((x) => dueState(x.due) !== "over")) ok++;
   return { ok, n: tanks.length + regs.length };
 }
 const HEALTH: [number, string, string, string][] = [
@@ -218,29 +231,52 @@ function GearHome() {
   </>);
 }
 
-function RegPanel({ r }: { r: GearReg }) {
+/** Panel sestavy (A186): záhlaví se stavem, posty vedle sebe (Levý | Pravý), díly s termíny servisu. */
+function RegPanel({ r, onEdit }: { r: GearReg; onEdit?: () => void }) {
   const open = r.faults.filter((f) => !f.fix);
-  const d1 = stageDue(r.s1), d2 = stageDue(r.s2);
-  const due = worst([dueState(d1), dueState(d2)]);
+  const dues = regDues(r);
+  const due = worst(dues.map((x) => dueState(x.due)));
+  const next = dues.filter((x) => x.due).sort((a, b) => a.due!.localeCompare(b.due!))[0];
+  const posts = regPosts(r);
+  const stRow = (label: string, st: GearStage, key: string) => {
+    const d = stageDue(st);
+    return <div key={key} className="rp-part"><span><b>{label}</b>{st.model ? ` · ${st.model}` : ""}</span><small className={DUE_CLS[dueState(d)]}>{dueState(d) === "over" ? `po termínu ${overdueText(d!)}` : `servis ${fmtD(d)}`}</small></div>;
+  };
   return (
-    <Card title={r.name} right={<span>{r.o2 ? <span className="pill info">O₂ čisté</span> : null}{open.length ? <span className="pill bad">závady {open.length}</span> : <span className={"pill " + (due === "over" ? "bad" : due === "soon" ? "warn" : "ok")}>{due === "over" ? "Servis prošlý" : due === "soon" ? "Servis brzy" : "V pořádku"}</span>}</span>}>
-      <div className="gear-row"><span>1. stupeň{r.s1.model ? ` · ${r.s1.model}` : ""}</span><small className={DUE_CLS[dueState(d1)]}>servis {fmtD(d1)}</small></div>
-      <div className="gear-row"><span>2. stupeň{r.s2.model ? ` · ${r.s2.model}` : ""}</span><small className={DUE_CLS[dueState(d2)]}>servis {fmtD(d2)}</small></div>
-      <div className="gear-row"><span>Hadice</span><small className="muted">{r.hoses.length ? r.hoses.map((h) => `${h.type}${h.len ? ` ${h.len} cm` : ""}`).join(", ") : "žádné"}</small></div>
-      {open.map((f) => <div key={f.id} className="reason warn">{fmtMs(f.at)}: {f.text}</div>)}
+    <Card title={r.name} right={<span><span className="pill">{kindName(r.kind)}</span>{r.o2 ? <span className="pill info">O₂ čistá</span> : null}{open.length ? <span className="pill bad">závady {open.length}</span> : <span className={"pill " + (due === "over" ? "bad" : due === "soon" ? "warn" : "ok")}>{due === "over" ? "servis po termínu" : due === "soon" ? "servis brzy" : "OK"}</span>}</span>}>
+      {r.kind === "rb" && stRow("Rebreather", r.rb || {}, "rb")}
+      <div className={"rp-posts" + (posts.length > 1 ? " two" : "")}>
+        {posts.map((p) => (
+          <div key={p.id} className="rp-post">
+            {p.side && <div className="rp-side">{p.side}</div>}
+            {stRow("1. st.", p.s1, "s1")}
+            {p.s2s.map((x, i) => stRow(`2. st.${x.role ? ` ${x.role}` : ""}`, x, x.id || String(i)))}
+            {p.hoses.map((h) => <div key={h.id} className="rp-part hose"><span>{h.type}{h.len ? ` · ${h.len} cm` : ""}{h.o2 ? " · O₂" : ""}</span></div>)}
+          </div>
+        ))}
+      </div>
+      {next && <small className="muted">Nejbližší servis: {next.part} {fmtD(next.due)}</small>}
+      {open.map((f) => <div key={f.id} className="reason warn">{fmtMs(f.at)}{f.part ? ` · ${f.part}` : ""}: {f.text}</div>)}
       <div className="row two">
         <button className="btn small" onClick={() => addFault(r)}>Zapsat závadu</button>
-        <button className="btn small" onClick={() => tab({ t: "gear", sub: "regs", id: r.id })}>Detail ›</button>
+        <button className="btn small" onClick={onEdit || (() => tab({ t: "gear", sub: "regs", id: r.id }))}>{onEdit ? "Upravit" : "Detail ›"}</button>
       </div>
     </Card>
   );
 }
 
 async function addFault(r: GearReg) {
-  const text = await promptText(`Závada – ${r.name} (zjištěná po posledním ponoru):`, "");
+  // díl sestavy (volitelně) – A186
+  const parts = [...(r.kind === "rb" ? ["Rebreather"] : []), ...regPosts(r).flatMap((p) => {
+    const pre = p.side ? `${p.side} · ` : "";
+    return [`${pre}1. st.`, ...p.s2s.map((x, i) => `${pre}2. st.${x.role ? ` ${x.role}` : p.s2s.length > 1 ? ` ${i + 1}` : ""}`), ...p.hoses.map((h) => `${pre}${h.type}`)];
+  })];
+  const part = await choose(`Závada – ${r.name}: který díl?`, [{ key: "", label: "Celá sestava" }, ...[...new Set(parts)].map((x) => ({ key: x, label: x }))]);
+  if (part == null) return;
+  const text = await promptText(`Závada – ${r.name}${part ? ` (${part})` : ""}, zjištěná po posledním ponoru:`, "");
   if (!text?.trim()) return;
   const last = ownMetas()[ownMetas().length - 1];
-  const f: GearFault = { id: uid(), at: Date.now(), text: text.trim(), diveId: last?.id };
+  const f: GearFault = { id: uid(), at: Date.now(), text: text.trim(), diveId: last?.id, ...(part ? { part } : {}) };
   await saveReg({ ...r, faults: [...r.faults, f] });
 }
 
@@ -393,20 +429,40 @@ function TankForm({ init, onDone }: { init: Partial<GearTank> & { kind: string; 
 function RegList({ open }: { open?: string }) {
   const st = useStore();
   const [edit, setEdit] = useState<string | null>(open || null);
-  const regs = Object.values(st.lb.regs || {}).sort((a, b) => a.name.localeCompare(b.name, "cs"));
+  useEffect(() => { if (open) setTimeout(() => document.getElementById("reg-" + open)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }, [open]);
+  const regs = Object.values(st.lb.regs || {}).sort((a, b) => a.name.localeCompare(b.name, "cs", { numeric: true }));
+  const add = async () => {
+    const kind = await choose("Jakou sestavu přidat?", REG_KINDS.map(([k, label]) => ({ key: k, label })));
+    if (!kind) return;
+    const n = regs.filter((x) => (x.kind || "jina") === kind).length + 1;
+    const name = await promptText("Název sestavy:", `${kindName(kind as RegKind)} ${n}`);
+    if (!name?.trim()) return;
+    const t = regTemplate(kind as RegKind);
+    const id = uid();
+    await saveReg(withPosts({ id, name: name.trim(), kind: kind as RegKind, ...(t.rb ? { rb: t.rb } : {}), s1: {}, s2: {}, hoses: [], faults: [], updated: 0 }, t.posts));
+    setEdit(id);
+  };
   return (<>
-    {regs.map((r) => <RegCard key={r.id} r={r} open={edit === r.id} setOpen={(v) => setEdit(v ? r.id : null)} />)}
-    <button className="btn primary" onClick={async () => { const name = await promptText("Název sestavy (např. Rekre 1, Tech 1 L, Stage 1):", ""); if (name?.trim()) await saveReg({ name: name.trim() }); }}>＋ Přidat automatiku</button>
-    <p className="note">Sestava = automatika: 1. a 2. stupeň (servis se dopočítá z posledního, {SVC_YEARS} roky) a hadice. Závady po ponoru a jejich řešení se ukládají do historie.</p>
+    {REG_KINDS.map(([k, label]) => {
+      const list = regs.filter((r) => (r.kind || "jina") === k);
+      if (!list.length) return null;
+      return <div key={k} className="tsec"><div className="tsec-h"><h3 className="subh">{label}</h3></div>
+        {list.map((r) => <div key={r.id} id={"reg-" + r.id}>{edit === r.id ? <RegCard r={r} close={() => setEdit(null)} /> : <RegPanel r={r} onEdit={() => setEdit(r.id)} />}</div>)}
+      </div>;
+    })}
+    <button className="btn primary" onClick={add}>＋ Přidat sestavu</button>
+    <p className="note">Sestava: technická (levý a pravý post), rekreační, sidemount, rebreather (servis přístroje a 1. stupně O₂ / diluentu), stage / CCR bailout nebo jiná – díly se předvyplní podle druhu a dají se upravit. Hlídá se servis 1. a 2. stupňů (dopočítá se z posledního, {SVC_YEARS} roky) a rebreatheru; hadice, inflátor a suchý oblek se jen evidují. Závady po ponoru a jejich řešení se ukládají do historie.</p>
   </>);
 }
 
-function StageForm({ label, s, set }: { label: string; s: GearStage; set: (s: GearStage) => void }) {
+function StageForm({ label, s, set, extra }: { label: string; s: GearStage; set: (s: GearStage) => void; extra?: React.ReactNode }) {
   const due = stageDue(s);
   return (
     <div className="gear-form">
       <h3 className="subh">{label} <small className={DUE_CLS[dueState(due)]}>servis {fmtD(due)}</small></h3>
+      {extra}
       <label>Model<input defaultValue={s.model || ""} onBlur={(e) => set({ ...s, model: e.target.value.trim() || undefined })} /></label>
+      <label>Sériové číslo<input defaultValue={s.sn || ""} onBlur={(e) => set({ ...s, sn: e.target.value.trim() || undefined })} /></label>
       <label>Poslední servis<input type="date" value={s.svcLast || ""} onChange={(e) => set({ ...s, svcLast: e.target.value || undefined })} /></label>
       <label>Interval (roky)<input inputMode="numeric" defaultValue={s.svcYears ?? SVC_YEARS} onBlur={(e) => { const v = Math.round(+e.target.value); if (v > 0) set({ ...s, svcYears: v }); }} /></label>
       <label>Příští servis (jinak dopočítaný)<input type="date" value={s.svcNext || ""} onChange={(e) => set({ ...s, svcNext: e.target.value || undefined })} /></label>
@@ -414,36 +470,57 @@ function StageForm({ label, s, set }: { label: string; s: GearStage; set: (s: Ge
   );
 }
 
-function RegCard({ r, open, setOpen }: { r: GearReg; open: boolean; setOpen: (v: boolean) => void }) {
+/** Úprava sestavy (A186): druh, posty s 1. a 2. stupni a hadicemi, rebreather, závady. */
+function RegCard({ r, close }: { r: GearReg; close: () => void }) {
   const up = (p: Partial<GearReg>) => saveReg({ ...r, ...p });
-  const openF = r.faults.filter((f) => !f.fix);
+  const posts = regPosts(r);
+  const setPosts = (ps: RegPost[]) => saveReg(withPosts(r, ps));
+  const upPost = (id: string, p: Partial<RegPost>) => setPosts(posts.map((x) => (x.id === id ? { ...x, ...p } : x)));
   return (
     <section className="card">
-      <div className="card-h" onClick={() => setOpen(!open)}><h2>{open ? "▾" : "▸"} {r.name}</h2><span>{r.o2 ? <span className="pill info">O₂ čisté</span> : null}{openF.length ? <span className="pill bad">závady {openF.length}</span> : null}</span></div>
-      {!open && <small className="muted">1. st. servis {fmtD(stageDue(r.s1))} · 2. st. servis {fmtD(stageDue(r.s2))} · hadic {r.hoses.length}</small>}
-      {open && <>
-        <label>Název<input defaultValue={r.name} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== r.name && up({ name: e.target.value.trim() })} /></label>
-        <label className="small inline gear-chk"><input type="checkbox" checked={!!r.o2} onChange={(e) => up({ o2: e.target.checked })} />O₂ čistá</label>
-        <StageForm label="1. stupeň" s={r.s1} set={(s1) => up({ s1 })} />
-        <StageForm label="2. stupeň" s={r.s2} set={(s2) => up({ s2 })} />
-        <h3 className="subh">Hadice</h3>
-        {r.hoses.map((h) => (
-          <div key={h.id} className="gear-hose">
-            <select value={h.type} onChange={(e) => up({ hoses: r.hoses.map((x) => (x.id === h.id ? { ...x, type: e.target.value as GearHose["type"] } : x)) })}>{HOSE_TYPES.map((x) => <option key={x}>{x}</option>)}</select>
-            <input className="num-s" inputMode="numeric" defaultValue={h.len ?? ""} placeholder="cm" onBlur={(e) => { const v = Math.round(+e.target.value); up({ hoses: r.hoses.map((x) => (x.id === h.id ? { ...x, len: v > 0 ? v : undefined } : x)) }); }} /><span className="small">cm</span>
-            <label className="small inline"><input type="checkbox" checked={!!h.o2} onChange={(e) => up({ hoses: r.hoses.map((x) => (x.id === h.id ? { ...x, o2: e.target.checked } : x)) })} />O₂ čistá</label>
-            <button className="btn small" aria-label="Odebrat" onClick={() => up({ hoses: r.hoses.filter((x) => x.id !== h.id) })}>✕</button>
+      <div className="card-h" onClick={close}><h2>▾ {r.name}</h2><span className="pill">{kindName(r.kind)}</span></div>
+      <label>Název<input defaultValue={r.name} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== r.name && up({ name: e.target.value.trim() })} /></label>
+      <label>Druh<select value={r.kind || "jina"} onChange={(e) => up({ kind: e.target.value as RegKind, ...(e.target.value === "rb" && !r.rb ? { rb: {} } : {}) })}>{REG_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      <label className="small inline gear-chk"><input type="checkbox" checked={!!r.o2} onChange={(e) => up({ o2: e.target.checked })} />O₂ čistá</label>
+      {r.kind === "rb" && <StageForm label="Rebreather" s={r.rb || {}} set={(rb) => up({ rb })} />}
+      {posts.map((p, pi) => (
+        <div key={p.id} className="reg-post">
+          <div className="reg-post-h">
+            <input className="side" defaultValue={p.side || ""} placeholder={posts.length > 1 ? (pi ? "Pravý" : "Levý") : "Post (nepovinné)"} onBlur={(e) => upPost(p.id, { side: e.target.value.trim() || undefined })} />
+            {posts.length > 1 && <button className="btn small danger" onClick={async () => { if (await ask(`Odebrat ${p.side || "post"} i s jeho díly?`, { ok: "Odebrat" })) setPosts(posts.filter((x) => x.id !== p.id)); }}>Odebrat post</button>}
           </div>
-        ))}
-        <button className="btn small" onClick={() => up({ hoses: [...r.hoses, { id: uid(), type: "LP" }] })}>＋ Přidat hadici</button>
-        <h3 className="subh">Závady a jejich řešení</h3>
-        {!r.faults.length && <p className="muted small">Bez závad.</p>}
-        {[...r.faults].sort((a, b) => b.at - a.at).map((f) => <FaultRow key={f.id} f={f} set={(nf) => up({ faults: r.faults.map((x) => (x.id === f.id ? nf : x)) })} del={() => up({ faults: r.faults.filter((x) => x.id !== f.id) })} />)}
-        <div className="row">
-          <button className="btn small" onClick={() => addFault(r)}>Zapsat závadu</button>
-          <button className="btn small danger" onClick={async () => { if (await ask(`Smazat sestavu ${r.name}?`, { danger: true, ok: "Smazat" })) await deleteReg(r.id); }}>Smazat sestavu</button>
+          <StageForm label="1. stupeň" s={p.s1} set={(s1) => upPost(p.id, { s1 })} />
+          {p.s2s.map((x) => (
+            <StageForm key={x.id} label="2. stupeň" s={x} set={(nx) => upPost(p.id, { s2s: p.s2s.map((y) => (y.id === x.id ? { ...y, ...nx } : y)) })} extra={
+              <div className="gear-hose">
+                <select value={x.role || ""} onChange={(e) => upPost(p.id, { s2s: p.s2s.map((y) => (y.id === x.id ? { ...y, role: (e.target.value || undefined) as S2Role | undefined } : y)) })}><option value="">role</option>{S2_ROLES.map((o) => <option key={o}>{o}</option>)}</select>
+                <input className="num-s" inputMode="numeric" defaultValue={x.len ?? ""} placeholder="cm" onBlur={(e) => { const v = Math.round(+e.target.value); upPost(p.id, { s2s: p.s2s.map((y) => (y.id === x.id ? { ...y, len: v > 0 ? v : undefined } : y)) }); }} /><span className="small">cm</span>
+                <button className="btn small" aria-label="Odebrat 2. stupeň" onClick={() => upPost(p.id, { s2s: p.s2s.filter((y) => y.id !== x.id) })}>✕</button>
+              </div>} />
+          ))}
+          {p.s2s.length < 3 && <button className="btn small" onClick={() => upPost(p.id, { s2s: [...p.s2s, { id: uid() }] })}>＋ 2. stupeň</button>}
+          <h3 className="subh">Hadice a příslušenství</h3>
+          {p.hoses.map((h) => (
+            <div key={h.id} className="gear-hose">
+              <select value={h.type} onChange={(e) => upPost(p.id, { hoses: p.hoses.map((x) => (x.id === h.id ? { ...x, type: e.target.value as GearHose["type"] } : x)) })}>{HOSE_TYPES.map((x) => <option key={x}>{x}</option>)}</select>
+              <input className="num-s" inputMode="numeric" defaultValue={h.len ?? ""} placeholder="cm" onBlur={(e) => { const v = Math.round(+e.target.value); upPost(p.id, { hoses: p.hoses.map((x) => (x.id === h.id ? { ...x, len: v > 0 ? v : undefined } : x)) }); }} /><span className="small">cm</span>
+              <label className="small inline"><input type="checkbox" checked={!!h.o2} onChange={(e) => upPost(p.id, { hoses: p.hoses.map((x) => (x.id === h.id ? { ...x, o2: e.target.checked } : x)) })} />O₂</label>
+              <button className="btn small" aria-label="Odebrat" onClick={() => upPost(p.id, { hoses: p.hoses.filter((x) => x.id !== h.id) })}>✕</button>
+            </div>
+          ))}
+          <button className="btn small" onClick={() => upPost(p.id, { hoses: [...p.hoses, { id: uid(), type: "LP" }] })}>＋ Hadice / příslušenství</button>
         </div>
-      </>}
+      ))}
+      {posts.length < 2 && <button className="btn small" onClick={() => setPosts([...posts.map((x, i) => (!x.side && i === 0 ? { ...x, side: "Levý" } : x)), { id: uid(), side: r.kind === "rb" ? "Diluent" : "Pravý", s1: {}, s2s: r.kind === "rb" ? [] : [{ id: uid() }], hoses: [] }])}>＋ Druhý post (1. stupeň)</button>}
+      <label>Poznámka<input defaultValue={r.note || ""} onBlur={(e) => up({ note: e.target.value.trim() || undefined })} /></label>
+      <h3 className="subh">Závady a jejich řešení</h3>
+      {!r.faults.length && <p className="muted small">Bez závad.</p>}
+      {[...r.faults].sort((a, b) => b.at - a.at).map((f) => <FaultRow key={f.id} f={f} set={(nf) => up({ faults: r.faults.map((x) => (x.id === f.id ? nf : x)) })} del={() => up({ faults: r.faults.filter((x) => x.id !== f.id) })} />)}
+      <div className="row">
+        <button className="btn small" onClick={() => addFault(r)}>Zapsat závadu</button>
+        <button className="btn small" onClick={close}>Hotovo</button>
+        <button className="btn small danger" onClick={async () => { if (await ask(`Smazat sestavu ${r.name}?`, { danger: true, ok: "Smazat" })) await deleteReg(r.id); }}>Smazat sestavu</button>
+      </div>
     </section>
   );
 }
