@@ -8,7 +8,9 @@ import type { SorbEvent } from "../core/sorb";
 
 export interface SpInfo {
   id: number; name?: string; lat?: number; lon?: number; maxDepth?: number; type?: string; region?: string;
-  visibility?: number; temps?: (number | null)[]; rating?: string; fetched: number;
+  /** stát a nadmořská výška (m), A185 */ country?: string; alt?: number;
+  /** starší načtení (bez v) se zobrazuje bez hodnocení a viditelnosti a při otevření lokality se načte znovu */
+  visibility?: number; temps?: (number | null)[]; rating?: string; fetched: number; v?: number;
 }
 export interface Site { id: string; name: string; lat?: number; lon?: number; spId?: number; sp?: SpInfo; note?: string; updated: number }
 export interface Buddy { id: string; name: string; note?: string; /** fotka, kterou jsem buddymu přiřadil (data URL, výřez) */ photo?: string; photoSrc?: string; photoCrop?: Crop; /** profil, který mi buddy poslal (N16) */ shared?: SharedProfile; updated: number }

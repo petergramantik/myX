@@ -926,6 +926,13 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(m1 > m2 && m1 > 600, "tkáně: větší přebytek = delší doba do rovnováhy (pomalé tkáně hodiny)");
 }
 
+{ // A185: Strany potápěčské – parametry podle popisků
+  const { parseSpDetail } = await import("../src/app/sp");
+  const html = `<h1>Svobodné Heřmanice - lom Šífr</h1><fieldset><legend>Parametry lokality</legend><table><tr><td><i>Stát</i></td><td><b>Česko</b></td></tr><tr><td><i>Oblast</i></td><td><b>Moravskoslezský kraj</b></td></tr><tr><td><i>Typ</i></td><td><b>Sladká - lom</b></td></tr><tr><td><i>Nadm. výška</i></td><td><b>450 m.n.m</b></td></tr><tr><td><i>Max. hloubka</i></td><td><b>36 m</b></td></tr><tr><td><i>Poloha GPS</i></td><td>N49 56.450, E017 39.385</td></tr></table></fieldset><fieldset><legend>Hodnocení lokality</legend>Hezká</fieldset>`;
+  const sp = parseSpDetail(268, html);
+  ok(sp.country === "Česko" && sp.region === "Moravskoslezský kraj" && sp.type === "Sladká - lom" && sp.alt === 450 && sp.maxDepth === 36 && Math.abs(sp.lat! - 49.9408) < 0.001, "Strany potápěčské: stát, oblast, typ, výška, hloubka a GPS podle popisků");
+}
+
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }
 console.log("Vše v pořádku");
 

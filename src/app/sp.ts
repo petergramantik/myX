@@ -21,9 +21,12 @@ async function fetchSp(path: string): Promise<string> {
 
 const toText = (html: string) =>
   html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h\d|td|th)>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h\d|td|th|legend|fieldset|table)>/gi, "\n").replace(/<(tr|table|fieldset)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
     .replace(/[ \t]+/g, " ").replace(/\n\s*/g, "\n");
+
+/** Verze rozboru: lokality načtené starší verzí se při otevření načtou znovu (A185). */
+export const SP_PARSE_V = 2;
 
 /** Rozebere detail lokality. Struktura stránky není oficiálně popsaná – čte se vyhledáváním v textu. */
 export function parseSpDetail(id: number, html: string): SpInfo {
@@ -38,22 +41,19 @@ export function parseSpDetail(id: number, html: string): SpInfo {
   const h = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1]?.replace(/<[^>]+>/g, "").trim();
   const name = (h && h.length < 90 ? h : title?.split(/\s[-–|]\s/).filter((x) => !/strany|potáp/i.test(x)).pop())?.trim();
   if (name) info.name = name;
-  const depth = /max(?:imáln[íi])?\.?\s*hloubka[^0-9\n]{0,25}(\d{1,3})/i.exec(text);
-  if (depth) info.maxDepth = +depth[1];
-  const typ = /\bTyp(?: lokality)?\s*:?\s*\n?\s*([^\n]{3,40})/i.exec(text);
-  if (typ) info.type = typ[1].trim();
-  const reg = /\b(?:Kraj|Region)\s*:?\s*\n?\s*([^\n]{3,40})/i.exec(text);
-  if (reg) info.region = reg[1].trim();
-  const vis = /viditelnost[^0-9\n]{0,40}(\d{1,2}(?:[.,]\d)?)\s*m/i.exec(text);
-  if (vis) info.visibility = parseFloat(vis[1].replace(",", "."));
-  const rate = /hodnocen[íi][^\n]{0,20}\n?\s*([A-Za-zÁ-ž ]{3,20})/i.exec(text);
-  if (rate) info.rating = rate[1].trim();
-  // teploty po měsících: řádek s 12 čísly za slovem „teplota“
-  const tm = /teplot[^\n]*\n((?:[^\n]*\n){0,6})/gi;
-  for (let m; (m = tm.exec(text)); ) {
-    const nums = (m[1].match(/-?\d{1,2}(?:[.,]\d)?/g) || []).map((x) => parseFloat(x.replace(",", ".")));
-    if (nums.length >= 12) { info.temps = nums.slice(0, 12); break; }
-  }
+  // parametry lokality podle popisků na začátku řádku (hodnota na stejném nebo dalším řádku) – A185
+  const lab = (name: string) => new RegExp(`(?:^|\\n)\\s*${name}\\s*:?[ \\t]*\\n?[ \\t]*([^\\n]{1,60})`, "i").exec(text)?.[1]?.trim();
+  const country = lab("Stát");
+  if (country) info.country = country;
+  const region = lab("Oblast");
+  if (region) info.region = region;
+  const type = lab("Typ");
+  if (type) info.type = type;
+  const alt = lab("Nadm\\.?\\s*výška");
+  if (alt && /\d/.test(alt)) info.alt = parseInt(alt.replace(/\s/g, ""), 10);
+  const depth = lab("Max\\.?\\s*hloubka") || /max(?:imáln[íi])?\.?\s*hloubka[^0-9\n]{0,25}(\d{1,3})/i.exec(text)?.[1];
+  if (depth && /\d/.test(depth)) info.maxDepth = parseInt(depth, 10);
+  info.v = SP_PARSE_V;
   return info;
 }
 
