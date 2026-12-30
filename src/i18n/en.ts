@@ -1,6 +1,17 @@
 // Anglický slovník: český text (jak je v kódu) → anglicky. EN = přesné texty, EN_PAT = vzory se zástupnými místy {0}…
 // Nové texty v kódu doplnit sem (test i18n hlídá, že každý český text má překlad).
 export const EN: Record<string, string> = {
+"Praktický": "Practical",
+"Krizový": "Crisis",
+"Plná čára = potřeba z plynu při problému v daném okamžiku, čárkovaná = kolik ho máš s sebou. Kde plná přeleze čárkovanou, plyn nestačí.": "Solid line = gas needed from the mix for a problem at that moment, dashed = how much of it you carry. Where the solid line goes above the dashed one, the gas is not enough.",
+"(dekomprese na OC je delší než na CCR) na zastávkách. Praktický výpočet: krizová spotřeba": "(deco on OC is longer than on CCR) at the stops. Practical calculation: crisis consumption",
+"prvních": "for the first",
+"min, pak běžná": "min, then normal",
+"; krizový: krizová spotřeba po celou dobu. Upozornění „Bailout by nestačil“ se řídí praktickým výpočtem, když nestačí jen krizový, je to informace. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do": "; crisis: crisis consumption the whole time. The “Bailout wouldn't be enough” warning follows the practical calculation; when only the crisis one falls short, it is information. The need is split by gases: in each ascent segment (from the deepest) the most suitable breathable gas is used – more O₂ (less inert gas, faster deco), at equal O₂ less N₂ – and when it runs out the next breathable one continues. Breathable: AIR down to",
+"m, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6 a od pO₂ 0,16 (hypoxický plyn mělčeji jen nouzově); červeně úseky, kde žádný zadaný plyn dýchat nejde. Plyn s sebou: BO a deko lahve z „Lahve a spotřeba“ (tlak před × objem), externí O₂ a diluent s tlakem po ponoru. Nastavení → Výbava: spotřeby, hloubka pro vzduch, násobek TTS.": "m, other mixes including trimix by MOD at pO₂ 1.6 and from pO₂ 0.16 (a hypoxic gas shallower only as a last resort); red marks segments where no entered gas can be breathed. Gas carried: BO and deco cylinders from “Cylinders and gas use” (pressure before × volume), external O₂ and diluent with the pressure after the dive. Settings → Equipment: consumptions, air depth, TTS multiplier.",
+"Bailout: krizová spotřeba trvá (min, včetně 1 min řešení problému)": "Bailout: crisis consumption lasts (min, including 1 min solving the problem)",
+"Bailout po ponoru: potřeba plynu v nejhorším okamžiku ponoru proti BO a deko lahvím z „Lahve a spotřeba“, po plynech (AIR do nastavené hloubky, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6, hypoxické až od pO₂ 0,16). Dva výpočty: praktický – krizová spotřeba jen na začátku (řešení problému a první minuty výstupu), pak běžná; krizový – krizová spotřeba po celou dobu. Upozornění se řídí praktickým, když nestačí jen krizový, je to informace. TTS z počítače platí pro CCR – dekomprese na otevřeném okruhu je delší, proto násobek (P, prozatím; přesněji až s vlastním modelem dekomprese).": "Bailout after the dive: gas needed at the worst moment of the dive against the BO and deco cylinders from “Cylinders and gas use”, per gas (AIR down to the set depth, other mixes including trimix by MOD at pO₂ 1.6, hypoxic ones only from pO₂ 0.16). Two calculations: practical – crisis consumption only at the start (solving the problem and the first minutes of the ascent), then normal; crisis – crisis consumption the whole time. Warnings follow the practical one; when only the crisis one falls short, it is information. The computer's TTS applies to CCR – deco on open circuit is longer, hence the multiplier (P, for now; more precise with our own deco model).",
+"Bailout při krizové spotřebě": "Bailout at crisis consumption",
 "Je připravená nová verze reLogu.": "A new version of reLog is ready.",
 "Výměna opravena": "Change corrected",
 "Opravit": "Fix",
@@ -1898,6 +1909,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Bailout: praktický a krizový výpočet": "Bailout: practical and crisis calculation",
 "Opravy z auditu: bezpečnost dat a bailout": "Audit fixes: data safety and bailout",
 "Odkaz na CV z profilu": "CV link from the profile",
 "Certifikace: nejdřív fotka karty": "Certifications: card photo first",
@@ -2073,6 +2085,14 @@ export const EN_REL: Record<string, string> = {
 "První verze": "First version"
 };
 export const EN_PAT: Record<string, string> = {
+"{0} – žádný plyn tu nejde dýchat": "{0} – no gas can be breathed here",
+"– chybí {0}": "– short by {0}",
+"Bailout: krizová spotřeba ({0})": "Bailout: crisis consumption ({0})",
+"Bailout: běžná spotřeba ({0})": "Bailout: normal consumption ({0})",
+"spotřeba {0}": "consumption {0}",
+"spotřeba {0} prvních {1} min, pak {2}": "consumption {0} for the first {1} min, then {2}",
+"{0}: při problému v {1} by došel v {2} i po využití ostatních lahví – potřeba asi {3}, s sebou {4}, chybělo {5} ({6}, deko × {7}).": "{0}: with a problem at {1} it would run out at {2} even after using the other cylinders – need about {3}, carried {4}, short by {5} ({6}, deco × {7}).",
+"Bailout by nestačil při krizové spotřebě po celou dobu – {0}": "Bailout wouldn't be enough at crisis consumption the whole time – {0}",
 "Ten den máš ponor v {0}. Vyměnil jsi vápno před ním, nebo až po něm?": "You have a dive at {0} that day. Did you change the sorb before it or after it?",
 "Opraveno výměn: {0}": "Changes corrected: {0}",
 "Výměna vápna {0} je zadaná na začátek dne, ale ponor téhož dne podle časovače ještě běžel na staré náplni. Výměnu posunu za tento ponor – náplně i zásoba vápna se pak spočítají správně.": "The sorb change on {0} is entered at the start of the day, but according to the timer a dive that day still ran on the old fill. I'll move the change after that dive – fills and sorb stock will then be counted correctly.",

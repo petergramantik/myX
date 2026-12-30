@@ -1,9 +1,14 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.4";
+export const APP_VERSION = "1.51.5";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.5", date: "2026-12-30", title: "Bailout: praktický a krizový výpočet", items: [
+    "Hranice hypoxického bailoutu pO₂ 0,16 bar podle agentur – 18/45 na hladině ve vyšší nadmořské výšce už varování nedostane (A167).",
+    "Dva výpočty bailoutu: praktický (krizová spotřeba jen prvních pár minut, pak běžná) a krizový (krizová po celou dobu); upozornění se řídí praktickým, nedostatek jen v krizovém je informace. V Nastavení → Výbava nová běžná spotřeba a délka krizové spotřeby (A168).",
+    "Graf bailoutu: přepínač Praktický / Krizový, v popisku jeden řádek na plyn (potřeba / s sebou, chybí), legenda jen s plyny a vysvětlivkou čar, časy a litry stejné jako v upozornění (A169).",
+  ] },
   { version: "1.51.4", date: "2026-12-22", title: "Opravy z auditu: bezpečnost dat a bailout", items: [
     "Bailout: MOD i u trimixu podle pO₂ 1,6 (podle tlaku na hladině a hustoty vody); plyn pod pO₂ 0,18 jen jako nouzový s varováním „Bailout: hypoxický plyn“.",
     "Rozpracovaný ponor se automaticky spáruje jen s nejbližším následujícím ponorem (od 15 min před založením do 48 h) bez vlastních údajů; spárování jde v hlášce vrátit. Spárování zachová skrytá upozornění, verdikt CO₂ a lahve.",

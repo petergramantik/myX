@@ -9,7 +9,7 @@ export const ChartDefs = createContext<{ profile?: (number | null)[]; zoom?: boo
 /** Společný výřez (zoom) pro grafy jednoho ponoru: [od, do] v sekundách, null = celý ponor. */
 export const ZoomCtx = createContext<{ z: [number, number] | null; setZ: React.Dispatch<React.SetStateAction<[number, number] | null>> } | null>(null);
 
-export interface Series { label: string; color: string; values: (number | null)[]; unit?: string; /** veličina pro převod jednotek (jinak podle unit: m, °C, m/min, l/min, l) */ q?: Qty; right?: boolean; width?: number; dash?: string; fillUp?: boolean; noTip?: boolean; nullText?: string; /** řada vypnutá na začátku, v legendě zapínatelná (i v grafu bez `toggle`) */ opt?: boolean }
+export interface Series { label: string; color: string; values: (number | null)[]; unit?: string; /** veličina pro převod jednotek (jinak podle unit: m, °C, m/min, l/min, l) */ q?: Qty; right?: boolean; width?: number; dash?: string; fillUp?: boolean; noTip?: boolean; nullText?: string; /** bez položky v legendě */ noLegend?: boolean; /** vlastní text hodnoty v popisku posuvníku (místo čísla a jednotky) */ tipText?: (string | null)[]; /** řada vypnutá na začátku, v legendě zapínatelná (i v grafu bez `toggle`) */ opt?: boolean }
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
@@ -352,13 +352,14 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
           <div className="ci-r"><b>{xTitle ? xTitle(t[hover]) : fmtTime(t[hover])}</b>{ext && ext.i === hover && <span className="lg-ext">{ext.kind === "max" ? " · ▲ max " : " · ▼ min "}<span>{ext.label}</span></span>}{profile && profile[hover] != null && <span> · {fmtCs(profile[hover], 1)} {unitOf("depth")}</span>}
             {bands?.filter((b) => b.label && t[hover] >= b.from && t[hover] <= b.to).map((b, i) => <span key={"bl" + i} className="tip-alarm" style={{ color: b.color }}> ⚠ {b.label}</span>)}</div>
           <div className="ci-v">
-            {series.filter((s) => s.label && !s.noTip).map((s, i) => { const v = s.values[hover]; return <span key={i}><i style={{ background: s.color }} />{s.label} <b>{v == null && s.nullText ? s.nullText : fmtCs(v)}</b>{v == null && s.nullText ? "" : s.unit ? " " + s.unit : ""}</span>; })}
+            {series.filter((s) => s.label && !s.noTip).map((s, i) => { const v = s.values[hover];
+              if (s.tipText) return s.tipText[hover] == null ? null : <span key={i}><i style={{ background: s.color }} />{s.label} <b>{s.tipText[hover]}</b></span>; return <span key={i}><i style={{ background: s.color }} />{s.label} <b>{v == null && s.nullText ? s.nullText : fmtCs(v)}</b>{v == null && s.nullText ? "" : s.unit ? " " + s.unit : ""}</span>; })}
             {extra?.map((s, i) => { const v = s.values[hover]; return <span key={"e" + i}>{s.label} <b>{typeof v === "string" ? v : fmtCs(v)}</b>{s.unit ? " " + s.unit : ""}</span>; })}
           </div>
         </>}
       </div>
       <div className="legend">
-        {series0.filter((s) => s.label).map((s, i) =>
+        {series0.filter((s) => s.label && !s.noLegend).map((s, i) =>
           <span key={i} className={"lg-t" + ((toggle || s.opt) && hidden.has(s.label) ? " off" : "") + (extOf(s.label) ? " on" : "")} onClick={() => lgTap(s.label, s.values)}><LgLine c={s.color} w={s.width} dash={s.dash} op={s.right ? 0.7 : 1} />{s.label}<ExtTag label={s.label} /></span>)}
         {profile && <span className={"lg-t" + (hidden.has("Hloubka") ? " off" : "") + (extOf("Hloubka") ? " on" : "")} onClick={() => { if (hidden.has("Hloubka")) { const n = new Set(hidden); n.delete("Hloubka"); setHidden(n); return; } if (!extOf("Hloubka") && showExt("Hloubka", profile!, "max")) return; setExt(null); setHover(null); const n = new Set(hidden); n.add("Hloubka"); setHidden(n); }}><LgLine c="#90a4ae" w={1} op={0.7} />Hloubka<ExtTag label="Hloubka" /></span>}
         {[...new Map((strip || []).map((g) => [g.label + g.color, g])).values()].map((g, i) => <span key={"st" + i} className="lg-band"><i className="lg-strip" style={{ background: g.color }} />{g.label}</span>)}

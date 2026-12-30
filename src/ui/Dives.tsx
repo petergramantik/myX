@@ -24,7 +24,7 @@ import { compName, getState, rigChoices, rigInfo, setDiveRig, typeBreakdown } fr
 import { AlertBox, Card, ClearInput, KV, Picker, RATING, Tiles, back, fmtDate, fmtDateTime, go, hm, leaveY, num, tab, useBackLayer, useStore, ShareIcon } from "./common";
 import { BLPanel, RatingCard } from "./NoteEditor";
 import { PrepCard } from "./Prep";
-import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC } from "../app/noteWarns";
+import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC, BO_SAC2, BO_STRESS_MIN } from "../app/noteWarns";
 import { NO_GAS, bailoutPlan, boProfile, gasLabelOf } from "../core/bailout";
 import { co2BadRanges, co2Valid, dilVents, effortOf, gasDensity, workloadIndex, workloadSkip, type EffortBase } from "../core/effort";
 import { BuddyDivesCard, commonDives, type Common } from "./Compare";
@@ -386,7 +386,7 @@ function diveTagsOf0(metas: Meta[], m: Meta, th: Parameters<typeof cellDiveWarni
   const hi = po2HiLevel(m.sum, th);
   const late = th.spLateWarn && m.sum.spLate != null && m.sum.spLate > (th.spLateMin ?? 2);
   const gs = getState(), hide = gs.lb.notes[m.id]?.hideW;
-  const nw = gs.guest ? [] : noteWarns(m, gs.lb.notes[m.id], gs.lb.settings);
+  const nw = gs.guest ? [] : noteWarns(m, gs.lb.notes[m.id], gs.lb.settings).filter((w) => w.level !== "info"); // info do štítků nepatří
   return diveTagsOf([...(m.warns || []), ...cw, ...nw, ...(hi ? [{ level: hi, title: "Vysoké pO₂ (vlastní detekce)" }] : []), ...(late ? [{ level: "warn", title: "Pozdní přepnutí na vysoký setpoint" }] : [])].filter((w) => !isHiddenW(w.title, hide)));
 }
 
@@ -812,12 +812,20 @@ function PartsCard({ meta }: { meta: Meta }) {
 const BO_COL = ["#4fc3f7", "#ffb74d", "#81c784", "#ce93d8", "#e57373", "#fff176"];
 function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<ReturnType<typeof bailoutOf>>; extra?: Parameters<typeof LineChart>[0]["extra"]; focusT?: number }) {
   const st = useStore();
-  const m = st.metas.find((x) => x.id === d.id);
-  const o = m ? boOpts(m, st.lb.settings) : { sac: BO_SAC, airMax: 40, ttsMul: 1.5 };
+  const m = viewMetas().find((x) => x.id === d.id) || st.metas.find((x) => x.id === d.id);
+  // A168: praktický výpočet (krizová spotřeba jen na začátku) nebo krizový (krizová po celou dobu)
+  const [crisis, setCrisis] = useState(false);
+  const set = st.lb.settings;
+  const o = m ? boOpts(m, set, crisis) : { sac: BO_SAC, airMax: 40, ttsMul: 1.5 };
   const tk = boTanks(st.lb.notes[d.id]) || [];
-  const plan = bailoutPlan(boProfile(d), tk, o);
-  // profil končí s ponorem – doplnit prázdné hodnoty do délky všech vzorků (graf sdílí osu s profilem)
-  const pad = (a: (number | null)[]) => [...a, ...d.s.t.slice(a.length).map(() => null)];
+  // stejný profil (po 30 s) jako upozornění – časy a litry v grafu, textu i upozornění se shodují (A169)
+  const prof = m?.sum.boP?.t.length ? m.sum.boP : boProfile(d, 30);
+  const plan = bailoutPlan(prof, tk, o);
+  const cr = m ? bailoutOf(m, st.lb.notes[d.id], set, crisis) : bo;
+  // hodnoty výpočtu (po 30 s) rozložit na vzorky grafu: každý vzorek bere poslední vypočtený okamžik
+  const idx: number[] = []; let k = 0;
+  for (const t of d.s.t) { while (k + 1 < prof.t.length && prof.t[k + 1] <= t) k++; idx.push(t > (prof.t[prof.t.length - 1] ?? -1) + 30 ? -1 : k); }
+  const spread = (a: (number | null)[]) => idx.map((j) => (j < 0 ? null : a[j] ?? null));
   // barva podle druhu plynu; dva plyny téhož druhu (např. dva TMX) – druhý z náhradní palety
   const used = new Set<string>();
   const col = (k: number, g: string) => {
@@ -827,19 +835,35 @@ function BailoutCard({ d, bo, extra, focusT }: { d: Dive; bo: NonNullable<Return
     used.add(c); return c;
   };
   const cols = plan.gases.map((g, k) => col(k, g));
-  const series = !tk.length ? [] : plan.gases.flatMap((g, k) => [
-    { label: gasLabelOf(g), color: cols[k], values: pad(plan.need[g]), unit: "l", width: 2 },
-    ...(g !== NO_GAS && plan.have[g] != null ? [{ label: `${gasLabelOf(g)} s sebou`, color: cols[k], values: d.s.t.map(() => plan.have[g]), unit: "l", dash: "4 3", width: 1 }] : []),
-  ]);
+  // popisek posuvníku: jeden řádek na plyn – potřeba / s sebou, nedostatek (A169)
+  const tip = (g: string, need: (number | null)[]) => need.map((v) => {
+    if (v == null) return null;
+    if (g === NO_GAS) return `${uV(v, (n) => Math.round(n).toLocaleString(LOC))} – žádný plyn tu nejde dýchat`;
+    const h = plan.have[g] ?? 0, f = (n: number) => Math.round(n).toLocaleString(LOC);
+    return `${numQ("volume", v, f)} / ${uV(h, f)}${v > h + 0.5 ? ` – chybí ${uV(v - h, f)}` : ""}`;
+  });
+  const series = !tk.length ? [] : plan.gases.flatMap((g, k) => {
+    const need = spread(plan.need[g]);
+    return [
+      { label: gasLabelOf(g), color: cols[k], values: need, unit: "l", width: 2, tipText: tip(g, need) },
+      ...(g !== NO_GAS && plan.have[g] != null ? [{ label: `${gasLabelOf(g)} s sebou`, color: cols[k], values: d.s.t.map(() => plan.have[g]), unit: "l", dash: "4 3", width: 1, noTip: true, noLegend: true }] : []),
+    ];
+  });
   const w = plan.worst;
+  const sh = cr?.short;
   return (
     <section className="card" id="bo-card">
       <h2>Bailout</h2>
+      <div className="seg small bo-mode">
+        <button className={crisis ? "" : "on"} onClick={() => setCrisis(false)}>Praktický</button>
+        <button className={crisis ? "on" : ""} onClick={() => setCrisis(true)}>Krizový</button>
+      </div>
       <LineChart t={d.s.t} focusT={focusT} extra={extra}
-        series={series.length ? series : [{ label: "Potřeba", color: "#ffb74d", values: pad(plan.total), unit: "l", width: 2 }]} />
-      {w && <p className="small">{bo.short ? <span className="c-warn">Nejhůř v {dur(w.t)}: {`${gasLabelOf(bo.short.gas)} dojde v ${bo.short.depth != null ? uD(bo.short.depth, String) : "? m"}`} – potřeba {uV(bo.short.need, String)}, s sebou {uV(bo.short.have, String)}, chybí {uV(bo.short.short, String)}.</span>
-        : <>Nejhůř v {dur(w.t)}: celkem {uV(w.total, String)}{bo.have != null ? `, s sebou ${uV(bo.have, String)}` : " – bailout lahve nezadány"}.</>}</p>}
-      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup {uR(9, String)} a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách, spotřeba {uG(o.sac, String)}. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6 a od pO₂ 0,18 (hypoxický plyn mělčeji jen nouzově); červeně úseky, kde žádný zadaný plyn dýchat nejde. Plnou čarou spotřeba z každého plynu, čárkovaně co máš s sebou (BO a deko lahve z „Lahve a spotřeba“, tlak před × objem; externí O₂ a diluent s tlakem po ponoru). Nastavení → Výbava: spotřeba, hloubka pro vzduch, násobek TTS.</p></Desc>
+        series={series.length ? series : [{ label: "Potřeba", color: "#ffb74d", values: spread(plan.total), unit: "l", width: 2 }]} />
+      {series.length > 0 && <p className="note">Plná čára = potřeba z plynu při problému v daném okamžiku, čárkovaná = kolik ho máš s sebou. Kde plná přeleze čárkovanou, plyn nestačí.</p>}
+      {w && <p className="small">{sh ? <span className="c-warn">Nejhůř v {dur(w.t)}: {`${gasLabelOf(sh.gas)} dojde v ${sh.depth != null ? uD(sh.depth, String) : "? m"}`} – potřeba {uV(sh.need, String)}, s sebou {uV(sh.have, String)}, chybí {uV(sh.short, String)}.</span>
+        : <>Nejhůř v {dur(w.t)}: celkem {uV(w.total, String)}{cr?.have != null ? `, s sebou ${uV(cr.have, String)}` : " – bailout lahve nezadány"}.</>}</p>}
+      <Desc k="bailout"><p className="note">Odhad (P): kolik plynu by bylo potřeba při přechodu na otevřený okruh v každém okamžiku – 1 min řešení problému v hloubce, výstup {uR(9, String)} a zbytek TTS z počítače × {o.ttsMul} (dekomprese na OC je delší než na CCR) na zastávkách. Praktický výpočet: krizová spotřeba {uG(set.boSac || BO_SAC, String)} prvních {set.boStressMin ?? BO_STRESS_MIN} min, pak běžná {uG(Math.min(set.boSac2 || BO_SAC2, set.boSac || BO_SAC), String)}; krizový: krizová spotřeba po celou dobu. Upozornění „Bailout by nestačil“ se řídí praktickým výpočtem, když nestačí jen krizový, je to informace. Potřeba se dělí podle plynů: v každém úseku výstupu (od nejhlubšího) se dýchá nejvhodnější dýchatelný plyn – víc O₂ (méně inertů, rychlejší deko), při stejném O₂ méně N₂ – a když dojde, pokračuje se dalším dýchatelným. Dýchatelné: AIR do {o.airMax} m, ostatní směsi včetně trimixu podle MOD při pO₂ 1,6 a od pO₂ 0,16 (hypoxický plyn mělčeji jen nouzově); červeně úseky, kde žádný zadaný plyn dýchat nejde. Plyn s sebou: BO a deko lahve z „Lahve a spotřeba“ (tlak před × objem), externí O₂ a diluent s tlakem po ponoru. Nastavení → Výbava: spotřeby, hloubka pro vzduch, násobek TTS.</p></Desc>
     </section>
   );
 }
