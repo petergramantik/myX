@@ -928,6 +928,16 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(!mergeLogbooks(L1, L2).answered["oc:d1"] && !mergeLogbooks(L2, L1).answered["oc:d1"], "odpověď OC: zrušení se synchronizací nevrátí");
   const { canonId } = await import("../src/app/store");
   ok(canonId("cloud1", "ble-306e13c5-1") === "ble-306e13c5-1" && canonId("ble-306e13c5-1", "cloud1") === "ble-306e13c5-1" && canonId("b", "a") === "a", "duplicita: obě zařízení zvolí stejné id (Bluetooth, jinak menší)");
+{ // A175–A180: tkáně
+  const { gfAt, minutesToEq } = await import("../src/core/tissues");
+  const eq = (1.013 - 0.0627) * 0.7902;
+  const n = Array(16).fill(eq), h = Array(16).fill(0);
+  ok(Math.max(...gfAt(n, h, 1.013)) <= 0 && minutesToEq(n, h, 1.013) === 0, "tkáně: rovnováha s hladinou = bez přesycení, hned v rovnováze");
+  const n2 = Array(16).fill(eq + 0.4);
+  const g = gfAt(n2, h, 1.013);
+  ok(g[0] < g[15] && g[15] > 0, "tkáně: stejný přebytek je pro pomalou tkáň blíž mezi než pro rychlou");
+  const m1 = minutesToEq(n2, h, 1.013), m2 = minutesToEq(Array(16).fill(eq + 0.2), h, 1.013);
+  ok(m1 > m2 && m1 > 600, "tkáně: větší přebytek = delší doba do rovnováhy (pomalé tkáně hodiny)");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

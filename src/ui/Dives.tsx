@@ -28,7 +28,8 @@ import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC, BO_SAC2, BO_ST
 import { NO_GAS, bailoutAscent, bailoutPlan, boProfile, gasLabelOf, gasMaxDepth, gasMinDepth, type BoOpts, type BoPlan, type BoProfile, type BoStep, type BoTank } from "../core/bailout";
 import { co2BadRanges, co2Valid, dilVents, effortOf, gasDensity, workloadIndex, workloadSkip, type EffortBase } from "../core/effort";
 import { BuddyDivesCard, commonDives, type Common } from "./Compare";
-import { ChartDefs, LineChart, TissueMap, ZoomCtx } from "./Chart";
+import { ChartDefs, LineChart, TissueMap, ZoomCtx, fmtTime } from "./Chart";
+import { tissueSummary, tissueTrack } from "../core/tissues";
 import { U, inQ, numQ, parseQ, uD, uG, uP, uR, uT, uV, unitOf } from "../core/units";
 
 const C = ["#4fc3f7", "#ffb74d", "#81c784", "#ce93d8", "#fff176", "#ef5350"];
@@ -1278,6 +1279,59 @@ function ProfileCard({ d }: { d: Dive }) {
   );
 }
 
+/** A175–A180: nasycení tkání (N₂ / He / celkem / přesycení) a co z něj plyne – vynoření, start, vedoucí tkáně, účinnost zastávek. */
+type TisMode = "n2" | "he" | "sum" | "gf";
+function TissueCard({ d, hasHe }: { d: Dive; hasHe: boolean }) {
+  const st = useStore();
+  const tr = useMemo(() => tissueTrack(d), [d]);
+  const sm = useMemo(() => (tr ? tissueSummary(d, tr) : null), [d, tr]);
+  const [mode0, setMode0] = useState<TisMode>(() => { try { return (localStorage.getItem("myx.tisMode") as TisMode) || "sum"; } catch { return "sum"; } });
+  const mode: TisMode = !hasHe && (mode0 === "he" || mode0 === "sum") ? (mode0 === "sum" ? "n2" : "n2") : mode0;
+  const setMode = (m: TisMode) => { setMode0(m); try { localStorage.setItem("myx.tisMode", m); } catch { /* bez úložiště */ } };
+  if (!tr || !sm) return null;
+  const v2 = (v: number) => v.toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const sumV = tr.n2.map((r, k) => r.map((v, c) => v + tr.he[k][c]));
+  const hiAll = Math.max(...sumV.flat()), loAll = Math.min(...tr.n2.flat(), ...tr.he.flat());
+  const vals = mode === "n2" ? tr.n2 : mode === "he" ? tr.he : mode === "sum" ? sumV : tr.gf;
+  const snaps = tr.t.map((t, k) => ({ t, v: vals[k] }));
+  const tip = (si: number, i: number) => {
+    const t = fmtTime(tr.t[si]), n = tr.n2[si][i], h = tr.he[si][i];
+    return mode === "gf" ? `Tkáň ${i + 1}, ${t}: přesycení ${Math.round(tr.gf[si][i])} % (N₂ ${v2(n)} + He ${v2(h)} bar, okolní tlak ${v2(tr.p[si])} bar)${tr.lead[si] === i + 1 ? " – vedoucí tkáň" : ""}`
+      : `Tkáň ${i + 1}, ${t}: N₂ ${v2(n)} + He ${v2(h)} = ${v2(n + h)} bar`;
+  };
+  const legend = mode === "gf" ? "Přesycení tkání v % povolené meze (0 % = rovnováha nebo podsycení, 100 % = hranice modelu, stejně jako GF99). Bílá linka = vedoucí tkáň, která určuje strop. Klepni na políčko."
+    : `Tlak ${mode === "n2" ? "N₂" : mode === "he" ? "He" : "N₂ + He"} ve tkáni, škála ${v2(loAll)}–${v2(hiAll)} bar (stejná pro N₂, He i celkem). Klepni na políčko.`;
+  // předchozí ponor (A178)
+  const meta = st.metas.find((m) => m.id === d.id);
+  const prev = meta ? [...st.metas].filter((m) => m.start < meta.start).sort((a, b) => b.start - a.start)[0] : undefined;
+  const si = prev && meta ? meta.start - (prev.start + prev.h.diveTimeS) : null;
+  const hmin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")} min` : `${Math.round(m)} min`);
+  const lbl = (c: [number, number]) => (c[0] === c[1] ? `${c[0]}` : `${c[0]}–${c[1]}`);
+  const e = sm.end;
+  return (
+    <Card title="Nasycení tkání">
+      <div className="seg small bo-mode">
+        {hasHe && <button className={mode === "sum" ? "on" : ""} onClick={() => setMode("sum")}>Celkem</button>}
+        <button className={mode === "n2" ? "on" : ""} onClick={() => setMode("n2")}>N₂</button>
+        {hasHe && <button className={mode === "he" ? "on" : ""} onClick={() => setMode("he")}>He</button>}
+        <button className={mode === "gf" ? "on" : ""} onClick={() => setMode("gf")}>Přesycení</button>
+      </div>
+      <TissueMap snaps={snaps} end={tr.t[tr.t.length - 1]} scale={mode === "gf" ? [0, 100] : [loAll, hiAll]} tip={tip} lead={mode === "gf" ? tr.lead : undefined} legend={legend} />
+      <div className="tis-sum">
+        <p><b>Při vynoření:</b> SurfGF {e.surfGf} %, vedoucí tkáň {sm.endLead || e.comp}. Nejvíc zatížená tkáň ({e.comp}) má {v2(e.excess)} bar inertního plynu nad rovnováhou s hladinou ({e.pctOfMax} % maxima ponoru){e.heShare > 0 ? `, z toho He ${e.heShare} %` : ""}. Tkáně budou v rovnováze s hladinou zhruba za {hmin(e.eqMin)} (P).</p>
+        {sm.start && <p className="c-warn"><b>Začátek se zbytkovou zátěží:</b> tkáň {sm.start.comp} měla {v2(sm.start.excess)} bar nad rovnováhou{prev && si != null && si < 48 * 3600 ? ` – po ponoru ${fmtDateTime(prev.start)}, povrchový interval ${hmin(si / 60)}` : ""}; do rovnováhy chybělo ještě asi {hmin(sm.start.eqMin)}. Deko tohoto ponoru proto mohlo být delší.</p>}
+        {sm.leads.length > 0 && <p><b>Kdo určoval strop:</b> {sm.leads.map((l, k) => <span key={k}>{k ? " → " : ""}{Math.round(l.from / 60)}.–{Math.max(Math.round(l.from / 60), Math.round(l.to / 60))}. min {l.group} ({lbl(l.comps)}, {l.gas})</span>)}.</p>}
+        {sm.stops.some((x) => x.share >= 3) && <>
+          <p><b>Kde se zátěž snižovala</b> (pokles SurfGF po hloubkách, podíl na celkovém poklesu):</p>
+          <div className="tis-stops">{sm.stops.filter((x) => x.share >= 3).map((x) => (
+            <div key={x.depth} className="tis-stop"><span>{x.depth ? uD(x.depth, String) : "hladina"}</span><span className="bar"><i style={{ width: `${(x.share / Math.max(...sm.stops.map((y) => y.share))) * 100}%` }} /></span><span>{x.share} % · {Math.round(x.min)} min</span></div>))}</div>
+        </>}
+      </div>
+      <Desc k="tissue2"><p className="note">Řádky jsou tkáně modelu Bühlmann ZHL-16C – nahoře nejrychlejší (poločas N₂ ~5 min, He ~2 min), dole nejpomalejší (N₂ ~10 h, He ~4 h). Petrel ukládá tkáně asi po 4 minutách; mezi tím je reLog dopočítá ze skutečného pO₂ ve smyčce a složení diluentu (odchylka od uložených snímků ~0,01 bar, P). „Celkem“ = N₂ + He, podle součtu se počítá dekomprese. „Přesycení“ ukazuje, jak blízko je každá tkáň povolené mezi – samotný tlak to neřekne, protože rychlá tkáň snese víc než pomalá. Rovnováha s hladinou a „Kde se zátěž snižovala“ jsou odhady modelu (P), ne doporučení k létání ani k dalšímu ponoru.</p></Desc>
+    </Card>
+  );
+}
+
 /** A173: hodnoty se šumem na poslední číslici (baterie po 0,01 V, teplota po 1 °C) – medián okna ±win s a změna až po minutě trvání. */
 function steady(t: number[], v: (number | null)[], win = 60, hold = 60): (number | null)[] {
   const n = v.length, med: (number | null)[] = new Array(n).fill(null);
@@ -1334,7 +1388,7 @@ function TempBatChart({ d, focusT, extra }: { d: Dive; focusT?: number; extra: P
 }
 
 /** A172: rychlá volba grafu – štítky grafů, které ponor má; přilepené pod záhlavím, aktivní podle posunu, tečka podle upozornění. */
-const QC_LABEL: Record<string, string> = { profile: "Profil", po2: "pO₂", co2: "CO₂", deco: "Deko", tissue: "Tkáně", press: "Tlaky", bailout: "Bailout", temp: "Teplota", speed: "Rychlost", n2: "N₂", he: "He" };
+const QC_LABEL: Record<string, string> = { profile: "Profil", po2: "pO₂", co2: "CO₂", deco: "Deko", tissue: "Tkáně", press: "Tlaky", bailout: "Bailout", temp: "Teplota", speed: "Rychlost", sat: "Nasycení" };
 const QC_OF_CAT: Record<TagCat, string> = { "pO₂": "po2", "CO₂": "co2", "ČIDLO": "po2", "TLAK": "press", "BAT": "temp", "SP": "po2", "BO": "bailout", "GF": "tissue" };
 function QuickCharts({ d, skip }: { d: Dive; skip: boolean }) {
   const st = useStore();
@@ -1513,10 +1567,7 @@ function ChartsTab({ d, focus }: { d: Dive; focus?: ChartFocus | null }) {
         <Desc k="speed"><p className="note">Vertikální rychlost v m/min, průměr za 30 s. <b>Nad nulou výstup, pod nulou klesání</b> – čím dál od nuly, tím rychleji; zuby jsou střídání zrychlení a zpomalení. Max. výstup a klesání ve V kostce jsou z jednotlivých 5s vzorků, proto bývají vyšší než v grafu.</p></Desc>
       </Card></div>
       {deco && <>
-      <div data-qc="n2"><Card title="Nasycení tkání N₂">
-        <TissueMap snaps={d.tissues.map((x) => ({ t: x.t, v: x.n2 }))} end={s.t[s.t.length - 1]} />
-      </Card></div>
-      {hasHe && <div data-qc="he"><Card title="Nasycení tkání He"><TissueMap snaps={d.tissues.map((x) => ({ t: x.t, v: x.he }))} end={s.t[s.t.length - 1]} /></Card></div>}
+      {d.tissues.length > 0 && <div data-qc="sat"><TissueCard d={d} hasHe={hasHe} /></div>}
       </>}
     </ChartDefs.Provider>
     </ZoomCtx.Provider>
