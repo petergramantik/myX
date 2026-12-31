@@ -128,7 +128,7 @@ ul.small { font-size: 13px; color: var(--muted); }
 .rating button.on.ok { border-color: var(--ok); background: #183528; } .rating button.on.warn { border-color: var(--warn); background: #3a2c14; } .rating button.on.bad { border-color: var(--bad); background: #3a1a1e; }
 /* seznam ponorů */
 .dive-row { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; cursor: pointer; }
-.dive-row.draft { border-style: dashed; }
+.dive-row.draft { border: 2px dashed var(--accent); padding: 9px 11px; } /* A192: rozpracovaný ponor */
 .dr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dr-main b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 16px; }
 .dr-main small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -325,7 +325,8 @@ tr.muted-row td { color: var(--muted); font-style: italic; }
 .filter-row { display: flex; gap: 8px; align-items: stretch; } .filter-row .seg { flex: 1; }
 .view-tg { min-width: 40px; font-size: 18px; padding: 0 10px; }
 .dive-row.compact { padding-top: 7px; padding-bottom: 7px; }
-.dive-row.compact.lvl-bad { border-color: var(--bad); } .dive-row.compact.lvl-warn { border-color: var(--warn); } .dive-row.compact.lvl-ok { border-color: var(--ok, #66bb6a); }
+.dive-row.draft.compact { padding-top: 6px; padding-bottom: 6px; }
+.dive-row.lvl-bad { border-color: var(--bad); } .dive-row.lvl-warn { border-color: var(--warn); } .dive-row.lvl-ok { border-color: var(--ok, #66bb6a); }
 .fn-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .fn-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .fn-name b { font-size: 16px; } .fn-name small { font-size: 11px; }

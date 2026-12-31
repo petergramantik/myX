@@ -14,6 +14,10 @@ export const RELEASES: Release[] = [
     "Synchronizace hlásí ponory, které se nenahrály nebo nestáhly; beze změny logbook nezapisuje (A154, A157).",
     "Zrušená odpověď „omyl / bailout“ se synchronizací nevrátí; nastavení se slučuje po položkách (A155, A156).",
   ] },
+  { version: "1.51.18", date: "2026-12-31", title: "Barevné rámečky v seznamu ponorů", items: [
+    "Seznam ponorů: barevný rámeček podle upozornění i v plném zobrazení (A193); rozpracovaný ponor s modrým čárkovaným rámečkem v obou zobrazeních (A192).",
+    "Sdílené srovnání: objemy on-board lahví jako text, bez zadaných objemů se sekce vynechá (A190).",
+  ] },
   { version: "1.51.17", date: "2026-12-31", title: "Sdílené srovnání: legenda a posuvník", items: [
     "Srovnání ponorů uložené jako stránka (HTML): legenda grafů v původní velikosti, posuvník funguje i ve stažené stránce – tažením po grafu se ukáže čas a hodnoty obou potápěčů, dvojklep zruší (A188, A189).",
   ] },

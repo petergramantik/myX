@@ -63,6 +63,11 @@ export function compareHtml(screen: HTMLElement, title: string, when: string, me
   c.querySelectorAll(".chart-plot line.ref, .chart-plot line.ref-pulse").forEach((l) => { if (l.getAttribute("x1") === l.getAttribute("x2")) l.remove(); });
   // „Já“ je u příjemce odesílatel → jeho jméno
   if (me) { const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = n.nodeValue!.replace(/(^|[^\p{L}])Já(?!\p{L})/gu, `$1${me}`); }
+  // A190: objemy on-board lahví – zadané hodnoty jako text, bez žádné hodnoty celý blok pryč
+  const vOrig = [...screen.querySelectorAll(".volcol input")] as HTMLInputElement[];
+  [...c.querySelectorAll(".volcol input")].forEach((inp, i) => { const v = vOrig[i]?.value.trim(); const b = document.createElement("b"); b.textContent = v || "–"; if (!v) b.dataset.empty = "1"; inp.replaceWith(b); });
+  c.querySelectorAll(".volcol").forEach((col) => { if (!col.querySelector(".volrow b:not([data-empty])")) col.remove(); });
+  c.querySelectorAll(".volrow b[data-empty]").forEach((b) => { b.removeAttribute("data-empty"); b.nextElementSibling?.remove(); });
   // ovládací prvky pryč: přepínače, tlačítka, odkazy do aplikace
   c.querySelectorAll("button, .cmp-align, .cmp-share, input, .cmp-mine-link").forEach((e) => e.remove());
   c.querySelectorAll("a").forEach((a) => a.replaceWith(document.createTextNode(a.textContent || "")));
