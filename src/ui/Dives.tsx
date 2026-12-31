@@ -170,7 +170,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
         </div>}
       </div>}
       {drafts.map((d) => (
-        <div key={d.id} className="dive-row draft" onClick={() => go({ t: "draft", id: d.id })}>
+        <div key={d.id} className={"dive-row draft" + (compact ? " compact" : "")} onClick={() => go({ t: "draft", id: d.id })}>
           <div className="dr-main"><b>{d.siteId ? lb.sites[d.siteId]?.name : "bez lokality"}</b><small>{fmtDate(d.created)} · čeká na data z počítače</small></div>
           <div className="dr-num muted">⏳</div>
           <div className="dr-rate">{d.rating ? RATING[d.rating].icon : ""}</div>
@@ -192,7 +192,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
           </div>
         );
         return (
-          <div key={m.id} className={"dive-row full" + (pickMode ? " pickable" : "") + (isPicked ? " picked" : "")} onClick={open}>
+          <div key={m.id} className={"dive-row full " + rowLevel(diveTagsOfMeta(st.metas, m, lb.settings.th)) + (pickMode ? " pickable" : "") + (isPicked ? " picked" : "")} onClick={open}>
             <div className="dr-mid">
               <div className="dr-main"><b>{siteEl}</b><small>č. {no} · {fmtDate(m.start)}{m.alt ? " · 2 počítače" : ""}{m.parts ? ` · ${m.parts.length} části` : ""}</small></div>
               <div className="dr-num"><span>{numQ("depth", m.h.maxDepth, num)}<small>{U.d}</small></span><span>{Math.round(m.h.diveTimeS / 60)}<small>min</small></span></div>
@@ -393,7 +393,7 @@ function diveTagsOf0(metas: Meta[], m: Meta, th: Parameters<typeof cellDiveWarni
   return diveTagsOf([...(m.warns || []), ...cw, ...nw, ...(hi ? [{ level: hi, title: "Vysoké pO₂ (vlastní detekce)" }] : []), ...(late ? [{ level: "warn", title: "Pozdní přepnutí na vysoký setpoint" }] : [])].filter((w) => !isHiddenW(w.title, hide)));
 }
 
-/** Nejzávažnější úroveň tagů pro rámeček kompaktního řádku. */
+/** Nejzávažnější úroveň tagů pro barevný rámeček řádku (kompaktní i plné zobrazení, A193). */
 function rowLevel(tags: DiveTag[]): string {
   return tags.some((t) => t.level === "bad") ? "lvl-bad" : tags.length ? "lvl-warn" : "lvl-ok";
 }
