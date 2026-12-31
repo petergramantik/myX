@@ -17,7 +17,7 @@ export function HelpScreenEn() {
 
       <H title="1. How to get a log into reLog" open>
         <p><b>Shearwater Cloud export (mobile):</b> Profile → Options → Export (*.db). This creates a file with all dives.</p>
-        <p><b>Android:</b> pick <b>reLog</b> in the share menu. The app must be installed via Chrome → ⋮ → Install app. The same works when a buddy sends you their .db file via WhatsApp.</p>
+        <p><b>Android:</b> pick <b>reLog</b> in the share menu. The app must be installed via Chrome → ⋮ → Install app. The same works when a buddy sends you their .db file via WhatsApp. If a shared file can't be loaded, the error shows its type, size and first bytes; saving the file to the phone and loading it via file import helps.</p>
         <p><b>iPhone:</b> iOS can't share directly into reLog. Use Share → Save to Files and load the file in reLog with the import button (Overview or Settings → Data).</p>
         <p><b>Your log or someone else's?</b> reLog recognises by the computer's serial number whether it's your log (the dives are added to yours) or another diver's log (stored separately, read-only). Logs of different people are never mixed.</p>
         <p>Importing the same file again is fine – only new dives are added. This applies to other logs too: a new export or individually shared dives from the same computer are added to the already loaded log; nothing is replaced or duplicated.</p>

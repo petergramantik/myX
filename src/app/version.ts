@@ -14,6 +14,9 @@ export const RELEASES: Release[] = [
     "Synchronizace hlásí ponory, které se nenahrály nebo nestáhly; beze změny logbook nezapisuje (A154, A157).",
     "Zrušená odpověď „omyl / bailout“ se synchronizací nevrátí; nastavení se slučuje po položkách (A155, A156).",
   ] },
+  { version: "1.51.16", date: "2026-12-31", title: "Sdílení souboru z WhatsAppu", items: [
+    "Sdílený soubor: z položek sdílení se vybere databáze (WhatsApp může soubor poslat jako text), databáze v jiném kódování nebo s bajty navíc se opraví; když se soubor nenačte, chyba ukáže název, typ, velikost a první bajty (A187).",
+  ] },
   { version: "1.51.15", date: "2026-12-31", title: "Sestavy automatik: technická, rekreační, sidemount, rebreather, stage", items: [
     "Výstroj → Automatiky: ＋ Přidat sestavu s výběrem druhu (technická, rekreační, sidemount, rebreather, stage / CCR bailout, jiná) a předvyplněnými díly; jeden nebo dva posty (levý / pravý, u rebreatheru O₂ / diluent) s 1. stupněm, až třemi 2. stupni s rolí (primární, oktopus, long hose, necklace) a hadicemi a příslušenstvím (HP manometr, inflátor, suchý oblek…); sériová čísla; u rebreatheru servis přístroje; panel sestavy s posty vedle sebe a termíny servisu jen u 1. a 2. stupňů a rebreatheru; závada se dá přiřadit dílu; starší sestavy zůstávají (druh Jiná) (A186).",
   ] },

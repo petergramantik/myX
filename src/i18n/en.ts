@@ -2024,10 +2024,16 @@ export const EN: Record<string, string> = {
 "Závada – {0}: který díl?": "Fault – {0}: which part?",
 "Závada – {0}{1}, zjištěná po posledním ponoru:": "Fault – {0}{1}, found after the last dive:",
 "Odebrat {0} i s jeho díly?": "Remove {0} with its parts?",
+"bez typu": "no type",
+"prázdný": "empty",
+", sdíleno: {0}": ", shared: {0}",
+"WhatsApp (nebo jiná aplikace) poslal soubor jako text a databáze se při sdílení poškodila. Ulož soubor do telefonu a načti ho přes import souboru. ({0})": "WhatsApp (or another app) sent the file as text and the database got damaged while sharing. Save the file to your phone and load it via file import. ({0})",
+"Soubor není databáze Shearwater (.db). V Shearwater Cloudu: Profil → Možnosti → Export (*.db). ({0})": "The file isn't a Shearwater database (.db). In Shearwater Cloud: Profile → Options → Export (*.db). ({0})",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Audit: dekodér, spojené ponory a synchronizace": "Audit: decoder, joined dives and sync",
+"Sdílení souboru z WhatsAppu": "Sharing a file from WhatsApp",
 "Sestavy automatik: technická, rekreační, sidemount, rebreather, stage": "Regulator sets: technical, recreational, sidemount, rebreather, stage",
 "Strany potápěčské: správné základní údaje": "Strany potápěčské: correct basic data",
 "Fotky parťáků u ponoru": "Buddy photos on dives",
