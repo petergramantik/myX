@@ -32,10 +32,23 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method === "POST" && u.pathname.endsWith("/share-target")) {
     e.respondWith((async () => {
       try {
-        const f = (await e.request.formData()).get("file");
-        if (f && typeof f !== "string") {
+        // A187: všechny sdílené položky (WhatsApp může poslat soubor jako text) – přednost má databáze / JSON, jinak největší soubor, jinak text
+        const fd = await e.request.formData();
+        const all = [...fd.entries()];
+        const files = all.map(([, v]) => v).filter((v) => v && typeof v !== "string");
+        const head = async (f) => new TextDecoder().decode(new Uint8Array(await f.slice(0, 16).arrayBuffer()));
+        let f = null;
+        for (const x of files) { const h = await head(x); if (h.startsWith("SQLite format 3") || h.startsWith("{")) { f = x; break; } }
+        if (!f && files.length) f = files.reduce((a, b) => (b.size > a.size ? b : a));
+        const texts = all.filter(([, v]) => typeof v === "string" && v.length > 20).map(([, v]) => v);
+        const body = f || (texts.length ? new Blob([texts.reduce((a, b) => (b.length > a.length ? b : a))], { type: "text/plain" }) : null);
+        if (body) {
           const c = await caches.open("myx-share");
-          await c.put("shared.db", new Response(f, { headers: { "X-Name": encodeURIComponent(f.name || "sdileny.db") } }));
+          await c.put("shared.db", new Response(body, { headers: {
+            "X-Name": encodeURIComponent((f && f.name) || (f ? "sdileny.db" : "sdileny-text.txt")),
+            "X-Type": encodeURIComponent(body.type || ""),
+            "X-Items": all.map(([k, v]) => `${k}:${typeof v === "string" ? "text" + v.length : (v.type || "?") + "/" + v.size}`).join(","),
+          } }));
         }
       } catch (_) { /* nic */ }
       return Response.redirect("./?shared=1", 303);

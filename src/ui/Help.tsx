@@ -20,7 +20,7 @@ export function HelpScreen() {
 
       <H title="1. Jak dostat log do reLogu" open>
         <p><b>Export ze Shearwater Cloudu (mobil):</b> Profil → Možnosti → Export (*.db). Vznikne soubor se všemi ponory.</p>
-        <p><b>Android:</b> v nabídce sdílení zvol <b>reLog</b>. Aplikace musí být nainstalovaná přes Chrome → ⋮ → Instalovat aplikaci. Totéž funguje, když ti parťák pošle svůj soubor .db přes WhatsApp.</p>
+        <p><b>Android:</b> v nabídce sdílení zvol <b>reLog</b>. Aplikace musí být nainstalovaná přes Chrome → ⋮ → Instalovat aplikaci. Totéž funguje, když ti parťák pošle svůj soubor .db přes WhatsApp. Když se sdílený soubor nenačte, chyba ukáže jeho typ, velikost a první bajty; pomůže uložit soubor do telefonu a načíst ho přes import souboru.</p>
         <p><b>iPhone:</b> sdílení přímo do reLogu iOS neumí. Soubor dej Sdílet → Uložit do Souborů a v reLogu ho načti tlačítkem importu (Přehled nebo Nastavení → Data).</p>
         <p><b>Tvůj nebo cizí log?</b> reLog pozná podle sériového čísla počítače, jestli jde o tvůj log (ponory se přidají k tvým), nebo o cizí log (uloží se zvlášť jen ke čtení). Logy různých lidí se nikdy nemíchají.</p>
         <p>Opakovaný import stejného souboru nevadí – přidají se jen nové ponory. Platí i pro cizí logy: nový export nebo jednotlivé sdílené ponory stejného počítače se k už načtenému logu přidají, nic se nenahrazuje ani nezdvojí.</p>

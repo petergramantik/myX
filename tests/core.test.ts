@@ -6,6 +6,7 @@ import { co2VsBatch, scrubBatches, scrubState } from "../src/core/scrubber";
 import { applyOcMistake, ocSegments } from "../src/core/ocswitch";
 import { diveStats, diffRows, conclusion, conclusionSections, groupConclusion, multiRows } from "../src/core/compare";
 import { gasDensity } from "../src/core/effort";
+import { fixSqlite, sqliteLost } from "../src/core/sharedfix";
 import { mergeLogbooks, emptyLogbook, aliasKey, co2RecalAfter, firstName, regPosts, regTemplate, withPosts, type GearReg } from "../src/app/model";
 import { detectCellEvents, cellStatus, cellDiveWarnings, DEFAULT_CELL_TH, type CellDive } from "../src/core/cells";
 import { gzipSync } from "zlib";
@@ -944,6 +945,22 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   ok(!!rb.rb && rb.posts.length === 2 && rb.posts.every((p) => p.s2s.length === 0), "A186: šablona rebreatheru bez 2. stupňů");
   const w = withPosts({ ...old, kind: "tech" }, tech.posts.map((p, i) => (i === 0 ? { ...p, s1: { model: "X" }, s2s: [{ ...p.s2s[0], model: "Y" }] } : p)));
   ok(w.s1.model === "X" && w.s2.model === "Y" && !("role" in w.s2) && w.hoses.length === 3 && w.posts!.length === 2, "A186: první post zrcadlený do s1/s2/hoses");
+}
+
+// A187: databáze přijatá sdílením jako text
+{
+  const db = new Uint8Array(200); // binární obsah s bajty nad 0x7F
+  db.set(new TextEncoder().encode("SQLite format 3\0"), 0); for (let i = 16; i < 200; i++) db[i] = (i * 37) & 255;
+  ok(fixSqlite(db) === db, "A187: platná databáze beze změny");
+  const pre = new Uint8Array(203); pre.set([0xef, 0xbb, 0xbf]); pre.set(db, 3);
+  ok(fixSqlite(pre)?.length === 200 && fixSqlite(pre)![20] === db[20], "A187: bajty navíc na začátku");
+  const u16 = new Uint8Array(400); db.forEach((b, i) => { u16[i * 2] = b; });
+  ok(fixSqlite(u16)?.[100] === db[100], "A187: UTF-16LE");
+  const b64 = new TextEncoder().encode("data:application/octet-stream;base64," + btoa(String.fromCharCode(...db)));
+  ok(fixSqlite(b64)?.[150] === db[150], "A187: base64 / data URL");
+  const lossy = new TextEncoder().encode(new TextDecoder().decode(db));
+  ok(fixSqlite(lossy) === null && sqliteLost(lossy), "A187: databáze poškozená převodem na text se pozná");
+  ok(fixSqlite(new TextEncoder().encode("ahoj, tohle je text")) === null && !sqliteLost(new TextEncoder().encode("ahoj")), "A187: obyčejný text");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

@@ -4,6 +4,7 @@ import { APP_VERSION } from "./version";
 import { ask, askText, choose } from "./dialog";
 import { mergeDives, segGroups } from "../core/segments";
 import { writeSqlite } from "../core/sqlitew";
+import { fixSqlite, sqliteLost } from "../core/sharedfix";
 import { SqliteFile } from "../core/sqlite";
 import { peekHeader, readCloudDetails, readCloudNumbers, type CloudDetail, type Dive, type Header, type RawDive } from "../core/adapters/shearwater";
 import { DEFAULT_THRESHOLDS, diveWarnings, injections, summarize } from "../core/analysis";
@@ -359,6 +360,14 @@ export function ownComputers(): { serial: string; model: string; count: number; 
   return [...by].map(([serial, ms]) => ({ serial, model: ownLb().computers?.[serial]?.model || "Počítač", count: ms.length, from: Math.min(...ms.map((m) => m.start)), to: Math.max(...ms.map((m) => m.start)) }));
 }
 
+/** A187: chybová zpráva s diagnostikou přijatého souboru (název, typ, velikost, první bajty). */
+function notDbMsg(file: File, buf: Uint8Array): string {
+  const hex = [...buf.subarray(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join(" ");
+  const diag = `${file.name || "?"}, ${file.type || "bez typu"}, ${buf.length} B, ${hex || "prázdný"}${sharedItems ? `, sdíleno: ${sharedItems}` : ""}`;
+  sharedItems = "";
+  if (sqliteLost(buf)) return `WhatsApp (nebo jiná aplikace) poslal soubor jako text a databáze se při sdílení poškodila. Ulož soubor do telefonu a načti ho přes import souboru. (${diag})`;
+  return `Soubor není databáze Shearwater (.db). V Shearwater Cloudu: Profil → Možnosti → Export (*.db). (${diag})`;
+}
 /**
  * Import exportu Shearwater Cloud. K mým ponorům jdou jen ponory mých počítačů (při úplně prvním importu počítač
  * s nejvíc ponory); každý jiný počítač se načte jako samostatný cizí log jen pro čtení. Logy se nikdy nekombinují.
@@ -366,11 +375,13 @@ export function ownComputers(): { serial: string; model: string; count: number; 
 export function importAny(file: File): Promise<{ own: number; guests: GuestLog[]; /** načtený profil buddyho (id buddyho, null = zrušeno) */ profile?: string | null }> { return busy(() => importAny0(file)); }
 async function importAny0(file: File): Promise<{ own: number; guests: GuestLog[]; profile?: string | null }> {
   if (st.guest) closeGuest();
-  const buf = new Uint8Array(await file.arrayBuffer());
+  let buf: Uint8Array = new Uint8Array(await file.arrayBuffer());
   if (buf[0] === 0x7b && new TextDecoder().decode(buf.subarray(0, 12)).includes("myxbt")) return importBtFile(buf);
   if (buf[0] === 0x7b && new TextDecoder().decode(buf.subarray(0, 20)).includes("relogProfile")) { const id = await importProfile(buf); return { own: 0, guests: [], profile: id }; }
   // SQLite databáze začíná „SQLite format 3“ – jiný soubor (fotka, záloha .json…) odmítnout srozumitelně
-  if (new TextDecoder().decode(buf.subarray(0, 15)) !== "SQLite format 3") throw new Error("Soubor není databáze Shearwater (.db). V Shearwater Cloudu: Profil → Možnosti → Export (*.db).");
+  const fixed = fixSqlite(buf);
+  if (!fixed) throw new Error(notDbMsg(file, buf));
+  if (fixed !== buf) buf = fixed;
   const raws = readAny(buf);
   if (!raws.length) { toast("V souboru nejsou žádné ponory"); return { own: 0, guests: [] }; }
   const groups = new Map<string, RawDive[]>();
@@ -1058,6 +1069,8 @@ export async function askSameOwner(logs: GuestLog[]) {
   toast(`Počítače spojeny pod majitele ${name.trim()}`);
 }
 
+/** A187: položky posledního sdílení (pro diagnostiku chyby) */
+let sharedItems = "";
 export async function takeShared(): Promise<{ log: GuestLog | null; last: Meta | null; mine: Meta | null; own: number; profile?: string | null } | null> {
   if (!("caches" in self)) return null;
   const c = await caches.open("myx-share");
@@ -1065,7 +1078,8 @@ export async function takeShared(): Promise<{ log: GuestLog | null; last: Meta |
   if (!r) return null;
   await c.delete("shared.db");
   const name = decodeURIComponent(r.headers.get("X-Name") || "sdileny.db");
-  const file = new File([await r.blob()], name);
+  const file = new File([await r.blob()], name, { type: decodeURIComponent(r.headers.get("X-Type") || "") });
+  sharedItems = r.headers.get("X-Items") || "";
   const res = await importAny(file);
   if (res.profile !== undefined) return { log: null, last: null, mine: null, own: 0, profile: res.profile };
   const log = res.guests[0] || null;
