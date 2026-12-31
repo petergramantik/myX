@@ -2024,6 +2024,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Sdílené srovnání: legenda a posuvník": "Shared comparison: legend and slider",
 "Sdílení souboru z WhatsAppu": "Sharing a file from WhatsApp",
 "Sestavy automatik: technická, rekreační, sidemount, rebreather, stage": "Regulator sets: technical, recreational, sidemount, rebreather, stage",
 "Strany potápěčské: správné základní údaje": "Strany potápěčské: correct basic data",

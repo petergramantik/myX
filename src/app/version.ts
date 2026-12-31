@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.16";
+export const APP_VERSION = "1.51.17";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.17", date: "2026-12-31", title: "Sdílené srovnání: legenda a posuvník", items: [
+    "Srovnání ponorů uložené jako stránka (HTML): legenda grafů v původní velikosti, posuvník funguje i ve stažené stránce – tažením po grafu se ukáže čas a hodnoty obou potápěčů, dvojklep zruší (A188, A189).",
+  ] },
   { version: "1.51.16", date: "2026-12-31", title: "Sdílení souboru z WhatsAppu", items: [
     "Sdílený soubor: z položek sdílení se vybere databáze (WhatsApp může soubor poslat jako text), databáze v jiném kódování nebo s bajty navíc se opraví; když se soubor nenačte, chyba ukáže název, typ, velikost a první bajty (A187).",
   ] },
