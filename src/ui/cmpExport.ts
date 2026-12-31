@@ -1,6 +1,7 @@
 // Srovnání ponorů jako samostatná statická stránka HTML (bez skriptů, bez ID počítačů a surových dat) ke sdílení.
 import { appUrl } from "../app/appurl";
 import { LANG, tr } from "../app/i18n";
+import { chartTips } from "./Chart";
 import { toast } from "../app/store";
 import { choose } from "../app/dialog";
 
@@ -27,8 +28,39 @@ function cssFor(root: Element): string {
 const wrapOf = (c: HTMLElement) => { const w = document.createElement("div"); w.appendChild(c.cloneNode(true)); return w; };
 
 /** Vytvoří HTML ze zobrazeného srovnání (prvek .screen). */
+const TIP_HINT = () => tr("Táhni: hodnoty · Dvojklep: zrušit");
+/** A189: posuvník v uložené stránce – svislá čára a hodnoty v čase pod prstem, dvojklep zruší. */
+const TIP_JS = `document.querySelectorAll(".ch-d").forEach(function(j){var d=JSON.parse(j.textContent),plot=j.parentNode,svg=plot.querySelector("svg"),info=plot.closest(".chart").querySelector(".chart-info");if(!svg||!info)return;var hint=info.innerHTML,ln=null,last=0;svg.style.touchAction="pan-y";
+function clear(){if(ln){ln.remove();ln=null}info.className="chart-info empty";info.innerHTML=hint}
+function at(e){var r=svg.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*d.W,b=0,bd=1e9;for(var i=0;i<d.x.length;i++){var q=Math.abs(d.x[i]-px);if(q<bd){bd=q;b=i}}
+if(!ln){ln=document.createElementNS("http://www.w3.org/2000/svg","line");ln.setAttribute("class","ref");ln.setAttribute("y1",d.top);ln.setAttribute("y2",d.bot);svg.appendChild(ln)}ln.setAttribute("x1",d.x[b]);ln.setAttribute("x2",d.x[b]);
+var h='<div class="ci-r"><b>'+d.h[b]+'</b></div><div class="ci-v">';d.s.forEach(function(s){var v=s.v[b];if(v==null)return;if(typeof v==="string")v=[v,s.u||""];h+='<span>'+(s.c?'<i style="background:'+s.c+'"></i>':'')+s.l+' <b>'+v[0]+'</b>'+v[1]+'</span>'});info.className="chart-info";info.innerHTML=h+'</div>'}
+svg.addEventListener("pointerdown",function(e){var n=Date.now();if(n-last<300){last=0;clear();return}last=n;at(e)});svg.addEventListener("pointermove",function(e){if(e.pointerType!=="mouse"||e.buttons||ln)at(e)})})`;
+
 export function compareHtml(screen: HTMLElement, title: string, when: string, me?: string): string {
   const c = screen.cloneNode(true) as HTMLElement;
+  const meName = (x: string) => (me ? x.replace(/(^|[^\p{L}])Já(?!\p{L})/gu, `$1${me}`) : x);
+  // A189: data posuvníku z grafů na obrazovce (stejné pořadí v kopii)
+  const orig = [...screen.querySelectorAll(".chart-plot")], copy = [...c.querySelectorAll(".chart-plot")];
+  copy.forEach((el, i) => {
+    const info = el.closest(".chart")?.querySelector(".chart-info");
+    const d = orig[i] && chartTips.get(orig[i])?.();
+    if (info) { info.className = "chart-info empty"; info.innerHTML = d ? `<span class="ci-hint">${esc(TIP_HINT())}</span>` : ""; }
+    if (!d) return;
+    const j = document.createElement("script");
+    j.type = "application/json"; j.className = "ch-d";
+    const tx = (x: string) => esc(meName(tr(x)));
+    // jednotka řady jen jednou, když je všude stejná (menší soubor)
+    const dd = { ...d, h: d.h.map(tx), s: d.s.map((r) => {
+      const us = new Set(r.v.filter(Boolean).map((v) => v![1]));
+      if (us.size <= 1) return { c: esc(r.c), l: tx(r.l), u: esc([...us][0] || ""), v: r.v.map((v) => (v ? tx(v[0]) : null)) };
+      return { c: esc(r.c), l: tx(r.l), v: r.v.map((v) => (v ? [tx(v[0]), esc(v[1])] : null)) };
+    }) };
+    j.textContent = JSON.stringify(dd).replace(/</g, "\\u003c");
+    el.appendChild(j);
+  });
+  // posuvník zobrazený při exportu (svislá čára) pryč
+  c.querySelectorAll(".chart-plot line.ref, .chart-plot line.ref-pulse").forEach((l) => { if (l.getAttribute("x1") === l.getAttribute("x2")) l.remove(); });
   // „Já“ je u příjemce odesílatel → jeho jméno
   if (me) { const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = n.nodeValue!.replace(/(^|[^\p{L}])Já(?!\p{L})/gu, `$1${me}`); }
   // ovládací prvky pryč: přepínače, tlačítka, odkazy do aplikace
@@ -36,7 +68,7 @@ export function compareHtml(screen: HTMLElement, title: string, when: string, me
   c.querySelectorAll("a").forEach((a) => a.replaceWith(document.createTextNode(a.textContent || "")));
   c.querySelectorAll("label.chip").forEach((l) => { const s = document.createElement("span"); s.className = l.className; s.setAttribute("style", l.getAttribute("style") || ""); s.innerHTML = l.innerHTML; l.replaceWith(s); });
   // grafy: pevná šířka → přizpůsobit šířce stránky
-  c.querySelectorAll("svg").forEach((s) => {
+  c.querySelectorAll("svg:not(.lg-ico)").forEach((s) => {
     const w = s.getAttribute("width"), h = s.getAttribute("height");
     if (w && h && !s.getAttribute("viewBox")) s.setAttribute("viewBox", `0 0 ${w} ${h}`);
     s.removeAttribute("width"); s.removeAttribute("height");
@@ -60,9 +92,11 @@ export function compareHtml(screen: HTMLElement, title: string, when: string, me
 <title>${esc(title)} – ${en ? "dive comparison" : "srovnání ponorů"} (reLog)</title>
 <style>${cssFor(wrapOf(c))}
 body{max-width:760px;margin:0 auto;padding:0 0 24px}.share-top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.chart .ref{stroke:#6f86a8;stroke-dasharray:3 3}.chart-info{position:relative;min-height:3.4em;margin:4px 0 2px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(10,20,36,.55);font-size:12px;line-height:1.45}.chart-info.empty{display:flex;align-items:center;justify-content:center}.ci-r{font-size:13px}.ci-v{display:flex;flex-wrap:wrap;column-gap:12px}.ci-v span{white-space:nowrap}.chart-info i{display:inline-block;width:9px;height:3px;margin-right:4px;vertical-align:middle;border-radius:2px}
 .share-top b{font-size:16px}.share-foot{text-align:center;color:var(--muted);font-size:13px;padding:18px 14px 6px}.share-foot a,.share-top a{color:var(--accent);font-weight:700}</style></head>
 <body><div class="share-top"><span><b>${en ? "Dive comparison" : "Srovnání ponorů"}</b><br><span style="color:var(--muted)">${esc(when)}</span></span><span>${en ? "created in" : "vytvořeno v"} ${link}</span></div>
 ${c.outerHTML}
+<script>${TIP_JS}</script>
 <p class="share-foot">${en ? `Created in ${link} – a logbook for X-CCR.<br>Open it on your phone and add it to the home screen:` : `Vytvořeno v ${link} – logbook pro X-CCR.<br>Otevři v telefonu a přidej na plochu:`} <a href="${APP_URL}">${APP_URL.replace("https://", "")}</a></p>
 </body></html>`;
 }

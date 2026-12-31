@@ -14,6 +14,9 @@ export const RELEASES: Release[] = [
     "Synchronizace hlásí ponory, které se nenahrály nebo nestáhly; beze změny logbook nezapisuje (A154, A157).",
     "Zrušená odpověď „omyl / bailout“ se synchronizací nevrátí; nastavení se slučuje po položkách (A155, A156).",
   ] },
+  { version: "1.51.17", date: "2026-12-31", title: "Sdílené srovnání: legenda a posuvník", items: [
+    "Srovnání ponorů uložené jako stránka (HTML): legenda grafů v původní velikosti, posuvník funguje i ve stažené stránce – tažením po grafu se ukáže čas a hodnoty obou potápěčů, dvojklep zruší (A188, A189).",
+  ] },
   { version: "1.51.16", date: "2026-12-31", title: "Sdílení souboru z WhatsAppu", items: [
     "Sdílený soubor: z položek sdílení se vybere databáze (WhatsApp může soubor poslat jako text), databáze v jiném kódování nebo s bajty navíc se opraví; když se soubor nenačte, chyba ukáže název, typ, velikost a první bajty (A187).",
   ] },

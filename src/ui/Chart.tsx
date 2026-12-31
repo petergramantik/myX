@@ -114,6 +114,9 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
   const pts = useRef(new Map<number, number>());
   const pinch = useRef<{ d0: number; c0: number; win: [number, number] } | null>(null);
   const lastTap = useRef(0);
+  // A189: data pro posuvník ve staženém srovnání (počítají se až při exportu)
+  const tipFn = useRef<(() => ChartTip) | null>(null);
+  useLayoutEffect(() => { const el = ref.current; if (el) chartTips.set(el, () => tipFn.current?.() ?? null); });
   useEffect(() => setHover(null), [t]);
   // posun na událost: posuvník krátce a výrazně zapulzuje, ať je vidět, kde událost začíná
   const [pulse, setPulse] = useState(0);
@@ -307,6 +310,24 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
   };
   const extOf = (label: string) => (ext && ext.label === label && hover === ext.i ? ext.kind : null);
   const ExtTag = ({ label }: { label: string }) => { const k = extOf(label); return k ? <b className="lg-ext">{k === "max" ? "▲ max" : "▼ min"}</b> : null; };
+  tipFn.current = () => {
+    const n = t.length, step = Math.max(1, Math.ceil(n / 300)), idx: number[] = [];
+    for (let i = 0; i < n; i += step) idx.push(i);
+    if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
+    const vis2 = idx.filter((i) => t[i] >= x0 && t[i] <= x1);
+    const tv = (s: Series, i: number): [string, string] | null => {
+      if (s.tipText) return s.tipText[i] == null ? null : [s.tipText[i]!, ""];
+      const v = s.values[i];
+      return v == null && s.nullText ? [s.nullText, ""] : [fmtCs(v), s.unit ? " " + s.unit : ""];
+    };
+    return {
+      W, top: m.t, bot: height - m.b,
+      x: vis2.map((i) => +X(t[i]).toFixed(1)),
+      h: vis2.map((i) => (xTitle ? xTitle(t[i]) : fmtTime(t[i])) + (profile && profile[i] != null ? ` · ${fmtCs(profile[i], 1)} ${unitOf("depth")}` : "")),
+      s: [...series.filter((s) => s.label && !s.noTip).map((s) => ({ c: s.color, l: s.label, v: vis2.map((i) => tv(s, i)) })),
+        ...(extra || []).map((s) => ({ c: "", l: s.label, v: vis2.map((i): [string, string] => { const v = s.values[i]; return [typeof v === "string" ? v : fmtCs(v), s.unit ? " " + s.unit : ""]; }) }))],
+    };
+  };
   return (
     <div className="chart">
       <div className="chart-row"><div className="chart-plot" ref={ref}>
@@ -372,6 +393,10 @@ export function LineChart({ t, series: series0, height = 190, invert, zero, mark
     </div>
   );
 }
+
+/** A189: data posuvníku pro stažené srovnání – x v souřadnicích grafu, popisek času a hodnoty řad [hodnota, jednotka]. */
+export interface ChartTip { W: number; top: number; bot: number; x: number[]; h: string[]; s: { c: string; l: string; v: ([string, string] | null)[] }[] }
+export const chartTips = new WeakMap<Element, () => ChartTip | null>();
 
 /** Ikona čáry v legendě – stejná barva, tloušťka a přerušení jako v grafu. */
 function LgLine({ c, w = 1.5, dash, op = 1 }: { c: string; w?: number; dash?: string; op?: number }) {
