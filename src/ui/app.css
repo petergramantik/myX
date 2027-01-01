@@ -135,7 +135,7 @@ ul.small { font-size: 13px; color: var(--muted); }
 .dr-num { display: flex; gap: 12px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dr-num small { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 1px; }
 .dr-rate { width: 30px; text-align: center; font-size: 22px; }
-.seg.filter { margin-bottom: 2px; } .seg.filter button { font-size: 15px; padding: 5px 14px; }
+.seg.filter { margin-bottom: 2px; } .seg.filter button { font-size: 14px; padding: 4px 6px; }
 .list-item.flat { background: var(--panel2); border: 0; margin-top: 6px; }
 .rate { font-size: 20px; }
 /* 1.1.1 – scrubber a čidla s popisky */
@@ -322,8 +322,12 @@ tr.muted-row td { color: var(--muted); font-style: italic; }
 .dive-row { position: relative; } .dr-gas { position: absolute; top: 3px; right: 6px; font-size: 9px; padding: 0 4px; }
 .dive-title h2.sugg small { font-size: 12px; color: var(--muted); font-weight: 400; }
 .alert-parts > div + div { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
-.filter-row { display: flex; gap: 8px; align-items: stretch; } .filter-row .seg { flex: 1; }
-.view-tg { min-width: 40px; font-size: 18px; padding: 0 10px; }
+.filter-row { display: flex; gap: 6px; align-items: stretch; min-width: 0; } .filter-row .seg { flex: 1; min-width: 0; }
+/* A195: tlačítka hodnocení se zmenší podle šířky řádku */
+.filter-row .seg.filter button { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: clip; }
+/* A195: stránka se nikdy nerozšíří do strany (spodní menu zůstane na místě) */
+html { overflow-x: hidden; } .screen { max-width: 100%; overflow-x: clip; }
+.view-tg { min-width: 38px; font-size: 18px; padding: 0 8px; flex: none; }
 .dive-row.compact { padding-top: 7px; padding-bottom: 7px; }
 .dive-row.draft.compact { padding-top: 6px; padding-bottom: 6px; }
 .dive-row.lvl-bad { border-color: var(--bad); } .dive-row.lvl-warn { border-color: var(--warn); } .dive-row.lvl-ok { border-color: var(--ok, #66bb6a); }
@@ -713,8 +717,8 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .row.two { flex-wrap: nowrap; } .row.two > .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bak-bar .row { flex-wrap: nowrap; }
 /* seznam ponorů: hledání + zobrazení, hodnocení + výběr + Filtry */
-.search-row { align-items: stretch; margin-bottom: 8px; } .search-row .search, .search-row .search input { margin: 0; } .search-row > :first-child { flex: 1; min-width: 0; margin: 0; }
-.adv-tg { flex: none; padding: 0 12px; white-space: nowrap; font-size: 14px; } .adv-tg.act { border-color: var(--accent, #4fc3f7); color: var(--accent, #4fc3f7); }
+.search-row { align-items: stretch; margin-bottom: -4px; } .search-row .search, .search-row .search input { margin: 0; } .search-row > :first-child { flex: 1; min-width: 0; margin: 0; }
+.adv-tg { flex: none; padding: 0 9px; white-space: nowrap; font-size: 14px; } .adv-tg.act { border-color: var(--accent, #4fc3f7); color: var(--accent, #4fc3f7); }
 .adv-filters { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .adv-filters .buddyfilter, .adv-filters .sort-row { margin: 0; }
 .where { display: flex; align-items: center; gap: 10px; } .lp-pin.dim { opacity: .7; }
