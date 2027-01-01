@@ -2025,6 +2025,7 @@ export const EN: Record<string, string> = {
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
+"Rozložení karty Ponory": "Dives tab layout",
 "Hodnocení ponoru hvězdičkami": "Dive rating with stars",
 "Barevné rámečky v seznamu ponorů": "Colored frames in the dive list",
 "Sdílené srovnání: legenda a posuvník": "Shared comparison: legend and slider",

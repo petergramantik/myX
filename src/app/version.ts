@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.19";
+export const APP_VERSION = "1.51.20";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.20", date: "2027-01-01", title: "Rozložení karty Ponory", items: [
+    "Ponory: řádek s filtrem hodnocení se vejde na šířku i při větším písmu v telefonu, menší mezera pod hledáním; stránka už nepřeteče do strany, takže spodní menu zůstane na místě (A195).",
+  ] },
   { version: "1.51.19", date: "2027-01-01", title: "Hodnocení ponoru hvězdičkami", items: [
     "Hodnocení ponoru 1–5 hvězdiček a samostatný příznak ❗ Problém (ponor může mít obojí); dřívější 👍 = ★★★★, 👎 = ★★ (staré hodnocení v datech zůstává); v seznamu „★4“, filtr Vše / ★4+ / ★1–2 / ❗; průměrné hodnocení u lokality; hvězdičky i v obrázku ponoru (A194).",
   ] },
