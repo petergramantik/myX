@@ -1,6 +1,6 @@
 // Společný editor logbooku (lokalita, buddy, hodnocení, poznámka, počasí) pro ponor i rozpracovaný ponor.
 import { useEffect, useRef, useState } from "react";
-import { siteCoords, type DiveNote, type Meta } from "../app/model";
+import { noteProblem, noteStars, siteCoords, type DiveNote, type Meta } from "../app/model";
 import { buddyPhoto, findBuddyByName, findSiteByName, upsertBuddy, upsertSite } from "../app/store";
 import { weatherAt } from "../app/weather";
 import { ask } from "../app/dialog";
@@ -23,7 +23,7 @@ export function RatingCard({ note, onChange }: { note: DiveNote; onChange: (p: P
   const [text, setText, flush] = useAutoText(note.note, (v) => onChange({ note: v }));
   return (
     <Card title="Hodnocení">
-      <RatingPicker value={note.rating} onChange={(rating) => onChange({ rating })} />
+      <RatingPicker stars={noteStars(note)} problem={noteProblem(note)} onChange={onChange} />
       <h3 className="subh">Poznámka</h3>
       <textarea value={text} rows={4} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={flush} />
     </Card>
@@ -146,7 +146,7 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
       {!page && buddies}
       {page && <div className="lp-sec">
         <div className="lp-lab">Hodnocení a poznámka</div>
-        {onChange ? <PageRating note={note} onChange={onChange} /> : <>{note.rating && <RatingPicker value={note.rating} onChange={() => {}} />}{note.note && <p className="pre">{note.note}</p>}</>}
+        {onChange ? <PageRating note={note} onChange={onChange} /> : <>{(noteStars(note) || noteProblem(note)) && <RatingPicker stars={noteStars(note)} problem={noteProblem(note)} onChange={() => {}} readOnly />}{note.note && <p className="pre">{note.note}</p>}</>}
       </div>}
       {page && buddies}
       {page && <>
@@ -169,7 +169,7 @@ export function BLPanel({ note, onChange, pos, meta, diveId, page, foot }: { not
 function PageRating({ note, onChange }: { note: DiveNote; onChange: (p: Partial<DiveNote>) => void }) {
   const [text, setText, flush] = useAutoText(note.note, (v) => onChange({ note: v }));
   return <>
-    <RatingPicker value={note.rating} onChange={(rating) => onChange({ rating })} />
+    <RatingPicker stars={noteStars(note)} problem={noteProblem(note)} onChange={onChange} />
     <textarea value={text} rows={3} placeholder="Jak se ponor povedl, viditelnost, co jste viděli, problémy…" onChange={(e) => setText(e.target.value)} onBlur={flush} />
   </>;
 }

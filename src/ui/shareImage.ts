@@ -2,7 +2,8 @@
 // Kreslí se do canvasu (text mimo DOM → překlad přes tr). Bez náhledu; co se vynechá, určují vypínače v Nastavení → Sdílení.
 import { appUrl } from "../app/appurl";
 import { LOC, tr } from "../app/i18n";
-import { co2State, type Meta } from "../app/model";
+import { co2State, noteProblem, noteStars, type Meta } from "../app/model";
+import { starsText } from "./common";
 import { compModel, getState, loadDive, myNum, rigInfo, toast } from "../app/store";
 import { isCC } from "../core/rig";
 import { obUse } from "./Dives";
@@ -149,13 +150,14 @@ export async function drawDiveImage(meta: Meta): Promise<HTMLCanvasElement> {
   }
 
   // hodnocení a poznámka
-  const RATE: Record<string, string> = { up: "👍", down: "👎", problem: "⚠️" };
+  // A194: hvězdičky a příznak problému na vlastním řádku nad poznámkou
   const nt = opt.note ? (note?.note || "").trim() : "";
-  if (note?.rating || nt) {
+  const ns = noteStars(note), pr = noteProblem(note);
+  if (ns || pr || nt) {
     y += 14;
-    const lines = nt ? wrap(g, nt, 32, W - 2 * PAD - (note?.rating ? 70 : 0), Math.max(1, Math.floor((H - 110 - y) / 42))) : [];
-    if (note?.rating) text(g, RATE[note.rating] || "", PAD, y + 4, 40);
-    lines.forEach((l, i) => text(g, l, PAD + (note?.rating ? 70 : 0), y + i * 42, 32, C.fg));
+    if (ns || pr) { text(g, (ns ? starsText(ns) : "") + (pr ? (ns ? "  " : "") + "⚠️" : ""), PAD, y + 4, 36, "#ffc107"); y += 52; }
+    const lines = nt ? wrap(g, nt, 32, W - 2 * PAD, Math.max(1, Math.floor((H - 110 - y) / 42))) : [];
+    lines.forEach((l, i) => text(g, l, PAD, y + i * 42, 32, C.fg));
   }
 
   // patička

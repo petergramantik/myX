@@ -14,6 +14,9 @@ export const RELEASES: Release[] = [
     "Synchronizace hlásí ponory, které se nenahrály nebo nestáhly; beze změny logbook nezapisuje (A154, A157).",
     "Zrušená odpověď „omyl / bailout“ se synchronizací nevrátí; nastavení se slučuje po položkách (A155, A156).",
   ] },
+  { version: "1.51.19", date: "2027-01-01", title: "Hodnocení ponoru hvězdičkami", items: [
+    "Hodnocení ponoru 1–5 hvězdiček a samostatný příznak ❗ Problém (ponor může mít obojí); dřívější 👍 = ★★★★, 👎 = ★★ (staré hodnocení v datech zůstává); v seznamu „★4“, filtr Vše / ★4+ / ★1–2 / ❗; průměrné hodnocení u lokality; hvězdičky i v obrázku ponoru (A194).",
+  ] },
   { version: "1.51.18", date: "2026-12-31", title: "Barevné rámečky v seznamu ponorů", items: [
     "Seznam ponorů: barevný rámeček podle upozornění i v plném zobrazení (A193); rozpracovaný ponor s modrým čárkovaným rámečkem v obou zobrazeních (A192).",
     "Sdílené srovnání: objemy on-board lahví jako text, bez zadaných objemů se sekce vynechá (A190).",

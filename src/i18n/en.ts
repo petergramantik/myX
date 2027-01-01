@@ -2029,10 +2029,12 @@ export const EN: Record<string, string> = {
 ", sdíleno: {0}": ", shared: {0}",
 "WhatsApp (nebo jiná aplikace) poslal soubor jako text a databáze se při sdílení poškodila. Ulož soubor do telefonu a načti ho přes import souboru. ({0})": "WhatsApp (or another app) sent the file as text and the database got damaged while sharing. Save the file to your phone and load it via file import. ({0})",
 "Soubor není databáze Shearwater (.db). V Shearwater Cloudu: Profil → Možnosti → Export (*.db). ({0})": "The file isn't a Shearwater database (.db). In Shearwater Cloud: Profile → Options → Export (*.db). ({0})",
+"{0} z 5": "{0} of 5",
 };
 /** názvy verzí v „Co je nového“ */
 export const EN_REL: Record<string, string> = {
 "Audit: dekodér, spojené ponory a synchronizace": "Audit: decoder, joined dives and sync",
+"Hodnocení ponoru hvězdičkami": "Dive rating with stars",
 "Barevné rámečky v seznamu ponorů": "Colored frames in the dive list",
 "Sdílené srovnání: legenda a posuvník": "Shared comparison: legend and slider",
 "Sdílení souboru z WhatsAppu": "Sharing a file from WhatsApp",

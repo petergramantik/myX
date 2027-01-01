@@ -15,13 +15,13 @@ import { cellDiveWarnings, cellInstalledAt, mergeCellAlerts } from "../core/cell
 const cellInst = (lb: { cells: Record<string, { pos: number; installed: string; removed?: string }> }) => { const cs = Object.values(lb.cells || {}); return (pos: number, t: number) => cellInstalledAt(cs, pos, t); };
 import { computerWarnings } from "../core/compwarn";
 import { TAG_ORDER, diveTagsOf, isHiddenW, tagCat, withEmptiedCats, type DiveTag, type TagCat } from "../core/tags";
-import { CO2_SUSPECT, norm, tankMix, tankVol, uid, type DiveNote, type ExtGas, type Meta } from "../app/model";
+import { CO2_SUSPECT, noteProblem, noteStars, norm, tankMix, tankVol, uid, type DiveNote, type ExtGas, type Meta } from "../app/model";
 import { partIds, shareDives } from "./share";
 import { shareDiveImage } from "./shareImage";
 import { ask, askText, choose } from "../app/dialog";
 import { RIGS, hasDeco, isCC, pscrLoopPo2, supplyPo2, type Rig } from "../core/rig";
 import { compName, getState, rigChoices, rigInfo, setDiveRig, typeBreakdown } from "../app/store";
-import { AlertBox, Card, ClearInput, KV, Picker, RATING, Tiles, back, fmtDate, fmtDateTime, go, hm, leaveY, num, tab, useBackLayer, useStore, ShareIcon } from "./common";
+import { AlertBox, Card, ClearInput, KV, Picker, Tiles, back, fmtDate, fmtDateTime, go, hm, leaveY, num, tab, useBackLayer, useStore, ShareIcon } from "./common";
 import { BLPanel, RatingCard } from "./NoteEditor";
 import { PrepCard } from "./Prep";
 import { bailoutOf, boOpts, boTanks, noteWarns, surfGfOf, BO_SAC, BO_SAC2, BO_STRESS_MIN } from "../app/noteWarns";
@@ -88,10 +88,14 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
   const mine = st.guest ? ownMetas() : [];
   const common = (m: Meta) => mine.some((x) => nearestPair([m], x).length > 0);
   const n = norm(qd); // vyhledávání s odkladem – psaní neblokuje přepočet seznamu (A160)
-  const match = (note: { siteId?: string; buddyIds: string[]; note: string; rating?: string } | undefined, date: number) => {
+  const match = (note: { siteId?: string; buddyIds: string[]; note: string; rating?: string; stars?: number; problem?: boolean } | undefined, date: number) => {
     if (site && note?.siteId !== site) return false;
     if (bsel.some((b) => !note?.buddyIds.includes(b))) return false;
-    if (rate && note?.rating !== rate) return false;
+    // A194: hvězdičky (staré hodnoty filtru up/down = ★4+ / ★1–2)
+    if (rate) { const s = noteStars(note) || 0;
+      if ((rate === "hi" || rate === "up") && s < 4) return false;
+      if ((rate === "lo" || rate === "down") && !(s >= 1 && s <= 2)) return false;
+      if (rate === "problem" && !noteProblem(note)) return false; }
     if (!n) return true;
     const txt = norm([note?.siteId ? lb.sites[note.siteId]?.name : "", ...(note?.buddyIds || []).map((b) => lb.buddies[b]?.name || ""), note?.note || "", fmtDate(date)].join(" "));
     return n.split(" ").every((w) => txt.includes(w));
@@ -139,7 +143,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
       ) : (
         <div className="filter-row">
           <div className="seg filter">
-            {[["", "Vše"], ["up", "👍"], ["down", "👎"], ["problem", "❗"]].map(([k, l]) => <button key={k} className={rate === k ? "on" : ""} onClick={() => { setRate(k); if (!k) { setQ(""); setTagF([]); setGasF([]); setBsel([]); setNoBuddy(false); dlMemo.y = 0; } }}>{l}</button>)}
+            {[["", "Vše"], ["hi", "★4+"], ["lo", "★1–2"], ["problem", "❗"]].map(([k, l]) => <button key={k} className={(rate === k || (rate === "up" && k === "hi") || (rate === "down" && k === "lo")) ? "on" : ""} onClick={() => { setRate(k); if (!k) { setQ(""); setTagF([]); setGasF([]); setBsel([]); setNoBuddy(false); dlMemo.y = 0; } }}>{l}</button>)}
           </div>
           <button className={"btn view-tg pick-tg" + (pickMode ? " on" : "")} title="Vybrat ponory ke sdílení" onClick={() => (pickMode ? endPick() : setPickMode(true))}>☑</button>
           <button className={"btn adv-tg" + (adv ? " on" : "") + (advN ? " act" : "")} onClick={() => setAdv(!adv)}>Filtry{advN ? ` (${advN})` : ""} {adv ? "▴" : "▾"}</button>
@@ -173,7 +177,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
         <div key={d.id} className={"dive-row draft" + (compact ? " compact" : "")} onClick={() => go({ t: "draft", id: d.id })}>
           <div className="dr-main"><b>{d.siteId ? lb.sites[d.siteId]?.name : "bez lokality"}</b><small>{fmtDate(d.created)} · čeká na data z počítače</small></div>
           <div className="dr-num muted">⏳</div>
-          <div className="dr-rate">{d.rating ? RATING[d.rating].icon : ""}</div>
+          <div className="dr-rate"><RateMark n={d} /></div>
         </div>
       ))}
       {rows.map(({ m, no, note }) => {
@@ -181,7 +185,7 @@ export function DivesScreen({ site, buddy }: { site?: string; buddy?: string }) 
         const buds = (note?.buddyIds || []).map((b) => lb.buddies[b]?.name).filter(Boolean).join(", ");
         const c = cmp.get(m.id);
         const badge = c ? <span className="badge cmpb">⇄&nbsp;{c.with.length + 1}</span> : null;
-        const rate = note?.rating ? <span className="dr-rt">{RATING[note.rating].icon}</span> : null;
+        const rate = noteStars(note) || noteProblem(note) ? <span className="dr-rt"><RateMark n={note} /></span> : null;
         const isPicked = picked.includes(m.id);
         const open = () => { if (pickMode) { setPicked(isPicked ? picked.filter((x) => x !== m.id) : [...picked, m.id]); return; } const cc = bsel.length ? c : undefined; go(cc ? { t: "cmp", id: m.id, other: cc.with.map((x) => x.id).join(",") } : { t: "dive", id: m.id }); };
         if (compact) return (
@@ -391,6 +395,13 @@ function diveTagsOf0(metas: Meta[], m: Meta, th: Parameters<typeof cellDiveWarni
   const gs = getState(), hide = gs.lb.notes[m.id]?.hideW;
   const nw = gs.guest ? [] : noteWarns(m, gs.lb.notes[m.id], gs.lb.settings).filter((w) => w.level !== "info"); // info do štítků nepatří
   return diveTagsOf([...(m.warns || []), ...cw, ...nw, ...(hi ? [{ level: hi, title: "Vysoké pO₂ (vlastní detekce)" }] : []), ...(late ? [{ level: "warn", title: "Pozdní přepnutí na vysoký setpoint" }] : [])].filter((w) => !isHiddenW(w.title, hide)));
+}
+
+/** A194: hodnocení v řádku seznamu – „★4“ a ❗. */
+export function RateMark({ n }: { n?: { rating?: string; stars?: number; problem?: boolean } }) {
+  const s = noteStars(n), p = noteProblem(n);
+  if (!s && !p) return null;
+  return <span className="rate-mark">{s ? <b className="rm-st">★{s}</b> : null}{p ? <span className="rm-pr">❗</span> : null}</span>;
 }
 
 /** Nejzávažnější úroveň tagů pro barevný rámeček řádku (kompaktní i plné zobrazení, A193). */
