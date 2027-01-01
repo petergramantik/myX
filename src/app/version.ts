@@ -1,9 +1,12 @@
 // Verze aplikace a „Co je nového“. Drobnosti zvyšují setinu (1.0 → 1.0.1), větší změny desetinu (1.0 → 1.1).
-export const APP_VERSION = "1.51.18";
+export const APP_VERSION = "1.51.19";
 
 export interface Release { version: string; date: string; title: string; items: string[] }
 
 export const RELEASES: Release[] = [
+  { version: "1.51.19", date: "2027-01-01", title: "Hodnocení ponoru hvězdičkami", items: [
+    "Hodnocení ponoru 1–5 hvězdiček a samostatný příznak ❗ Problém (ponor může mít obojí); dřívější 👍 = ★★★★, 👎 = ★★ (staré hodnocení v datech zůstává); v seznamu „★4“, filtr Vše / ★4+ / ★1–2 / ❗; průměrné hodnocení u lokality; hvězdičky i v obrázku ponoru (A194).",
+  ] },
   { version: "1.51.18", date: "2026-12-31", title: "Barevné rámečky v seznamu ponorů", items: [
     "Seznam ponorů: barevný rámeček podle upozornění i v plném zobrazení (A193); rozpracovaný ponor s modrým čárkovaným rámečkem v obou zobrazeních (A192).",
     "Sdílené srovnání: objemy on-board lahví jako text, bez zadaných objemů se sekce vynechá (A190).",

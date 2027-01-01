@@ -1228,6 +1228,8 @@ export async function linkDraft(draftId: string, diveId: string, auto = false) {
     buddyIds: [...new Set([...(cur?.buddyIds || []), ...dr.buddyIds])],
     note: [cur?.note, dr.note].filter(Boolean).join("\n"),
     rating: dr.rating || cur?.rating,
+    ...(dr.stars != null || cur?.stars != null ? { stars: dr.stars ?? cur?.stars } : {}),
+    ...(dr.problem != null || cur?.problem != null ? { problem: dr.problem ?? cur?.problem } : {}),
     weather: dr.weather || cur?.weather,
     ext: cur?.ext || dr.ext,
     prep: cur?.prep || dr.prep,

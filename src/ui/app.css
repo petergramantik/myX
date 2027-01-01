@@ -855,3 +855,17 @@ p.sub-role { margin: -6px 0 6px; font-size: 0.85em; }
 .reg-post { border: 1px solid var(--line, #22344d); border-radius: 8px; padding: 6px 10px; margin: 10px 0; }
 .reg-post-h { display: flex; gap: 8px; align-items: center; }
 .reg-post-h input.side { flex: 1; font-weight: 600; margin: 0; }
+/* A194: hodnocení hvězdičkami */
+.rating.stars { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rating.stars .st-row { display: flex; gap: 2px; }
+.rating.stars button.st { background: none; border: 0; padding: 2px 4px; font-size: 34px; line-height: 1; color: #3a4a63; display: inline; flex-direction: row; }
+.rating.stars button.st.on { color: #ffc107; }
+.rating.stars.ro button.st { font-size: 22px; padding: 0 1px; cursor: default; }
+.rating.stars button.st-prob { flex-direction: row; gap: 6px; padding: 6px 10px; }
+.rating.stars button.st-prob span { font-size: 18px; }
+.rating.stars.ro button.st-prob { cursor: default; }
+.rate-mark { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.rate-mark .rm-st { color: #ffc107; font-weight: 700; font-size: 14px; }
+.rate-mark .rm-pr { font-size: 14px; }
+.rate .rate-mark .rm-st { font-size: 16px; }
+.rm-st { color: #ffc107; font-weight: 700; } .site-avg { margin-right: 2px; }

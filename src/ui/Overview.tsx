@@ -9,10 +9,11 @@ import { alerts, scrubberInfo } from "../core/analysis";
 import { PinIcon } from "./NoteEditor";
 import { compName, computerCfg, rigInfo, createDraft, importDb, loadDive, localNow, locate, nearestSite, toast, upsertSite } from "../app/store";
 import { tissueSummary } from "../core/tissues";
-import { AlertBox, Card, RATING, Tiles, fmtDate, fmtDateTime, go, hm, num, useStore } from "./common";
+import { AlertBox, Card, Tiles, fmtDate, fmtDateTime, go, hm, num, useStore } from "./common";
 import { CellTiles, useCells } from "./Cells";
 import { gasUseOf, hasExt, suitUseOf } from "./Dives";
 import type { Meta } from "../app/model";
+import { RateMark } from "./Dives";
 import { BatteryTiles, useBatteries } from "./Batteries";
 import { BleDownload } from "./BleDownload";
 import { OcPrompt } from "./Dives";
@@ -213,7 +214,7 @@ export function OverviewScreen() {
           {drafts.map((d) => (
             <div key={d.id} className="list-item flat" onClick={() => go({ t: "draft", id: d.id })}>
               <div className="li-main"><b>{d.siteId ? lb.sites[d.siteId]?.name : "bez lokality"}</b><small>{fmtDateTime(d.created)}{d.buddyIds.length ? " · " + d.buddyIds.map((b) => lb.buddies[b]?.name).join(", ") : ""}</small></div>
-              {d.rating && <span className="rate">{RATING[d.rating].icon}</span>}
+              <span className="rate"><RateMark n={d} /></span>
             </div>
           ))}
         </Card>
@@ -221,7 +222,7 @@ export function OverviewScreen() {
 
       {last ? (
         <Card title="Poslední ponor" right={<a onClick={() => go({ t: "dive", id: last.id })}>Detail ›</a>}>
-          <p className="muted last-date">č. {st.metas.length} · {fmtDate(last.start)} {lastNote?.rating ? RATING[lastNote.rating].icon : ""}</p>
+          <p className="muted last-date">č. {st.metas.length} · {fmtDate(last.start)} <RateMark n={lastNote} /></p>
           {lastNote?.siteId && lb.sites[lastNote.siteId]
             ? <p className="last-site link where" onClick={() => go({ t: "site", id: lastNote.siteId! })}><span className="lp-pin"><PinIcon size={18} /></span><span>{lb.sites[lastNote.siteId].name}</span></p>
             : <p className="last-site muted link" onClick={() => go({ t: "dive", id: last.id })}>lokalita nezadaná ›</p>}

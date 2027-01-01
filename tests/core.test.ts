@@ -7,7 +7,7 @@ import { applyOcMistake, ocSegments } from "../src/core/ocswitch";
 import { diveStats, diffRows, conclusion, conclusionSections, groupConclusion, multiRows } from "../src/core/compare";
 import { gasDensity } from "../src/core/effort";
 import { fixSqlite, sqliteLost } from "../src/core/sharedfix";
-import { mergeLogbooks, emptyLogbook, aliasKey, co2RecalAfter, firstName, regPosts, regTemplate, withPosts, type GearReg } from "../src/app/model";
+import { mergeLogbooks, emptyLogbook, aliasKey, co2RecalAfter, firstName, noteStars, noteProblem, regPosts, regTemplate, withPosts, type GearReg } from "../src/app/model";
 import { detectCellEvents, cellStatus, cellDiveWarnings, DEFAULT_CELL_TH, type CellDive } from "../src/core/cells";
 import { gzipSync } from "zlib";
 
@@ -961,6 +961,13 @@ ok(gasLabel("21/0").label === "AIR" && gasLabel("21/35").label === "TMX 21/35" &
   const lossy = new TextEncoder().encode(new TextDecoder().decode(db));
   ok(fixSqlite(lossy) === null && sqliteLost(lossy), "A187: databáze poškozená převodem na text se pozná");
   ok(fixSqlite(new TextEncoder().encode("ahoj, tohle je text")) === null && !sqliteLost(new TextEncoder().encode("ahoj")), "A187: obyčejný text");
+}
+
+// A194: hvězdičky ze starého hodnocení, nová pole mají přednost
+{
+  ok(noteStars({ rating: "up" }) === 4 && noteStars({ rating: "down" }) === 2 && noteStars({ rating: "problem" }) === undefined, "A194: 👍 = 4, 👎 = 2");
+  ok(noteStars({ rating: "up", stars: 5 }) === 5 && noteStars({ rating: "up", stars: 0 }) === undefined, "A194: nové hvězdičky přebijí staré, 0 = bez hodnocení");
+  ok(noteProblem({ rating: "problem" }) && !noteProblem({ rating: "problem", problem: false }) && noteProblem({ rating: "up", problem: true }) && !noteProblem({}), "A194: příznak problému");
 }
 
 if (fails) { console.error(`${fails} testů selhalo`); process.exit(1); }

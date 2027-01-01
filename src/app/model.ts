@@ -39,6 +39,17 @@ export const PROFILE_BIO_MAX = 400;
 export const fmtDives = (n: number, mode?: "100" | "exact") => (mode !== "exact" && n >= 100 ? `${Math.floor(n / 100) * 100}+` : String(n));
 export const firstName = (n?: string) => (n || "").trim().split(/\s+/)[0] || "";
 export type Rating = "up" | "down" | "problem";
+/** A194: hvězdičky ponoru – nové pole, jinak ze starého hodnocení (👍 = 4, 👎 = 2). */
+export function noteStars(n?: { rating?: string; stars?: number } | null): number | undefined {
+  if (!n) return undefined;
+  if (n.stars != null) return n.stars > 0 ? Math.min(5, Math.round(n.stars)) : undefined;
+  return n.rating === "up" ? 4 : n.rating === "down" ? 2 : undefined;
+}
+/** A194: příznak problému – nové pole, jinak staré hodnocení „problem“. */
+export function noteProblem(n?: { rating?: string; problem?: boolean } | null): boolean {
+  if (!n) return false;
+  return n.problem ?? n.rating === "problem";
+}
 export interface WeatherSnap { at: number; temp: number; wind: number; gust: number; cloud: number; pressure: number; precip: number; code: number }
 /** Externí lahev připojená během ponoru (Petrel její tlak neměří). */
 export interface ExtGas { id: string; /** sup = zásobní plyn přístroje bez vysílačů (pSCR, OC…) */ gas: "dil" | "o2" | "sup"; kind: string; vol: number; start?: number; end?: number }
@@ -69,7 +80,7 @@ export function tankMix(g: string): string | null {
 export interface Prep { o2?: number; dil?: number; /** tlak on-board lahve po ponoru zadaný ručně (zavřená lahev, počítač tlak nezná) */ o2End?: number; dilEnd?: number; /** on-board lahve z Výstroje vybrané v rozpracovaném ponoru (po spárování → DiveNote.rb) */ o2Tank?: string; dilTank?: string; /** potvrzený tlak z logu při rozporu s Výstrojí */ o2Conf?: number; dilConf?: number; tanks?: PrepTank[]; o2Cal?: number; co2Cal?: { at: number; gas: string }; /** hydratace před ponorem (jen informace) */ hyd?: "low" | "mid" | "good" }
 export const HYD_LABEL = { low: "Slabá", mid: "Střední", good: "Dobrá" } as const;
 export interface DiveNote {
-  siteId?: string; buddyIds: string[]; note: string; rating?: Rating; weather?: WeatherSnap;
+  siteId?: string; buddyIds: string[]; note: string; rating?: Rating; /** A194: 1–5 hvězdiček, 0 = bez hodnocení (přebije staré rating) */ stars?: number; /** A194: příznak problému (přebije rating „problem“) */ problem?: boolean; weather?: WeatherSnap;
   ext?: ExtGas[]; useManual?: { dil?: number; o2?: number }; prep?: Prep; /** poloha z rozpracovaného ponoru (místo ponoru) */ pos?: { lat: number; lon: number }; /** skrytá upozornění: „t:název“ nebo „c:KATEGORIE“ */ hideW?: string[]; /** on-board lahve rebreatheru z Výstroje použité v ponoru (auto = rozpoznáno automaticky) */ rb?: { o2?: { id: string; auto?: boolean }; dil?: { id: string; auto?: boolean } }; /** CO₂ v ponoru: porucha čidla / potvrzené skutečné */ co2?: "fault" | "real"; /** skrytí „c:CO₂“ přidala volba Porucha čidla (při zrušení se vrátí jen ono) */ co2Hid?: boolean; updated: number;
 }
 /** Hodnota CO₂ nad touto mezí (mbar) je podezřelá (pravděpodobně porucha čidla), dokud ji uživatel nepotvrdí. */

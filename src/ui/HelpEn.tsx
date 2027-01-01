@@ -49,11 +49,12 @@ export function HelpScreenEn() {
 
       <H title="3. Dive list">
         <p><b>Filters are remembered:</b> after opening a dive or a comparison and coming back, filters and the list position stay; “All” at the rating resets them. Clear the search field with ✕.</p>
-        <p><b>Layout:</b> search on top with the ☰ / ≡ view switch next to it; below them the rating All / 👍 / 👎 / ❗, selection ☑ and the <b>Filters ▾</b> button, which expands gases, tags, buddies and sorting. The button shows the number of active filters (including a sort other than by date).</p>
+        <p><b>Layout:</b> search on top with the ☰ / ≡ view switch next to it; below them the rating All / ★4+ / ★1–2 / ❗, selection ☑ and the <b>Filters ▾</b> button, which expands gases, tags, buddies and sorting. The button shows the number of active filters (including a sort other than by date).</p>
         <p><b>Sorting</b> (in Filters): in the full list view Date, Depth and Duration (a second tap reverses the direction ↓/↑) and Site (alphabetically, newest first within a site; dives without a site at the end). The choice is remembered.</p>
         <p><b>Selecting dives:</b> ☑ next to the rating turns on selection – tap dives to tick them, at the bottom All / Share / ✕.</p>
         <p><b>Full / compact view:</b> the ☰ / ≡ switch to the right of the search. In both views the row's colored frame shows the dive's status: green without warnings, orange with a warning, red with a serious warning; a dive in progress has a blue dashed frame.</p>
-        <p><b>Filters:</b> All / 👍 / 👎 / ❗ by rating; in Filters gases (AIR, TMX, NX) and problems (pO₂, CO₂, CELLS, PRESSURE, BAT, SP). Within a group any one matches, across groups all must match. The number of dives is shown under an active filter.</p>
+        <p><b>Rating:</b> 1–5 stars in the dive (tap the same star again to clear it) and a separate ❗ Problem flag – a dive can have stars and a problem. An earlier 👍 counts as ★★★★, 👎 as ★★. The list shows “★4” and ❗, a site shows the average rating of its dives.</p>
+        <p><b>Filters:</b> All / ★4+ (4–5 stars) / ★1–2 / ❗ by rating; in Filters gases (AIR, TMX, NX) and problems (pO₂, CO₂, CELLS, PRESSURE, BAT, SP). Within a group any one matches, across groups all must match. The number of dives is shown under an active filter.</p>
         <p><b>Search:</b> site, buddy, note or date. Buddies can also be filtered by tags in Filters, “No buddy” shows dives without a buddy.</p>
         <p><b>Problem tags</b> (yellow = warning, red = serious): BO (bailout wouldn't be enough), GF (SurfGF at surfacing above the limit), pO₂ (hypoxia, low / high pO₂), CO₂ (high CO₂, relation to effort, sensor error), CELL 1 2 3 (problematic O₂ cells), PRESSURE (low on-board cylinder pressure), BAT (battery), SP (setpoint handling errors). ⇄ 2 = the dive can be compared with a buddy (number of divers).</p>
       </H>

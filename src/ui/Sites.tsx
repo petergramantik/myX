@@ -2,7 +2,7 @@ import { dur } from "../core/analysis";
 import { ask, askText } from "../app/dialog";
 import { useEffect, useState } from "react";
 import { ME, myNum, adoptForeign, aliasesFor, logName, removeAlias, ownMetas, clockDrift, foreignNames, getState, guestLogs, mergeInto, buddyPhoto, openGuest, ownLb, remove, toast, upsertBuddy, upsertSite, locate, type GuestLog } from "../app/store";
-import { distKm, norm, siteCoords, type Buddy } from "../app/model";
+import { distKm, norm, noteStars, siteCoords, type Buddy } from "../app/model";
 import { photoAction } from "./Profile";
 import { LOC } from "../app/i18n";
 import { SP_PARSE_V, loadSpDetail, loadSpList, parseSpRef, searchSp, spUrl, type SpListItem } from "../app/sp";
@@ -58,8 +58,12 @@ export function SitesScreen() {
 function OwnSites() {
   const st = useStore(), my = { lb: ownLb(), metas: ownMetas() };
   const [q, setQ] = useState("");
-  const counts: Record<string, { n: number; last: number }> = {};
-  for (const m of my.metas) { const s = my.lb.notes[m.id]?.siteId; if (s) counts[s] = { n: (counts[s]?.n || 0) + 1, last: m.start }; }
+  const counts: Record<string, { n: number; last: number; sum: number; rated: number }> = {};
+  for (const m of my.metas) {
+    const nt = my.lb.notes[m.id], s = nt?.siteId; if (!s) continue;
+    const r = noteStars(nt) || 0, c0 = counts[s] || { n: 0, last: 0, sum: 0, rated: 0 };
+    counts[s] = { n: c0.n + 1, last: m.start, sum: c0.sum + r, rated: c0.rated + (r ? 1 : 0) };
+  }
   const list = Object.values(my.lb.sites).filter((s) => !q || norm(s.name).includes(norm(q)))
     .map((s) => ({ s, c: counts[s.id], km: st.pos && siteCoords(s) ? distKm(st.pos, siteCoords(s)!) : null }))
     .sort((a, b) => (b.c?.n || 0) - (a.c?.n || 0) || a.s.name.localeCompare(b.s.name, "cs"));
@@ -70,7 +74,7 @@ function OwnSites() {
       <ClearInput className="search" placeholder="Hledat lokalitu" value={q} onChange={setQ} />
       {list.map(({ s, c, km }) => (
         <div key={s.id} className="list-item" onClick={() => go({ t: "site", id: s.id })}>
-          <div className="li-main"><b>{s.name}</b><small>{c ? `${c.n} ponorů · naposledy ${fmtDate(c.last)}` : "bez ponorů"}{km != null ? ` · ${fmtQ("dist", km, (n) => num(n, 1))}` : ""}{s.spId ? " · SP" : ""}</small></div>
+          <div className="li-main"><b>{s.name}</b><small>{c?.rated ? <b className="rm-st site-avg">★{num(c.sum / c.rated, 1)} </b> : null}{c ? `${c.n} ponorů · naposledy ${fmtDate(c.last)}` : "bez ponorů"}{km != null ? ` · ${fmtQ("dist", km, (n) => num(n, 1))}` : ""}{s.spId ? " · SP" : ""}</small></div>
         </div>
       ))}
       {!list.length && <p className="muted center">Lokality vznikají, když je zadáš u ponoru.</p>}
@@ -159,6 +163,7 @@ export function SiteScreen({ id, fix }: { id: string; fix?: boolean }) {
         </div>
         <KV rows={[
           ["Ponorů", <a onClick={() => go({ t: "dives", site: id })}>{dives.length} ›</a>],
+          ...(() => { const rs = dives.map((m) => noteStars(my.lb.notes[m.id])).filter((x): x is number => !!x); return rs.length ? [["Hodnocení", <span><b className="rm-st">★{num(rs.reduce((a, b) => a + b, 0) / rs.length, 1)}</b> <span className="muted">({rs.length} {rs.length === 1 ? "ponor" : rs.length < 5 ? "ponory" : "ponorů"})</span></span>] as [string, React.ReactNode]] : []; })(),
           ["Poloha", c ? <a href={`https://mapy.com/?q=${c.lat},${c.lon}`} target="_blank" rel="noreferrer">{c.lat.toFixed(5)}, {c.lon.toFixed(5)}</a> : "neznámá"],
           ["Vzdálenost", st.pos && c ? `${fmtQ("dist", distKm(st.pos, c), (n) => num(n, 1))}` : "–"],
         ]} />

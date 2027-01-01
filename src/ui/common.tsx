@@ -163,18 +163,22 @@ export function Chip({ children, onX, onClick }: { children: React.ReactNode; on
   return <span className="chip" onClick={onClick}>{children}{onX && <button onClick={(e) => { e.stopPropagation(); onX(); }} aria-label="Odebrat">×</button>}</span>;
 }
 
-export const RATING: Record<string, { icon: string; label: string; cls: string }> = {
-  up: { icon: "👍", label: "Dobrý", cls: "ok" }, down: { icon: "👎", label: "Nic moc", cls: "warn" }, problem: { icon: "❗", label: "Problém", cls: "bad" },
-};
+/** A194: hvězdičky jako text, např. „★★★★☆“ (kompaktně „★4“). */
+export function starsText(n: number | undefined, compact = false): string {
+  if (!n) return "";
+  return compact ? `★${n}` : "★".repeat(n) + "☆".repeat(5 - n);
+}
 
-export function RatingPicker({ value, onChange }: { value?: string; onChange: (v: "up" | "down" | "problem" | undefined) => void }) {
+/** A194: hodnocení ponoru – 1–5 hvězdiček (druhé klepnutí zruší) a samostatný příznak problému. */
+export function RatingPicker({ stars, problem, onChange, readOnly }: { stars?: number; problem?: boolean; onChange: (p: { stars?: number; problem?: boolean }) => void; readOnly?: boolean }) {
   return (
-    <div className="rating">
-      {(["up", "down", "problem"] as const).map((k) => (
-        <button key={k} className={(value === k ? "on " : "") + RATING[k].cls} onClick={() => onChange(value === k ? undefined : k)}>
-          <span>{RATING[k].icon}</span>{RATING[k].label}
-        </button>
-      ))}
+    <div className={"rating stars" + (readOnly ? " ro" : "")}>
+      <span className="st-row" role="radiogroup" aria-label="Hodnocení">
+        {[1, 2, 3, 4, 5].map((k) => (
+          <button key={k} className={"st" + (stars && k <= stars ? " on" : "")} aria-label={`${k} z 5`} disabled={readOnly} onClick={() => onChange({ stars: stars === k ? 0 : k })}>★</button>
+        ))}
+      </span>
+      {(!readOnly || problem) && <button className={"st-prob bad" + (problem ? " on" : "")} disabled={readOnly} onClick={() => onChange({ problem: !problem })}><span>❗</span>Problém</button>}
     </div>
   );
 }
